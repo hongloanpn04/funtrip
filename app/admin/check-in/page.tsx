@@ -39,7 +39,7 @@ export default function CheckInPage() {
       <section className="ft-data-panel">
         <h2>Kiểm tra vé</h2>
         <div className="ft-tabs ft-operation-tabs" role="group" aria-label="Cách nhập mã">
-          {[['manual', 'Nhập mã vé'], ['qr', 'Mô phỏng QR']].map(([value, label]) => (
+          {[['manual', 'Nhập mã vé'], ['qr', 'Nhập nội dung QR']].map(([value, label]) => (
             <button type="button" key={value} aria-controls="ticket-check" aria-pressed={method === value} onClick={() => {
               setMethod(value);
               setCheckedCode('');
@@ -49,7 +49,7 @@ export default function CheckInPage() {
           ))}
         </div>
         <form id="ticket-check" className="ft-controls" onSubmit={(event) => { event.preventDefault(); setConfirmation(''); setCheckedCode(code.trim().toUpperCase()); }}>
-          <label className="ft-form-field"><span>{method === 'qr' ? 'Nội dung mã QR mẫu' : 'Mã vé'}</span><input required value={code} placeholder="VD: VE001" onChange={(event) => { setCode(event.target.value); setCheckedCode(''); }} /></label>
+          <label className="ft-form-field"><span>{method === 'qr' ? 'Nội dung mã QR' : 'Mã vé'}</span><input required value={code} placeholder="VD: VE001" onChange={(event) => { setCode(event.target.value); setCheckedCode(''); }} /></label>
           <button className="ft-primary-button" disabled={!trip || !code.trim()}>Kiểm tra</button>
         </form>
         {confirmation && <p className="ft-notice" role="status">{confirmation}</p>}

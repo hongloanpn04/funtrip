@@ -10,20 +10,22 @@ export const initialFares: Record<FareSection, FareEntry[]> = {
   voucher: [{ id: 'voucher-1', code: 'FUNTRIP10', kind: 'Phần trăm', amount: '10', quota: '100', start: '2026-11-01', end: '2026-12-31', terms: 'Đơn từ 250.000 ₫' }],
 };
 
-export const roles = ['Khách hàng', 'Nhân viên bán vé', 'Quản trị viên'] as const;
+export const adminRole = 'Quản trị viên';
+export const customerRole = 'Khách hàng';
+export const roles = [adminRole, customerRole] as const;
 export const initialPermissions = [
-  { label: 'Tìm và đặt vé', allowed: [true, true, true] },
-  { label: 'Quản lý đơn đặt vé', allowed: [false, true, true] },
-  { label: 'Soát vé', allowed: [false, true, true] },
-  { label: 'Quản lý lịch trình và giá vé', allowed: [false, false, true] },
-  { label: 'Quản lý tài khoản và phân quyền', allowed: [false, false, true] },
-  { label: 'Xem báo cáo doanh thu', allowed: [false, false, true] },
+  { label: 'Tìm và đặt vé', allowed: [true, true] },
+  { label: 'Quản lý đơn đặt vé', allowed: [true, false] },
+  { label: 'Soát vé', allowed: [true, false] },
+  { label: 'Quản lý lịch trình và giá vé', allowed: [true, false] },
+  { label: 'Quản lý tài khoản và phân quyền', allowed: [true, false] },
+  { label: 'Xem báo cáo doanh thu', allowed: [true, false] },
 ];
-export const initialAccounts = [
-  { phone: '0901234560', name: 'Nguyễn Minh Anh', role: roles[0], locked: false },
-  { phone: '0905551212', name: 'Võ Ngọc Mai', role: roles[0], locked: true },
-  { phone: '0912345671', name: 'Lê Hoàng Linh', role: roles[1], locked: false },
-  { phone: '0987654321', name: 'Trần Thanh Duy', role: roles[2], locked: false },
+export const initialAccounts: { id: string; phone: string; name: string; role: (typeof roles)[number]; locked: boolean }[] = [
+  { id: 'TK001', phone: '0901234560', name: 'Nguyễn Minh Anh', role: customerRole, locked: false },
+  { id: 'TK002', phone: '0905551212', name: 'Võ Ngọc Mai', role: customerRole, locked: true },
+  { id: 'TK003', phone: '0912345671', name: 'Lê Hoàng Linh', role: customerRole, locked: false },
+  { id: 'TK004', phone: '0987654321', name: 'Trần Thanh Duy', role: adminRole, locked: false },
 ];
 
 

@@ -85,7 +85,7 @@ export default function FareSettings({ section }: { section: Section }) {
         const id = draft.id || Array.from(crypto.getRandomValues(new Uint32Array(4)), (word) => word.toString(16).padStart(8, '0')).join('');
         const entry = { ...values, id };
         setEntries({ ...entries, [section]: draft.id ? rows.map((row) => row.id === entry.id ? entry : row) : [...rows, entry] });
-        setNotice('Đã lưu cấu hình minh họa.');
+        setNotice('Đã lưu cấu hình.');
         setDraft(undefined);
       }}>
         <div className="ft-form-grid">{fields.map(({ key, label, options, type }) => <label key={key} className="ft-form-field"><span>{label}</span>
@@ -102,7 +102,7 @@ export default function FareSettings({ section }: { section: Section }) {
         {rows.map((entry) => <tr key={entry.id}>{fields.map(({ key }) => <td key={key}>{format(entry, key)}</td>)}<td>
           <div className="ft-row-actions"><button onClick={() => showEditor(entry)}>Sửa</button>
           <button className="danger" onClick={() => {
-            if (!window.confirm('Xóa cấu hình này khỏi danh sách minh họa?')) return;
+            if (!window.confirm('Xóa cấu hình này?')) return;
             setEntries({ ...entries, [section]: rows.filter((row) => row.id !== entry.id) });
             setNotice('Đã xóa cấu hình.');
           }}>Xóa</button></div>

@@ -6,8 +6,17 @@ import { dateTime, money, routeName, statuses, type Ticket } from '../_lib/data'
 import { seatsForTrip } from '../_lib/operations';
 import { useAdmin } from '../_lib/store';
 
+const bookingCalendar = new Intl.DateTimeFormat('sv-SE', {
+  dateStyle: 'short',
+  timeZone: 'Asia/Ho_Chi_Minh',
+});
+
+function bookingDate(value?: string) {
+  return value ? value.split('-').reverse().join('/') : '—';
+}
+
 export default function OrdersPage() {
-  const { operations, tickets, logs, saveTicket } = useAdmin();
+  const { accounts, operations, tickets, logs, saveTicket } = useAdmin();
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState('');
   const [day, setDay] = useState('');
@@ -65,7 +74,7 @@ export default function OrdersPage() {
               setFormError('Vui lòng nhập họ tên và mã vé chưa được sử dụng.');
               return;
             }
-            saveTicket({ id, name: value('name'), phone: value('phone'), trip, seat, price: Number(value('price')), booked: new Date().toISOString().slice(0, 10), status: 'Đã thanh toán' }, modal.action);
+            saveTicket({ id, name: value('name'), phone: value('phone'), trip, seat, price: Number(value('price')), booked: bookingCalendar.format(new Date()), status: 'Đã thanh toán' }, modal.action);
             setQuery('');
             setStatus('');
             setDay('');
@@ -79,7 +88,7 @@ export default function OrdersPage() {
           modal.action === 'Chi tiết vé' ? 'Cập nhật ghi chú' : modal.action);
         }
         setModal(undefined);
-        setMessage('Đã cập nhật dữ liệu minh họa.');
+        setMessage('Đã cập nhật vé.');
       }}>
         {issue || exchange ? <div className="ft-form-grid">
           {issue && [['id', 'Mã vé'], ['name', 'Họ tên'], ['phone', 'Số điện thoại'], ['price', 'Tổng tiền (đồng)']].map(([key, label]) =>
@@ -91,7 +100,11 @@ export default function OrdersPage() {
           </select></label>
         </div> : selected && <>
           <p>{selected.id} · {selected.name} · {selected.trip} · Ghế {selected.seat} · {money(selected.price)}</p>
-          {modal.action === 'Xác nhận thanh toán' ? <p>Ghi nhận thanh toán cho vé mẫu này.</p>
+          {modal.action === 'Chi tiết vé' && <dl className="ft-details">
+            <dt>Ngày đặt</dt><dd>{bookingDate(selected.booked)}</dd>
+            <dt>Thời điểm soát</dt><dd>{selected.checked ? dateTime(selected.checked) : '—'}</dd>
+          </dl>}
+          {modal.action === 'Xác nhận thanh toán' ? <p>Xác nhận đã thanh toán cho vé này.</p>
             : <label className="ft-form-field"><span>{modal.action === 'Chi tiết vé' ? 'Ghi chú' : 'Lý do'}</span><textarea name="note" defaultValue={selected.note} required={modal.action !== 'Chi tiết vé'} /></label>}
         </>}
         {formError && <p className="ft-notice is-error" role="alert">{formError}</p>}
@@ -106,12 +119,13 @@ export default function OrdersPage() {
         <label className="ft-form-field"><span>Trạng thái</span><select value={status} onChange={(event) => setStatus(event.target.value)}><option value="">Tất cả trạng thái</option>{statuses.map((item) => <option key={item}>{item}</option>)}</select></label>
       </div>
       {message && <p role="status" className="ft-notice">{message}</p>}
-      <Table headers={['Mã vé', 'Hành khách', 'Tuyến / Chuyến', 'Ngày đi', 'Ghế', 'Tổng tiền', 'Trạng thái', 'Thao tác']} empty={!rows.length}>
+      <Table headers={['Mã vé', 'Hành khách', 'Tuyến / Chuyến', 'Ngày đặt', 'Ngày đi', 'Ghế', 'Tổng tiền', 'Trạng thái', 'Thao tác']} empty={!rows.length}>
         {rows.map((ticket) => {
           const trip = tripOf(ticket);
           return <tr key={ticket.id}>
             <td className="ft-id">{ticket.id}</td><td>{ticket.name}<small className="ft-secondary">{ticket.phone}</small></td>
-            <td>{routeName(operations, trip?.route ?? '—')}<small className="ft-secondary">{ticket.trip}</small></td><td>{trip ? dateTime(trip.depart) : '—'}</td>
+            <td>{routeName(operations, trip?.route ?? '—')}<small className="ft-secondary">{ticket.trip}</small></td>
+            <td>{bookingDate(ticket.booked)}</td><td>{trip ? dateTime(trip.depart) : '—'}</td>
             <td>{ticket.seat}</td><td>{money(ticket.price)}</td><td><Status value={ticket.status} />{ticket.refunded && <small className="ft-secondary">Đã hoàn tiền</small>}</td>
             <td><div className="ft-row-actions">
               <button onClick={() => openModal('Chi tiết vé', ticket)}>Chi tiết</button>
@@ -127,7 +141,11 @@ export default function OrdersPage() {
     <section className="ft-data-panel">
       <h2>Lịch sử giao dịch</h2>
       <Table headers={['Thời điểm', 'Người thao tác', 'Mã vé', 'Nội dung']} empty={!logs.length}>
-        {logs.map((log, index) => <tr key={`${log.time}-${index}`}><td>{dateTime(log.time)}</td><td>Quản trị viên</td><td>{log.ticket}</td><td>{log.action}</td></tr>)}
+        {logs.map((log, index) => <tr key={`${log.time}-${index}`}>
+          <td>{dateTime(log.time)}</td>
+          <td>{accounts.find((account) => account.id === log.actorId)?.name ?? 'Chưa ghi nhận'}</td>
+          <td>{log.ticket}</td><td>{log.action}</td>
+        </tr>)}
       </Table>
     </section>
   </>;

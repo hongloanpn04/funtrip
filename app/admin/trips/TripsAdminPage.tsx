@@ -393,9 +393,6 @@ export default function TripsAdminPage({ activeTab }: { activeTab: TabKey }) {
                     </label>
                   ))}
                 </div>
-                <div className="ft-form-note">
-                  <span>ⓘ</span> Thay đổi áp dụng cho dữ liệu mẫu trên trình duyệt này.
-                </div>
                 {errors.length > 0 && <ul className="ex-errors" role="alert">{errors.map((m) => <li key={m}>{m}</li>)}</ul>}
                 <div className="ft-modal-actions">
                   <button type="button" className="ft-outline-button" onClick={() => setModalOpen(false)}>Hủy</button>
@@ -404,15 +401,14 @@ export default function TripsAdminPage({ activeTab }: { activeTab: TabKey }) {
               </form>
           </Editor>
         )}
-        <section className="ft-summary-grid">
-          <article className="ft-summary-card"><div className="ft-summary-icon mint">▦</div><div><span>Tổng số bản ghi</span><strong>{rows.length}</strong><small>Dữ liệu đang quản lý</small></div></article>
-          <article className="ft-summary-card"><div className="ft-summary-icon blue">✓</div><div><span>Đang khai thác</span><strong>{rows.filter((r) => isUsable(r.status)).length}</strong><small>Hoạt động / sẵn sàng / đã lên lịch</small></div></article>
-          <article className="ft-summary-card"><div className="ft-summary-icon violet">⌕</div><div><span>Kết quả tìm kiếm</span><strong>{filteredRows.length}</strong><small>Phù hợp với bộ lọc hiện tại</small></div></article>
+        <section className="ft-summary-grid ft-trip-stats">
+          <article className="ft-summary-card"><div className="ft-summary-icon mint">▦</div><div><span>Tổng số bản ghi</span><strong>{rows.length}</strong></div></article>
+          <article className="ft-summary-card"><div className="ft-summary-icon blue">✓</div><div><span>Đang khai thác</span><strong>{rows.filter((r) => isUsable(r.status)).length}</strong></div></article>
         </section>
 
         <section className="ft-data-panel">
           <div className="ft-panel-head">
-            <div><h2>Danh sách {label.toLocaleLowerCase("vi")}</h2><p>Thêm, chỉnh sửa hoặc xóa; hệ thống tự kiểm tra ràng buộc dữ liệu.</p></div>
+            <h2>Danh sách {label.toLocaleLowerCase("vi")}</h2>
             <div className="ft-panel-actions">
               <label className="ft-search"><span>⌕</span><input value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Tìm kiếm thông tin" placeholder="Tìm kiếm thông tin..." /></label>
               <button className="ft-outline-button" onClick={() => setSearch("")}>Làm mới bộ lọc</button>

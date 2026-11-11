@@ -4,6 +4,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { AdminProvider, useAdmin } from '../_lib/store';
+import { adminRole } from '../_lib/settings';
 import { tripSections, tripsHref } from '../_lib/trip-navigation';
 
 export const adminPages = [
@@ -16,13 +17,20 @@ export const adminPages = [
   { href: '/admin/reports', title: 'Báo cáo doanh thu', icon: '▥', detail: 'Vé bán, doanh thu và tỷ lệ lấp đầy' },
 ];
 
-function DemoControls() {
-  const { resetDemo } = useAdmin();
+function DemoControls({ showActor }: { showActor: boolean }) {
+  const { accounts, activeActorId, resetDemo, setActorId } = useAdmin();
+  const admins = accounts.filter((account) => account.role === adminRole && !account.locked);
   return <div className="ft-demo-controls">
-    <span className="ft-demo-label">Dữ liệu mẫu trên trình duyệt</span>
+    {showActor && <label className="ft-form-field">
+      <span>Người thao tác</span>
+      <select value={activeActorId ?? ''} disabled={!admins.length} onChange={(event) => setActorId(event.target.value)}>
+        {!admins.length && <option value="">Chưa có quản trị viên</option>}
+        {admins.map((account) => <option key={account.id} value={account.id}>{account.name}</option>)}
+      </select>
+    </label>}
     <button type="button" className="ft-outline-button" onClick={() => {
-      if (window.confirm('Khôi phục dữ liệu mẫu ban đầu? Các thay đổi trên trình duyệt này sẽ bị xóa.')) resetDemo();
-    }}>Khôi phục dữ liệu mẫu</button>
+      if (window.confirm('Đặt lại dữ liệu về trạng thái ban đầu? Các thay đổi trên trình duyệt này sẽ bị xóa.')) resetDemo();
+    }}>Đặt lại dữ liệu</button>
   </div>;
 }
 
@@ -68,7 +76,7 @@ export default function AdminShell({ children, fontClassName }: { children: Reac
         <main className="ft-admin-main">
           <header className="ft-topbar">
             <div className="ft-breadcrumb">Quản trị <span>/</span> {current?.title}{tripSection && <> <span>/</span> <strong>{tripSection.label}</strong></>}</div>
-            <DemoControls />
+            <DemoControls showActor={pathname === '/admin/orders' || pathname === '/admin/check-in'} />
           </header>
           {children}
         </main>
