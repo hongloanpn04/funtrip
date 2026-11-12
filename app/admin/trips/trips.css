@@ -204,6 +204,7 @@
 .ft-inline-form { scroll-margin-top: 16px; border-color: #a9c5fc; }
 .ft-inline-form .ft-modal-actions { margin-top: 16px; }
 .ft-sidebar nav { display: grid; gap: 4px; }
+.ft-mobile-menu { display: none; }
 .ft-operation-group .is-current-group { color: #fff; font-weight: 700; }
 .ft-operation-links { margin: 0 0 4px 16px; padding-left: 8px; border-left: 1px solid #426195; }
 .ft-operation-links .ft-nav-link { padding-block: 8px; font-size: 13px; }
@@ -263,15 +264,6 @@
 .ft-dialog { margin: auto; width: calc(100% - 32px); color: var(--ft-ink); }
 .ft-dialog::backdrop { background: rgb(16 46 59 / .55); }
 .ft-dialog .ft-modal-actions { margin-top: 18px; }
-.ex-floors { display: flex; flex-wrap: wrap; gap: 16px; justify-content: center; }
-.ex-floor { border: 1px solid var(--ft-border); border-radius: 12px; padding: 12px; }
-.ex-floor-title { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 8px; font-weight: 700; }
-.ex-driver, .ex-legend { color: var(--ft-muted); font-size: 12px; }
-.ex-seat-row { display: flex; gap: 4px; margin-bottom: 4px; }
-.ex-seat { display: inline-grid; place-items: center; width: 29px; height: 25px; border-radius: 5px; background: #e8f0ff; color: var(--ft-blue-dark); font-size: 10px; font-weight: 700; }
-.ex-seat.is-empty { visibility: hidden; }
-.ex-aisle { width: 14px; }
-.ex-legend { margin-top: 12px; }
 .ft-tabs, .ft-panel-head, .ft-panel-actions { flex-wrap: wrap; }
 .ft-panel-head { gap: 12px; }
 .ft-search { max-width: 100%; }
@@ -282,22 +274,39 @@
 }
 @media (max-width: 820px) {
   .ft-admin-shell { flex-direction: column; }
-  .ft-sidebar { width: 100%; min-height: 0; padding: 10px 14px; }
-  .ft-brand { margin: 0 0 10px; }
+  .ft-sidebar { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px 12px; width: 100%; min-height: 0; padding: 12px 14px; }
+  .ft-brand { width: min(100%, 160px); margin: 0; }
+  .ft-mobile-menu { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 6px 12px; border: 1px solid #55719c; border-radius: 8px; color: #fff; font-weight: 700; cursor: pointer; }
+  .ft-sidebar nav, .ft-sidebar-footer { grid-column: 1 / -1; }
   .ft-sidebar nav { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 8px; }
+  .ft-sidebar nav[data-open="false"] { display: none; }
   .ft-operation-links { display: none; }
   .ft-sidebar .ft-nav-link { height: 100%; min-height: 44px; margin: 0; padding: 8px 10px; gap: 8px; font-size: 14px; }
-  .ft-sidebar-footer { margin-top: 10px; padding-top: 8px; }
+  .ft-sidebar-footer { margin-top: 0; padding-top: 8px; }
   .ft-profile-actions { inset: calc(100% + 4px) 0 auto; }
   .ft-admin-main { padding: 16px; }
 }
 @media (max-width: 560px) {
+  .ft-admin-main { padding: 12px; }
+  .ft-topbar { align-items: flex-start; padding-bottom: 12px; }
+  .ft-demo-controls { width: 100%; }
+  .ft-demo-controls .ft-form-field { flex: 1 1 150px; }
   .ft-data-panel { padding: 14px; }
-  .ft-page-heading { flex-wrap: wrap; gap: 12px; }
+  .ft-page-heading { flex-wrap: wrap; gap: 12px; margin: 20px 0 16px; }
   .ft-dashboard-grid, .ft-split, .ft-form-grid { grid-template-columns: minmax(0, 1fr); }
   .ft-summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .ft-summary-card { padding: 12px; }
   .ft-summary-card strong { font-size: 18px; }
   .ft-summary-card .ft-summary-icon { display: none; }
-  .ft-panel-actions { min-width: 0; }
+  .ft-panel-actions, .ft-search { width: 100%; min-width: 0; }
+  .ft-form-field { min-width: 0; }
+  .ft-form-field :is(input, select, textarea), .ft-search input { width: 100%; min-width: 0; min-height: 44px; font-size: 16px; }
+  .ft-primary-button, .ft-outline-button, .ft-row-actions button, .ft-operation-tabs :is(a, button) { min-height: 44px; }
+  .ft-modal-actions { flex-wrap: wrap; }
+  .ft-modal { padding: 16px; max-height: 90dvh; }
+  .ft-modal-close { min-width: 44px; min-height: 44px; }
+  .ft-table-wrap { max-width: 100%; overscroll-behavior-inline: contain; }
+  .ft-table :is(th, td) { padding: 10px; }
+  .ft-details { grid-template-columns: minmax(0, max-content) minmax(0, 1fr); gap: 8px 10px; }
+  .ft-details dd { overflow-wrap: anywhere; }
 }

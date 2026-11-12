@@ -2,7 +2,7 @@
 
 import { createContext, useContext, useMemo, useSyncExternalStore, type Dispatch, type ReactNode, type SetStateAction } from 'react';
 import { demoTickets, type Ticket } from './data';
-import { initialData } from './operations';
+import { initialData, type Row } from './operations';
 import { adminRole, customerRole, initialAccounts, initialFares } from './settings';
 
 type Log = { time: string; ticket: string; action: string; actorId?: string };
@@ -41,13 +41,26 @@ function getSnapshot() {
 function readData(snapshot: string | null): DemoData {
   if (!snapshot) return demoData;
   try {
-    const stored = JSON.parse(snapshot) as DemoData | null;
+    const stored = JSON.parse(snapshot) as (DemoData & { operations: DemoData['operations'] & { seats?: Row[] } }) | null;
     if (stored && Array.isArray(stored.tickets) && Array.isArray(stored.logs) &&
       Array.isArray(stored.accounts) &&
       Object.keys(demoData.operations).every((key) => Array.isArray(stored.operations?.[key as keyof DemoData['operations']])) &&
       Object.keys(demoData.fares).every((key) => Array.isArray(stored.fares?.[key as keyof DemoData['fares']]))) {
+      const legacyMaps = Array.isArray(stored.operations.seats) ? stored.operations.seats : [];
       return {
-        operations: stored.operations,
+        operations: {
+          routes: stored.operations.routes,
+          trips: stored.operations.trips,
+          drivers: stored.operations.drivers,
+          vehicles: stored.operations.vehicles.map(({ id, plate, type, capacity, floors, status, seatmap }) => {
+            const legacyMap = legacyMaps.find((map) => map.id === seatmap);
+            return {
+              id, plate, type, status,
+              capacity: legacyMap?.capacity ?? capacity,
+              floors: legacyMap?.floors ?? floors ?? '1',
+            };
+          }),
+        },
         fares: stored.fares,
         tickets: stored.tickets,
         logs: stored.logs,

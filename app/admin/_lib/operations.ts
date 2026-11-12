@@ -1,4 +1,4 @@
-export type TabKey = 'routes' | 'trips' | 'drivers' | 'vehicles' | 'seats';
+export type TabKey = 'routes' | 'trips' | 'drivers' | 'vehicles';
 export type Row = { id: string; [key: string]: string };
 export type Data = Record<TabKey, Row[]>;
 
@@ -14,8 +14,7 @@ export function seatCodesByFloor(capacity: number, floors: number) {
 export function seatsForTrip(data: Data, tripId: string) {
   const trip = data.trips.find(({ id }) => id === tripId);
   const vehicle = data.vehicles.find(({ id }) => id === trip?.vehicle);
-  const seatMap = data.seats.find(({ id }) => id === vehicle?.seatmap);
-  return seatMap ? seatCodesByFloor(Number(seatMap.capacity), Number(seatMap.floors)).flat() : [];
+  return vehicle ? seatCodesByFloor(Number(vehicle.capacity), Number(vehicle.floors)).flat() : [];
 }
 
 export const initialData: Data = {
@@ -24,16 +23,11 @@ export const initialData: Data = {
     { id: "T002", name: "TP.HCM - Vũng Tàu", from: "TP. Hồ Chí Minh", to: "Vũng Tàu", distance: "100", duration: "150", status: "Đang hoạt động" },
     { id: "T003", name: "TP.HCM - Nha Trang", from: "TP. Hồ Chí Minh", to: "Nha Trang", distance: "430", duration: "570", status: "Đang hoạt động" },
   ],
-  seats: [
-    { id: "SG001", name: "Limousine 34 chỗ", type: "Limousine", capacity: "34", floors: "1", status: "Đang sử dụng" },
-    { id: "SG002", name: "Giường nằm 40 chỗ", type: "Giường nằm", capacity: "40", floors: "2", status: "Đang sử dụng" },
-    { id: "SG003", name: "Ghế ngồi 45 chỗ", type: "Ghế ngồi", capacity: "45", floors: "1", status: "Đang sử dụng" },
-  ],
   vehicles: [
-    { id: "X001", plate: "51B-123.45", type: "Limousine", seatmap: "SG001", capacity: "34", status: "Sẵn sàng" },
-    { id: "X002", plate: "51B-678.90", type: "Giường nằm", seatmap: "SG002", capacity: "40", status: "Sẵn sàng" },
-    { id: "X003", plate: "50H-456.78", type: "Giường nằm", seatmap: "SG002", capacity: "40", status: "Sẵn sàng" },
-    { id: "X004", plate: "51F-222.33", type: "Ghế ngồi", seatmap: "SG003", capacity: "45", status: "Bảo trì" },
+    { id: "X001", plate: "51B-123.45", type: "Limousine", capacity: "34", floors: "1", status: "Sẵn sàng" },
+    { id: "X002", plate: "51B-678.90", type: "Giường nằm", capacity: "40", floors: "2", status: "Sẵn sàng" },
+    { id: "X003", plate: "50H-456.78", type: "Giường nằm", capacity: "40", floors: "2", status: "Sẵn sàng" },
+    { id: "X004", plate: "51F-222.33", type: "Ghế ngồi", capacity: "45", floors: "1", status: "Bảo trì" },
   ],
   drivers: [
     { id: "TX001", name: "Nguyễn Văn An", phone: "0901234567", license: "E", status: "Đang hoạt động" },

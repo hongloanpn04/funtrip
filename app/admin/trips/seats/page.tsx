@@ -1,5 +1,5 @@
-import TripsAdminPage from '../TripsAdminPage';
+import { redirect } from 'next/navigation';
 
 export default function SeatsPage() {
-  return <TripsAdminPage activeTab="seats" />;
+  redirect('/admin/trips/vehicles');
 }

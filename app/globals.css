@@ -108,3 +108,20 @@ body {
 .account-button:hover {
   background: #163687;
 }
+
+@media (max-width: 480px) {
+  .account-screen {
+    min-height: 100dvh;
+    padding: 16px;
+  }
+
+  .account-card {
+    min-width: 0;
+    padding: 22px;
+  }
+
+  .account-card input,
+  .account-card select {
+    font-size: 16px;
+  }
+}

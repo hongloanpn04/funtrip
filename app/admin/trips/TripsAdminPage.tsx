@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useState } from "react";
 import { InlineForm, Modal } from '../_components/ui';
 import { useAdmin } from '../_lib/store';
-import { seatCodesByFloor, type Data, type Row, type TabKey } from '../_lib/operations';
+import type { Data, Row, TabKey } from '../_lib/operations';
 import { tripSections } from '../_lib/trip-navigation';
 
 type Option = { value: string; label: string };
@@ -23,11 +23,6 @@ type TabConfig = {
 
 /* ---------- Hằng số & tiện ích ---------- */
 const VEHICLE_TYPES = ["Limousine", "Giường nằm", "Ghế ngồi"];
-const SEAT_LAYOUT: Record<string, { left: number; right: number }> = {
-  "Limousine": { left: 1, right: 2 },
-  "Giường nằm": { left: 2, right: 2 },
-  "Ghế ngồi": { left: 2, right: 2 },
-};
 const opt = (list: string[]): Option[] => list.map((v) => ({ value: v, label: v }));
 const pad = (n: number) => String(n).padStart(2, "0");
 const fmt = (s?: string) => {
@@ -103,35 +98,18 @@ const tabs: Record<TabKey, TabConfig> = {
   },
   vehicles: {
     title: "Quản lý phương tiện",
-    description: "Theo dõi biển số, loại xe, sơ đồ ghế và tình trạng hoạt động.",
+    description: "Quản lý biển số, loại xe, số ghế, số tầng và trạng thái hoạt động.",
     columns: [
       { key: "id", label: "Mã xe" }, { key: "plate", label: "Biển số" }, { key: "type", label: "Loại xe" },
-      { key: "seatmap", label: "Sơ đồ ghế", render: (r, d) => labelOf(d, "seats", r.seatmap, "name") },
-      { key: "capacity", label: "Số ghế" }, { key: "status", label: "Trạng thái" },
+      { key: "capacity", label: "Số ghế" }, { key: "floors", label: "Số tầng" }, { key: "status", label: "Trạng thái" },
     ],
     fields: [
       { key: "id", label: "Mã xe", placeholder: "X005" },
       { key: "plate", label: "Biển số", placeholder: "51B-123.45" },
       { key: "type", label: "Loại xe", type: "select", options: () => opt(VEHICLE_TYPES) },
-      { key: "seatmap", label: "Sơ đồ ghế", type: "select", options: (f, d) => d.seats.filter((s) => s.type === f.type).map((s) => ({ value: s.id, label: s.name })) },
-      { key: "capacity", label: "Số ghế", type: "number", placeholder: "Tự điền theo sơ đồ" },
-      { key: "status", label: "Trạng thái", type: "select", options: () => opt(["Sẵn sàng", "Bảo trì"]) },
-    ],
-  },
-  seats: {
-    title: "Quản lý sơ đồ ghế",
-    description: "Cấu hình sơ đồ ghế theo loại xe và số lượng ghế.",
-    columns: [
-      { key: "id", label: "Mã sơ đồ" }, { key: "name", label: "Tên sơ đồ" }, { key: "type", label: "Loại xe" },
-      { key: "floors", label: "Số tầng" }, { key: "capacity", label: "Số ghế" }, { key: "status", label: "Trạng thái" },
-    ],
-    fields: [
-      { key: "id", label: "Mã sơ đồ", placeholder: "SG004" },
-      { key: "name", label: "Tên sơ đồ", placeholder: "Limousine 34 chỗ" },
-      { key: "type", label: "Loại xe", type: "select", options: () => opt(VEHICLE_TYPES) },
       { key: "capacity", label: "Số ghế", type: "number", placeholder: "34" },
       { key: "floors", label: "Số tầng", type: "select", options: () => opt(["1", "2"]) },
-      { key: "status", label: "Trạng thái", type: "select", options: () => opt(["Đang sử dụng", "Ngưng sử dụng"]) },
+      { key: "status", label: "Trạng thái", type: "select", options: () => opt(["Sẵn sàng", "Bảo trì"]) },
     ],
   },
 };
@@ -167,20 +145,8 @@ function validate(tab: TabKey, form: Record<string, string>, editingId: string |
     if (v("plate") && data.vehicles.some((x) => x.plate.toLowerCase() === v("plate").toLowerCase() && x.id !== editingId)) errs.push("Biển số đã được đăng ký cho xe khác.");
     const cap = Number(v("capacity"));
     if (v("capacity") && (!Number.isInteger(cap) || cap < 1 || cap > 60)) errs.push("Số ghế phải là số nguyên từ 1 đến 60.");
-    const map = find(data, "seats", v("seatmap"));
-    if (map && v("capacity") && map.capacity !== v("capacity")) errs.push(`Số ghế phải khớp với sơ đồ đã chọn (${map.capacity} ghế).`);
+    if (v("capacity") && cap < Number(v("floors"))) errs.push("Mỗi tầng cần có ít nhất một ghế.");
     if (editingId && v("status") === "Bảo trì" && hasScheduled("vehicle", editingId)) errs.push("Xe đang được phân công chuyến chưa chạy, không thể chuyển sang bảo trì.");
-  }
-
-  if (tab === "seats") {
-    const cap = Number(v("capacity"));
-    if (v("capacity") && (!Number.isInteger(cap) || cap < 1 || cap > 60)) errs.push("Số ghế phải là số nguyên từ 1 đến 60.");
-    if (cap < Number(v("floors"))) errs.push("Mỗi tầng cần có ít nhất một ghế.");
-    const current = editingId ? find(data, "seats", editingId) : undefined;
-    if (current && data.vehicles.some((vehicle) => vehicle.seatmap === editingId) &&
-      ["type", "capacity", "floors"].some((key) => current[key] !== v(key))) {
-      errs.push("Sơ đồ đang được gán cho xe. Hãy tạo sơ đồ mới để đổi loại xe, số ghế hoặc số tầng.");
-    }
   }
 
   if (tab === "trips" && v("depart") && v("arrive")) {
@@ -213,42 +179,7 @@ function deleteBlocker(tab: TabKey, row: Row, data: Data): string | null {
     const list = data.trips.filter((t) => t.route === row.id);
     if (list.length) return `Tuyến ${row.id} đang được sử dụng bởi chuyến: ${ids(list)}.`;
   }
-  if (tab === "seats") {
-    const list = data.vehicles.filter((v) => v.seatmap === row.id);
-    if (list.length) return `Sơ đồ ${row.id} đang được gán cho xe: ${ids(list)}.`;
-  }
   return null;
-}
-
-/* ---------- Sơ đồ ghế ---------- */
-function SeatMap({ type, capacity, floors }: { type: string; capacity: number; floors: number }) {
-  const layout = SEAT_LAYOUT[type] ?? SEAT_LAYOUT["Ghế ngồi"];
-  const perRow = layout.left + layout.right;
-  return (
-    <div className="ex-floors">
-      {seatCodesByFloor(capacity, floors).map((codes, f) => {
-        return (
-          <div key={f} className="ex-floor">
-            <div className="ex-floor-title">
-              {floors > 1 ? `Tầng ${f + 1}` : "Tầng 1"}
-              {f === 0 && <span className="ex-driver">Tài xế</span>}
-            </div>
-            {Array.from({ length: Math.ceil(codes.length / perRow) }, (_, r) => (
-              <div key={r} className="ex-seat-row">
-                {Array.from({ length: perRow }, (_, c) => {
-                  const i = r * perRow + c;
-                  const seat = codes[i]
-                    ? <span key={c} className="ex-seat">{codes[i]}</span>
-                    : <span key={c} className="ex-seat is-empty" />;
-                  return c === layout.left ? [<span key={`a${c}`} className="ex-aisle" />, seat] : seat;
-                })}
-              </div>
-            ))}
-          </div>
-        );
-      })}
-    </div>
-  );
 }
 
 /* ---------- Trang chính ---------- */
@@ -260,7 +191,6 @@ export default function TripsAdminPage({ activeTab }: { activeTab: TabKey }) {
   const [form, setForm] = useState<Record<string, string>>({});
   const [errors, setErrors] = useState<string[]>([]);
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
-  const [preview, setPreview] = useState<{ title: string; type: string; capacity: number; floors: number } | null>(null);
 
   const config = tabs[activeTab];
   const label = tripSections.find((section) => section.key === activeTab)!.label;
@@ -279,31 +209,22 @@ export default function TripsAdminPage({ activeTab }: { activeTab: TabKey }) {
     for (const field of config.fields) {
       initial[field.key] = field.type === "select" ? field.options?.(initial, data)[0]?.value ?? "" : "";
     }
-    if (activeTab === "vehicles") initial.capacity = find(data, "seats", initial.seatmap)?.capacity ?? "";
     setEditingId(null); setForm(initial); setErrors([]); setModalOpen(true);
   }
   function openEdit(row: Row) {
     setEditingId(row.id); setForm({ ...row }); setErrors([]); setModalOpen(true);
   }
   function setField(key: string, value: string) {
-    setForm((prev) => {
-      const next = { ...prev, [key]: value };
-      if (activeTab === "vehicles" && key === "type") {
-        next.seatmap = data.seats.find((seatMap) => seatMap.type === value)?.id ?? "";
-      }
-      if (activeTab === "vehicles" && (key === "type" || key === "seatmap")) {
-        next.capacity = find(data, "seats", next.seatmap)?.capacity ?? "";
-      }
-      return next;
-    });
+    setForm((prev) => ({ ...prev, [key]: value }));
   }
   function save(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const problems = validate(activeTab, form, editingId, data, config.fields);
-    if (activeTab === "vehicles" && editingId && find(data, "vehicles", editingId)?.seatmap !== form.seatmap) {
+    const vehicle = activeTab === "vehicles" && editingId ? find(data, "vehicles", editingId) : undefined;
+    if (vehicle && ["type", "capacity", "floors"].some((key) => vehicle[key] !== form[key]?.trim())) {
       const assignedTrips = new Set(data.trips.filter((trip) => trip.vehicle === editingId).map((trip) => trip.id));
       if (tickets.some((ticket) => assignedTrips.has(ticket.trip) && ticket.status !== "Đã hủy")) {
-        problems.push("Xe đang phục vụ chuyến có vé đặt nên chưa thể đổi sơ đồ ghế.");
+        problems.push("Xe đang phục vụ chuyến có vé đặt nên không thể đổi loại xe, số ghế hoặc số tầng.");
       }
     }
     if (activeTab === "trips" && editingId && tickets.some((ticket) => ticket.trip === editingId && ticket.status !== "Đã hủy")) {
@@ -331,17 +252,6 @@ export default function TripsAdminPage({ activeTab }: { activeTab: TabKey }) {
     setData((prev) => ({ ...prev, [activeTab]: prev[activeTab].filter((r) => r.id !== row.id) }));
     setNotice({ ok: true, text: "Xóa thành công." });
   }
-  function openPreview(row: Row) {
-        const map = activeTab === "seats" ? row : find(data, "seats", row.seatmap);
-    if (!map) return;
-    setPreview({
-      title: activeTab === "seats" ? row.name : `${row.plate} · ${row.type}`,
-      type: map.type,
-      capacity: Number(map.capacity),
-      floors: Number(map.floors),
-    });
-  }
-
   const cell = (row: Row, col: Column) => {
     if (col.key === "id") return <strong className="ft-id">{row.id}</strong>;
     if (col.key === "status") return <span className={`ft-status ${statusClass(row.status)}`}><span />{row.status}</span>;
@@ -386,7 +296,6 @@ export default function TripsAdminPage({ activeTab }: { activeTab: TabKey }) {
                           value={form[f.key] ?? ""}
                           placeholder={f.placeholder}
                           disabled={f.key === "id" && Boolean(editingId)}
-                          readOnly={activeTab === "vehicles" && f.key === "capacity"}
                           onChange={(e) => setField(f.key, e.target.value)}
                         />
                       )}
@@ -433,7 +342,6 @@ export default function TripsAdminPage({ activeTab }: { activeTab: TabKey }) {
                     {config.columns.map((c) => <td key={c.key}>{cell(row, c)}</td>)}
                     <td>
                       <div className="ft-row-actions">
-                        {(activeTab === "seats" || activeTab === "vehicles") && <button onClick={() => openPreview(row)}>Xem sơ đồ</button>}
                         <button onClick={() => openEdit(row)}>Sửa</button>
                         <button className="danger" onClick={() => remove(row)}>Xóa</button>
                       </div>
@@ -450,12 +358,6 @@ export default function TripsAdminPage({ activeTab }: { activeTab: TabKey }) {
             <span>Hiển thị <strong>{filteredRows.length}</strong> / {rows.length} bản ghi</span>
                 </div>
         </section>
-      {preview && (
-        <Modal title={`Sơ đồ ghế · ${preview.title}`} onClose={() => setPreview(null)}>
-            <SeatMap type={preview.type} capacity={preview.capacity} floors={preview.floors} />
-            <div className="ex-legend"><span className="ex-seat">01</span> Ghế khách · {preview.capacity} ghế</div>
-        </Modal>
-      )}
     </>
   );
 }

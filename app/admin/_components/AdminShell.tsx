@@ -3,13 +3,14 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { useState } from 'react';
 import { AdminProvider, useAdmin } from '../_lib/store';
 import { adminRole } from '../_lib/settings';
 import { tripSections, tripsHref } from '../_lib/trip-navigation';
 
 export const adminPages = [
   { href: '/admin', title: 'Tổng quan', icon: '⌂' },
-  { href: tripsHref, title: 'Lịch trình và phương tiện', icon: '▦', detail: 'Tuyến đường, chuyến xe, tài xế và sơ đồ ghế' },
+  { href: tripsHref, title: 'Lịch trình và phương tiện', icon: '▦', detail: 'Tuyến đường, chuyến xe, tài xế và phương tiện' },
   { href: '/admin/fares', title: 'Giá vé và khuyến mãi', icon: '◇', detail: 'Giá cơ sở, phụ thu và mã giảm giá' },
   { href: '/admin/orders', title: 'Đơn đặt vé', icon: '≡', detail: 'Tra cứu vé và đối soát giao dịch' },
   { href: '/admin/check-in', title: 'Soát vé', icon: '✓', detail: 'Kiểm tra vé và xác nhận hành khách lên xe' },
@@ -36,6 +37,8 @@ function DemoControls({ showActor }: { showActor: boolean }) {
 
 export default function AdminShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const closeMenu = () => setMenuOpen(false);
   const tripSection = tripSections.find(({ href }) => href === pathname);
   const current = adminPages.find(({ href }) =>
     href === pathname || (href !== '/admin' && pathname.startsWith(href + '/')),
@@ -44,21 +47,24 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
     <AdminProvider>
       <div className="ft-admin-shell" lang="vi">
         <aside className="ft-sidebar">
-          <Link href="/admin" className="ft-brand" aria-label="FunTrip – Tổng quan quản trị">
+          <Link href="/admin" onNavigate={closeMenu} className="ft-brand" aria-label="FunTrip – Tổng quan quản trị">
             <span className="ft-brand-logo">
               <Image src="/funtrip-logo.jpg" alt="" width={6000} height={3375} sizes="410px" loading="eager" />
             </span>
           </Link>
-          <nav aria-label="Quản trị viên">
+          <button type="button" className="ft-mobile-menu" aria-expanded={menuOpen} aria-controls="ft-admin-navigation" onClick={() => setMenuOpen(!menuOpen)}>
+            <span aria-hidden="true">{menuOpen ? '×' : '☰'}</span> Menu
+          </button>
+          <nav id="ft-admin-navigation" aria-label="Quản trị viên" data-open={menuOpen}>
             {adminPages.map(({ href, title, icon }) => href === tripsHref ? (
               <div key={href} className="ft-operation-group">
-                <Link href={href} className={`ft-nav-link ${tripSection ? 'is-current-group' : ''}`}>
+                <Link href={href} onNavigate={closeMenu} className={`ft-nav-link ${tripSection ? 'is-current-group' : ''}`}>
                   <span aria-hidden="true">{icon}</span>{title}
                 </Link>
                 <ul className="ft-operation-links" aria-label={title}>
                   {tripSections.map((section) => (
                     <li key={section.key}>
-                      <Link href={section.href} className={`ft-nav-link ${section === tripSection ? 'is-active' : ''}`} aria-current={section === tripSection ? 'page' : undefined}>
+                      <Link href={section.href} onNavigate={closeMenu} className={`ft-nav-link ${section === tripSection ? 'is-active' : ''}`} aria-current={section === tripSection ? 'page' : undefined}>
                         <span aria-hidden="true">{section.icon}</span>{section.label}
                       </Link>
                     </li>
@@ -66,7 +72,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
                 </ul>
               </div>
             ) : (
-              <Link key={href} href={href} className={`ft-nav-link ${href === current?.href ? 'is-active' : ''}`} aria-current={href === pathname ? 'page' : undefined}>
+              <Link key={href} href={href} onNavigate={closeMenu} className={`ft-nav-link ${href === current?.href ? 'is-active' : ''}`} aria-current={href === pathname ? 'page' : undefined}>
                 <span aria-hidden="true">{icon}</span>{title}
               </Link>
             ))}
