@@ -34,7 +34,7 @@ function DemoControls({ showActor }: { showActor: boolean }) {
   </div>;
 }
 
-export default function AdminShell({ children, fontClassName }: { children: React.ReactNode; fontClassName: string }) {
+export default function AdminShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const tripSection = tripSections.find(({ href }) => href === pathname);
   const current = adminPages.find(({ href }) =>
@@ -42,7 +42,7 @@ export default function AdminShell({ children, fontClassName }: { children: Reac
   );
   return (
     <AdminProvider>
-      <div className={`ft-admin-shell ${fontClassName}`} lang="vi">
+      <div className="ft-admin-shell" lang="vi">
         <aside className="ft-sidebar">
           <Link href="/admin" className="ft-brand" aria-label="FunTrip – Tổng quan quản trị">
             <span className="ft-brand-logo">
@@ -71,7 +71,16 @@ export default function AdminShell({ children, fontClassName }: { children: Reac
               </Link>
             ))}
           </nav>
-          <div className="ft-sidebar-footer"><span className="ft-avatar" aria-hidden="true">AD</span><strong>Quản trị viên</strong></div>
+          <details className="ft-sidebar-footer">
+            <summary className="ft-profile-toggle">
+              <span className="ft-avatar" aria-hidden="true">AD</span>
+              <strong>Quản trị viên</strong>
+              <span className="ft-profile-caret" aria-hidden="true">▴</span>
+            </summary>
+            <div className="ft-profile-actions">
+              <Link href="/login" replace className="ft-nav-link">Đăng xuất</Link>
+            </div>
+          </details>
         </aside>
         <main className="ft-admin-main">
           <header className="ft-topbar">
