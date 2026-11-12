@@ -7,7 +7,7 @@ import { adminRole, customerRole, roles, type initialAccounts } from '../_lib/se
 import { useAdmin } from '../_lib/store';
 
 export default function UsersPage() {
-  const { accounts: users, setAccounts: setUsers, permissions: matrix, setPermissions: setMatrix } = useAdmin();
+  const { accounts: users, setAccounts: setUsers } = useAdmin();
 
   const [query, setQuery] = useState('');
   const [role, setRole] = useState('');
@@ -23,7 +23,7 @@ export default function UsersPage() {
   const Editor = editing?.account ? Modal : InlineForm;
 
   return <>
-    <Heading title="Tài khoản và phân quyền" description="Tra cứu tài khoản, khóa hoặc kích hoạt lại và thiết lập quyền theo vai trò.">
+    <Heading title="Tài khoản và phân quyền" description="Tra cứu tài khoản, cập nhật vai trò và quản lý trạng thái.">
       <button type="button" className="ft-primary-button" aria-expanded={Boolean(editing && !editing.account)} onClick={() => { if (!editing) { setFormError(''); setEditing({}); } }}>+ Thêm tài khoản</button>
     </Heading>
     {editing && <Editor title={editing.account ? 'Sửa tài khoản' : 'Thêm tài khoản'} onClose={() => setEditing(undefined)}>
@@ -78,19 +78,14 @@ export default function UsersPage() {
       <Table headers={['Số điện thoại', 'Họ tên', 'Vai trò', 'Trạng thái', 'Thao tác']} empty={!rows.length}>
         {rows.map((user) => <tr key={user.id}><td className="ft-id">{user.phone}</td><td>{user.name}</td><td>{user.role}</td>
           <td><Status value={user.locked ? 'Đã khóa' : 'Đang hoạt động'} /></td>
-          <td><div className="ft-row-actions">
-            <button onClick={() => { setFormError(''); setEditing({ account: user }); }}>Sửa tài khoản</button>
-            <button className={user.locked ? '' : 'danger'} disabled={isLastActiveAdmin(user)} onClick={() => setSelected(user)}>{user.locked ? 'Kích hoạt lại' : 'Khóa tài khoản'}</button>
-          </div>{isLastActiveAdmin(user) && <small className="ft-secondary">Quản trị viên đang hoạt động cuối cùng</small>}</td></tr>)}
-      </Table>
-    </section>
-    <section className="ft-data-panel">
-      <h2>Phân quyền theo vai trò</h2>
-      <Table headers={['Chức năng', ...roles]}>
-        {matrix.map(({ label, allowed }) => <tr key={label}><td>{label}</td>{allowed.map((enabled, index) =>
-          <td key={roles[index]}><input type="checkbox" aria-label={`${roles[index]}: ${label}`} checked={enabled} onChange={() => {
-            setMatrix(matrix.map((item) => item.label === label ? { ...item, allowed: item.allowed.map((value, i) => i === index ? !value : value) } : item));
-          }} /></td>)}</tr>)}
+          <td>{isLastActiveAdmin(user) ? (
+            <small className="ft-secondary">Quản trị viên đang hoạt động cuối cùng</small>
+          ) : (
+            <div className="ft-row-actions">
+              <button onClick={() => { setFormError(''); setEditing({ account: user }); }}>Sửa tài khoản</button>
+              <button className={user.locked ? '' : 'danger'} onClick={() => setSelected(user)}>{user.locked ? 'Kích hoạt lại' : 'Khóa tài khoản'}</button>
+            </div>
+          )}</td></tr>)}
       </Table>
     </section>
     {selected && <Modal title={selected.locked ? 'Kích hoạt lại tài khoản' : 'Khóa tài khoản'} onClose={() => setSelected(undefined)}>

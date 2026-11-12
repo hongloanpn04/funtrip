@@ -13,14 +13,6 @@ export const initialFares: Record<FareSection, FareEntry[]> = {
 export const adminRole = 'Quản trị viên';
 export const customerRole = 'Khách hàng';
 export const roles = [adminRole, customerRole] as const;
-export const initialPermissions = [
-  { label: 'Tìm và đặt vé', allowed: [true, true] },
-  { label: 'Quản lý đơn đặt vé', allowed: [true, false] },
-  { label: 'Soát vé', allowed: [true, false] },
-  { label: 'Quản lý lịch trình và giá vé', allowed: [true, false] },
-  { label: 'Quản lý tài khoản và phân quyền', allowed: [true, false] },
-  { label: 'Xem báo cáo doanh thu', allowed: [true, false] },
-];
 export const initialAccounts: { id: string; phone: string; name: string; role: (typeof roles)[number]; locked: boolean }[] = [
   { id: 'TK001', phone: '0901234560', name: 'Nguyễn Minh Anh', role: customerRole, locked: false },
   { id: 'TK002', phone: '0905551212', name: 'Võ Ngọc Mai', role: customerRole, locked: true },

@@ -13,7 +13,7 @@ export const adminPages = [
   { href: '/admin/fares', title: 'Giá vé và khuyến mãi', icon: '◇', detail: 'Giá cơ sở, phụ thu và mã giảm giá' },
   { href: '/admin/orders', title: 'Đơn đặt vé', icon: '≡', detail: 'Tra cứu vé và đối soát giao dịch' },
   { href: '/admin/check-in', title: 'Soát vé', icon: '✓', detail: 'Kiểm tra vé và xác nhận hành khách lên xe' },
-  { href: '/admin/users', title: 'Tài khoản và phân quyền', icon: '♙', detail: 'Trạng thái tài khoản và quyền theo vai trò' },
+  { href: '/admin/users', title: 'Tài khoản và phân quyền', icon: '♙', detail: 'Vai trò và trạng thái tài khoản' },
   { href: '/admin/reports', title: 'Báo cáo doanh thu', icon: '▥', detail: 'Vé bán, doanh thu và tỷ lệ lấp đầy' },
 ];
 
