@@ -3,21 +3,21 @@
 import { useState } from 'react';
 import { Heading, InlineForm, Modal, Status, Table } from '../_components/ui';
 
-import { adminRole, customerRole, roles, type initialAccounts } from '../_lib/settings';
+import { adminRole, customerRole, roles, type Account } from '../_lib/settings';
 import { useAdmin } from '../_lib/store';
 
 export default function UsersPage() {
-  const { accounts: users, setAccounts: setUsers } = useAdmin();
+  const { accounts: users, saveAccount, busy, resetRequests } = useAdmin();
 
   const [query, setQuery] = useState('');
   const [role, setRole] = useState('');
-  const [selected, setSelected] = useState<(typeof initialAccounts)[number]>();
+  const [selected, setSelected] = useState<Account>();
   const [notice, setNotice] = useState('');
-  const [editing, setEditing] = useState<{ account?: (typeof initialAccounts)[number] }>();
+  const [editing, setEditing] = useState<{ account?: Account }>();
   const [formError, setFormError] = useState('');
   const rows = users.filter((user) => (!role || user.role === role) &&
     `${user.name} ${user.phone}`.toLocaleLowerCase('vi').includes(query.trim().toLocaleLowerCase('vi')));
-  const isLastActiveAdmin = (user: (typeof initialAccounts)[number]) =>
+  const isLastActiveAdmin = (user: Account) =>
     user.role === adminRole && !user.locked && users.filter((item) => item.role === adminRole && !item.locked).length === 1;
 
   const Editor = editing?.account ? Modal : InlineForm;
@@ -27,7 +27,7 @@ export default function UsersPage() {
       <button type="button" className="ft-primary-button" aria-expanded={Boolean(editing && !editing.account)} onClick={() => { if (!editing) { setFormError(''); setEditing({}); } }}>+ Thêm tài khoản</button>
     </Heading>
     {editing && <Editor title={editing.account ? 'Sửa tài khoản' : 'Thêm tài khoản'} onClose={() => setEditing(undefined)}>
-      <form onSubmit={(event) => {
+      <form onSubmit={async (event) => {
         event.preventDefault();
         const fields = new FormData(event.currentTarget);
         const name = String(fields.get('name')).trim();
@@ -46,9 +46,9 @@ export default function UsersPage() {
           setFormError('Cần giữ ít nhất một quản trị viên đang hoạt động.');
           return;
         }
-        const id = account?.id ?? 'TK-' + Array.from(crypto.getRandomValues(new Uint32Array(4)), (word) => word.toString(16).padStart(8, '0')).join('');
-        const entry = { id, name, phone, role: accountRole, locked: account?.locked ?? false };
-        setUsers((current) => account ? current.map((user) => user.id === account.id ? entry : user) : [entry, ...current]);
+        try { await saveAccount({ id: account?.id, name, phone, role: accountRole, locked: account?.locked ?? false,
+          username: String(fields.get('username')??'').trim(), email: String(fields.get('email')??'').trim(), password: String(fields.get('password')??'') }); }
+        catch(e) { setFormError((e as Error).message); return; }
         setQuery('');
         setRole('');
         setEditing(undefined);
@@ -57,6 +57,9 @@ export default function UsersPage() {
         <div className="ft-form-grid">
           <label className="ft-form-field"><span>Họ và tên</span><input name="name" required defaultValue={editing.account?.name} /></label>
           <label className="ft-form-field"><span>Số điện thoại</span><input name="phone" type="tel" required pattern="0[0-9]{9}" defaultValue={editing.account?.phone} /></label>
+          <label className="ft-form-field"><span>Tên đăng nhập</span><input name="username" required maxLength={50} defaultValue={editing.account?.username ?? editing.account?.phone ?? ''} /></label>
+          <label className="ft-form-field"><span>Email</span><input name="email" type="email" defaultValue={editing.account?.email ?? ''} /></label>
+          <label className="ft-form-field"><span>{editing.account ? 'Mật khẩu mới (để trống nếu giữ nguyên)' : 'Mật khẩu'}</span><input name="password" type="password" autoComplete="new-password" minLength={8} maxLength={128} required={!editing.account} /></label>
           <label className="ft-form-field"><span>Vai trò</span><select name="role" required defaultValue={editing.account?.role ?? customerRole}>
             {roles.map((item) => <option key={item}>{item}</option>)}
           </select></label>
@@ -64,10 +67,11 @@ export default function UsersPage() {
         {formError && <p className="ft-notice is-error" role="alert">{formError}</p>}
         <div className="ft-modal-actions">
           <button type="button" className="ft-outline-button" onClick={() => setEditing(undefined)}>Hủy</button>
-          <button type="submit" className="ft-primary-button">{editing.account ? 'Lưu thay đổi' : 'Thêm tài khoản'}</button>
+          <button disabled={busy} type="submit" className="ft-primary-button">{editing.account ? 'Lưu thay đổi' : 'Thêm tài khoản'}</button>
         </div>
       </form>
     </Editor>}
+    {resetRequests.length > 0 && <section className="ft-data-panel"><h2>Yêu cầu đặt lại mật khẩu</h2><p>Chọn tài khoản để đặt mật khẩu mới và chuyển mật khẩu cho chủ tài khoản.</p>{resetRequests.map(request=><p key={request.id}>{request.name} · {request.phone} <button className="ft-outline-button" onClick={()=>{const account=users.find(u=>u.id===request.accountId);if(account){setFormError('');setEditing({account});}}}>Đặt mật khẩu mới</button></p>)}</section>}
     <section className="ft-data-panel">
       <h2>Danh sách tài khoản</h2>
       <div className="ft-controls">
@@ -75,7 +79,7 @@ export default function UsersPage() {
         <label className="ft-form-field"><span>Vai trò</span><select value={role} onChange={(event) => setRole(event.target.value)}><option value="">Tất cả vai trò</option>{roles.map((item) => <option key={item}>{item}</option>)}</select></label>
       </div>
       {notice && <p className="ft-notice" role="status">{notice}</p>}
-      <Table headers={['Số điện thoại', 'Họ tên', 'Vai trò', 'Trạng thái', 'Thao tác']} empty={!rows.length}>
+      <Table paginate headers={['Số điện thoại', 'Họ tên', 'Vai trò', 'Trạng thái', 'Thao tác']} empty={!rows.length}>
         {rows.map((user) => <tr key={user.id}><td className="ft-id">{user.phone}</td><td>{user.name}</td><td>{user.role}</td>
           <td><Status value={user.locked ? 'Đã khóa' : 'Đang hoạt động'} /></td>
           <td>{isLastActiveAdmin(user) ? (
@@ -91,8 +95,8 @@ export default function UsersPage() {
     {selected && <Modal title={selected.locked ? 'Kích hoạt lại tài khoản' : 'Khóa tài khoản'} onClose={() => setSelected(undefined)}>
       <p>{selected.name} · {selected.phone} · {selected.role}</p>
       <div className="ft-modal-actions"><button className="ft-outline-button" onClick={() => setSelected(undefined)}>Hủy</button>
-        <button className="ft-primary-button" onClick={() => {
-          setUsers((current) => current.map((user) => user.id === selected.id ? { ...user, locked: !user.locked } : user));
+        <button disabled={busy} className="ft-primary-button" onClick={async () => {
+          try { await saveAccount({ ...selected, locked: !selected.locked }); } catch(e) { setNotice((e as Error).message); setSelected(undefined); return; }
           setNotice(selected.locked ? 'Đã kích hoạt lại tài khoản.' : 'Đã khóa tài khoản.');
           setSelected(undefined);
         }}>Xác nhận</button></div>

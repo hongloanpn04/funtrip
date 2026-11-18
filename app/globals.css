@@ -125,3 +125,25 @@ body {
     font-size: 16px;
   }
 }
+
+.ft-customer{min-height:100vh;background:#f1f5fc;color:#14264a;padding:clamp(16px,4vw,48px);display:grid;gap:24px;align-content:start}.ft-customer h1{font-family:var(--ft-heading-font);font-size:clamp(26px,4vw,40px)}.ft-customer-header{display:flex;gap:20px;flex-wrap:wrap;align-items:center;justify-content:space-between}.ft-customer-header nav{display:flex;flex-wrap:wrap;gap:16px}.ft-customer button:disabled{opacity:.5;cursor:wait}.ft-customer .ft-data-panel{min-width:0}.ft-customer .ft-table-wrap{overflow-x:auto}@media(max-width:600px){.ft-customer .ft-form-grid{grid-template-columns:1fr}.ft-customer-header nav{width:100%}}
+
+.ft-customer{--ft-ink:#17243b;--ft-muted:#475569;--ft-border:#dce5f2;--ft-blue:#1d4ed8;--ft-blue-dark:#1e3a8a}.ft-customer .ft-table{min-width:640px}.ft-customer .ft-primary-button{justify-content:center}.ft-customer .ft-form-field{min-width:0}.ft-customer h2{font-family:var(--ft-heading-font);font-weight:650}.ft-customer .ft-table-wrap{border-radius:8px}.ft-customer .ft-primary-button:focus-visible,.ft-customer a:focus-visible{outline:3px solid #93b4ff;outline-offset:3px}
+
+@media (max-width:600px) {
+ .ft-customer { padding: 16px 12px max(24px,env(safe-area-inset-bottom)); gap: 18px; }
+ .ft-customer-header { gap: 12px; }
+ .ft-customer-header > span { font-size: 14px; }
+ .ft-customer-header nav { gap: 8px; display: flex; flex-wrap: wrap; }
+ .ft-customer-header nav :is(a,button) { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; padding: 8px 12px; border: 1px solid #dce5f2; border-radius: 8px; background: white; font-size: 14px; }
+ .ft-customer .ft-primary-button { min-height: 48px; width: 100%; }
+ .ft-customer .ft-outline-button { min-height: 46px; }
+ .ft-customer .ft-table details summary { min-height: 44px; padding-block: 10px; cursor: pointer; }
+ .ft-customer .ft-table details img { max-width: 100%; height: auto; }
+ .ft-customer .ft-data-panel > h2 { font-size: 20px; }
+ .account-screen { align-items: start; padding: 24px 12px max(24px,env(safe-area-inset-bottom)); }
+ .account-card { padding: 22px 18px; width: 100%; }
+ .account-card :is(input,select,button) { min-height: 46px; }
+ .account-card input { width: 100%; min-width: 0; }
+}
+

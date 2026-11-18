@@ -4,8 +4,9 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { AdminProvider, useAdmin } from '../_lib/store';
-import { adminRole } from '../_lib/settings';
+
 import { tripSections, tripsHref } from '../_lib/trip-navigation';
 
 export const adminPages = [
@@ -18,21 +19,13 @@ export const adminPages = [
   { href: '/admin/reports', title: 'Báo cáo doanh thu', icon: '▥', detail: 'Vé bán, doanh thu và tỷ lệ lấp đầy' },
 ];
 
-function DemoControls({ showActor }: { showActor: boolean }) {
-  const { accounts, activeActorId, resetDemo, setActorId } = useAdmin();
-  const admins = accounts.filter((account) => account.role === adminRole && !account.locked);
-  return <div className="ft-demo-controls">
-    {showActor && <label className="ft-form-field">
-      <span>Người thao tác</span>
-      <select value={activeActorId ?? ''} disabled={!admins.length} onChange={(event) => setActorId(event.target.value)}>
-        {!admins.length && <option value="">Chưa có quản trị viên</option>}
-        {admins.map((account) => <option key={account.id} value={account.id}>{account.name}</option>)}
-      </select>
-    </label>}
-    <button type="button" className="ft-outline-button" onClick={() => {
-      if (window.confirm('Đặt lại dữ liệu về trạng thái ban đầu? Các thay đổi trên trình duyệt này sẽ bị xóa.')) resetDemo();
-    }}>Đặt lại dữ liệu</button>
-  </div>;
+function ProfileIdentity() {
+ const {accounts,activeActorId}=useAdmin();
+ return <span><strong>Quản trị viên</strong><small>{accounts.find(a=>a.id===activeActorId)?.name}</small></span>;
+}
+function LogoutButton() {
+ const router=useRouter();const [busy,setBusy]=useState(false),[error,setError]=useState('');
+ return <><button type="button" className="ft-nav-link" disabled={busy} onClick={async()=>{setBusy(true);try{const r=await fetch('/api/auth/logout',{method:'POST'});if(!r.ok)throw new Error('Không thể đăng xuất.');router.replace('/login');router.refresh();}catch(e){setError((e as Error).message);setBusy(false);}}}>Đăng xuất</button>{error&&<p role="alert">{error}</p>}</>;
 }
 
 export default function AdminShell({ children }: { children: React.ReactNode }) {
@@ -80,18 +73,17 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
           <details className="ft-sidebar-footer">
             <summary className="ft-profile-toggle">
               <span className="ft-avatar" aria-hidden="true">AD</span>
-              <strong>Quản trị viên</strong>
+              <ProfileIdentity />
               <span className="ft-profile-caret" aria-hidden="true">▴</span>
             </summary>
             <div className="ft-profile-actions">
-              <Link href="/login" replace className="ft-nav-link">Đăng xuất</Link>
+              <Link href="/account" className="ft-nav-link">Đổi mật khẩu</Link><LogoutButton />
             </div>
           </details>
         </aside>
         <main className="ft-admin-main">
           <header className="ft-topbar">
             <div className="ft-breadcrumb">Quản trị <span>/</span> {current?.title}{tripSection && <> <span>/</span> <strong>{tripSection.label}</strong></>}</div>
-            <DemoControls showActor={pathname === '/admin/orders' || pathname === '/admin/check-in'} />
           </header>
           {children}
         </main>

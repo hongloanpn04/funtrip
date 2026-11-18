@@ -94,7 +94,7 @@ export default function ReportsPage() {
     </section>
     <section className="ft-data-panel">
       <h2>Chi tiết theo chuyến</h2>
-      <Table headers={['Tuyến / Chuyến', 'Ngày đi', 'Vé bán', 'Tổng số ghế', 'Tỷ lệ lấp đầy', 'Doanh thu']} empty={!rows.length}>
+      <Table paginate headers={['Tuyến / Chuyến', 'Ngày đi', 'Vé bán', 'Tổng số ghế', 'Tỷ lệ lấp đầy', 'Doanh thu']} empty={!rows.length}>
         {rows.map((row) => <tr key={row.id}><td>{row.route}<small className="ft-secondary">{row.id}</small></td><td>{row.day.split('-').reverse().join('/')}</td><td>{row.sold}</td><td>{row.seats}</td><td>{occupancy(row.seats, row.sold)}</td><td>{money(row.revenue)}</td></tr>)}
         <tr className="ft-total"><td colSpan={2}>Tổng cộng</td><td>{total.sold}</td><td>{total.seats}</td><td>{occupancy(total.seats, total.sold)}</td><td>{money(total.revenue)}</td></tr>
       </Table>

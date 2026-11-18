@@ -16,28 +16,3 @@ export function seatsForTrip(data: Data, tripId: string) {
   const vehicle = data.vehicles.find(({ id }) => id === trip?.vehicle);
   return vehicle ? seatCodesByFloor(Number(vehicle.capacity), Number(vehicle.floors)).flat() : [];
 }
-
-export const initialData: Data = {
-  routes: [
-    { id: "T001", name: "TP.HCM - Đà Lạt", from: "TP. Hồ Chí Minh", to: "Đà Lạt", distance: "300", duration: "360", status: "Đang hoạt động" },
-    { id: "T002", name: "TP.HCM - Vũng Tàu", from: "TP. Hồ Chí Minh", to: "Vũng Tàu", distance: "100", duration: "150", status: "Đang hoạt động" },
-    { id: "T003", name: "TP.HCM - Nha Trang", from: "TP. Hồ Chí Minh", to: "Nha Trang", distance: "430", duration: "570", status: "Đang hoạt động" },
-  ],
-  vehicles: [
-    { id: "X001", plate: "51B-123.45", type: "Limousine", capacity: "34", floors: "1", status: "Sẵn sàng" },
-    { id: "X002", plate: "51B-678.90", type: "Giường nằm", capacity: "40", floors: "2", status: "Sẵn sàng" },
-    { id: "X003", plate: "50H-456.78", type: "Giường nằm", capacity: "40", floors: "2", status: "Sẵn sàng" },
-    { id: "X004", plate: "51F-222.33", type: "Ghế ngồi", capacity: "45", floors: "1", status: "Bảo trì" },
-  ],
-  drivers: [
-    { id: "TX001", name: "Nguyễn Văn An", phone: "0901234567", license: "E", status: "Đang hoạt động" },
-    { id: "TX002", name: "Trần Minh Bình", phone: "0912345678", license: "E", status: "Đang hoạt động" },
-    { id: "TX003", name: "Lê Hoàng Nam", phone: "0987654321", license: "E", status: "Đang hoạt động" },
-    { id: "TX004", name: "Phạm Quốc Huy", phone: "0933445566", license: "D", status: "Đang hoạt động" },
-  ],
-  trips: [
-    { id: "CX001", route: "T001", vehicle: "X001", driver: "TX001", depart: "2026-11-01T08:00", arrive: "2026-11-01T14:00", tickets: "12", status: "Đã lên lịch" },
-    { id: "CX002", route: "T002", vehicle: "X002", driver: "TX002", depart: "2026-11-01T09:00", arrive: "2026-11-01T11:30", tickets: "0", status: "Đã lên lịch" },
-    { id: "CX003", route: "T003", vehicle: "X003", driver: "TX003", depart: "2026-11-02T20:00", arrive: "2026-11-03T05:30", tickets: "5", status: "Đã lên lịch" },
-  ],
-};

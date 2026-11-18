@@ -1,151 +1,34 @@
 'use client';
-
-import { createContext, useContext, useMemo, useSyncExternalStore, type Dispatch, type ReactNode, type SetStateAction } from 'react';
-import { demoTickets, type Ticket } from './data';
-import { initialData, type Row } from './operations';
-import { adminRole, customerRole, initialAccounts, initialFares } from './settings';
-
-type Log = { time: string; ticket: string; action: string; actorId?: string };
-const demoData = {
-  operations: initialData,
-  fares: initialFares,
-  accounts: initialAccounts,
-  tickets: demoTickets,
-  actorId: null as string | null,
-  logs: [{ time: '2026-11-01T07:45:00+07:00', ticket: 'VE002', action: 'Xác nhận lên xe', actorId: 'TK004' }] as Log[],
-};
-type DemoData = typeof demoData;
-type EditableKey = 'operations' | 'fares' | 'accounts';
-type AdminState = DemoData & {
-  setOperations: Dispatch<SetStateAction<DemoData['operations']>>;
-  setFares: Dispatch<SetStateAction<DemoData['fares']>>;
-  setAccounts: Dispatch<SetStateAction<DemoData['accounts']>>;
-  activeActorId: string | null;
-  setActorId: (id: string) => void;
-  saveTicket: (ticket: Ticket, action: string) => void;
-  resetDemo: () => void;
-};
-
-const storageKey = 'funtrip-admin-demo-v1';
-const listeners = new Set<() => void>();
-let fallback: string | undefined;
-
-function getSnapshot() {
-  try {
-    return fallback ?? window.localStorage.getItem(storageKey);
-  } catch {
-    return fallback ?? null;
-  }
+import { createContext,useContext,useEffect,useState,useCallback,useRef,type ReactNode } from 'react';
+import { useRouter } from 'next/navigation';
+import type { Ticket } from './data';
+import type { Data } from './operations';
+import type { Account,FareEntry,FareSection } from './settings';
+type State={operations:Data;fares:Record<FareSection,FareEntry[]>;accounts:Account[];tickets:Ticket[];logs:{time:string;ticket:string;action:string;actorId?:string}[];actorId:string|null;resetRequests:{id:number;name:string;phone:string;time:string;accountId:string}[]};
+type AdminState=State & {busy:boolean;refresh:()=>Promise<void>;saveFare:(section:FareSection,entry:FareEntry)=>Promise<void>;deleteFare:(section:FareSection,id:string)=>Promise<void>;saveAccount:(account:Partial<Account>&{password?:string})=>Promise<void>;saveTicket:(ticket:Ticket,action:string)=>Promise<void>;activeActorId:string|null};
+const empty:State={operations:{routes:[],drivers:[],vehicles:[],trips:[]},fares:{base:[],surcharge:[],voucher:[]},accounts:[],tickets:[],logs:[],actorId:null,resetRequests:[]};
+const AdminContext=createContext<AdminState|null>(null);
+export function AdminProvider({children}:{children:ReactNode}) {
+ const router=useRouter(),[state,setState]=useState<State>(empty),[ready,setReady]=useState(false),[error,setError]=useState(''),[busy,setBusy]=useState(false);const pending=useRef(false);
+ const refresh=useCallback(async()=>{const response=await fetch('/api/admin/state',{cache:'no-store'});if(response.status===401){router.replace('/login');throw new Error('Vui lòng đăng nhập.');}const result=await response.json();if(!response.ok)throw new Error(result.message??'Không thể tải dữ liệu.');setState(result);setReady(true);setError('');},[router]);
+ useEffect(()=>{let stopped=false;const load=()=>{if(!pending.current)void refresh().catch(e=>{if(!stopped)setError(e.message);});};load();const timer=window.setInterval(load,30000);window.addEventListener('focus',load);return()=>{stopped=true;clearInterval(timer);window.removeEventListener('focus',load);};},[refresh]);
+ async function mutate(url:string,method:string,body?:unknown) {
+  if(pending.current)throw new Error('Một thao tác đang được xử lý.');pending.current=true;setBusy(true);
+  try {const response=await fetch(url,{method,headers:{'Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{})});const result=await response.json();if(!response.ok)throw new Error(result.message??'Không thể lưu dữ liệu.');await refresh();}
+  catch(e){const message=e instanceof Error?e.message:'Mất kết nối. Hãy tải lại danh sách trước khi thử lại.';setError(message);throw new Error(message);}
+  finally{pending.current=false;setBusy(false);}
+ }
+ async function saveTicket(ticket:Ticket,description:string) {
+ const exists=state.tickets.some(t=>t.id===ticket.id);
+ const action=!exists?'create':description.startsWith('Đổi từ')?'exchange':description==='Xác nhận thanh toán'?'pay':description==='Xác nhận lên xe'?'check-in':description==='Hủy vé'?'cancel':description==='Hoàn tiền'?'refund':'note';
+ await mutate('/api/admin/tickets','POST',{ticket,action});
+ }
+ return <AdminContext.Provider value={{...state,busy,refresh,activeActorId:state.actorId,
+ saveFare:(section,entry)=>mutate('/api/admin/fares',entry.id?'PUT':'POST',{section,entry}),
+ deleteFare:(section,id)=>mutate('/api/admin/fares?section='+section+'&id='+encodeURIComponent(id),'DELETE'),
+ saveAccount:(account)=>mutate('/api/admin/accounts',account.id?'PUT':'POST',account),saveTicket}}>
+ {error&&<div className="ft-notice is-error" role="alert">{error}<button type="button" onClick={()=>void refresh().catch(e=>setError(e.message))}>Tải lại</button></div>}
+ {ready?children:!error&&<p className="ft-notice" role="status">Đang tải dữ liệu...</p>}
+ </AdminContext.Provider>;
 }
-
-function readData(snapshot: string | null): DemoData {
-  if (!snapshot) return demoData;
-  try {
-    const stored = JSON.parse(snapshot) as (DemoData & { operations: DemoData['operations'] & { seats?: Row[] } }) | null;
-    if (stored && Array.isArray(stored.tickets) && Array.isArray(stored.logs) &&
-      Array.isArray(stored.accounts) &&
-      Object.keys(demoData.operations).every((key) => Array.isArray(stored.operations?.[key as keyof DemoData['operations']])) &&
-      Object.keys(demoData.fares).every((key) => Array.isArray(stored.fares?.[key as keyof DemoData['fares']]))) {
-      const legacyMaps = Array.isArray(stored.operations.seats) ? stored.operations.seats : [];
-      return {
-        operations: {
-          routes: stored.operations.routes,
-          trips: stored.operations.trips,
-          drivers: stored.operations.drivers,
-          vehicles: stored.operations.vehicles.map(({ id, plate, type, capacity, floors, status, seatmap }) => {
-            const legacyMap = legacyMaps.find((map) => map.id === seatmap);
-            return {
-              id, plate, type, status,
-              capacity: legacyMap?.capacity ?? capacity,
-              floors: legacyMap?.floors ?? floors ?? '1',
-            };
-          }),
-        },
-        fares: stored.fares,
-        tickets: stored.tickets,
-        logs: stored.logs,
-        actorId: stored.actorId ?? null,
-        accounts: stored.accounts.map((account) => ({
-          ...account,
-          id: account.id ?? `TK-${account.phone}`,
-          role: account.role === adminRole ? adminRole : customerRole,
-        })),
-      };
-    }
-  } catch {
-    // A corrupt browser copy can be replaced by the next edit.
-  }
-  return demoData;
-}
-
-function subscribe(listener: () => void) {
-  listeners.add(listener);
-  function onStorage(event: StorageEvent) {
-    if (event.key === storageKey || event.key === null) listener();
-  }
-  window.addEventListener('storage', onStorage);
-  return () => {
-    listeners.delete(listener);
-    window.removeEventListener('storage', onStorage);
-  };
-}
-
-function updateData(update: (previous: DemoData) => DemoData) {
-  const serialized = JSON.stringify(update(readData(getSnapshot())));
-  try {
-    window.localStorage.setItem(storageKey, serialized);
-    fallback = undefined;
-  } catch {
-    fallback = serialized;
-  }
-  listeners.forEach((listener) => listener());
-}
-
-function setField<K extends EditableKey>(key: K, action: SetStateAction<DemoData[K]>) {
-  updateData((previous) => ({
-    ...previous,
-    [key]: typeof action === 'function' ? action(previous[key]) : action,
-  }));
-}
-
-const AdminContext = createContext<AdminState | null>(null);
-const getServerSnapshot = () => null;
-
-function findActiveActor({ accounts, actorId }: DemoData) {
-  const available = accounts.filter((account) => account.role === adminRole && !account.locked);
-  return available.find((account) => account.id === actorId) ?? available[0];
-}
-
-export function AdminProvider({ children }: { children: ReactNode }) {
-  const snapshot = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
-  const data = useMemo(() => readData(snapshot), [snapshot]);
-
-  function saveTicket(ticket: Ticket, action: string) {
-    const time = new Date().toISOString();
-    updateData((previous) => ({
-      ...previous,
-      tickets: previous.tickets.some((item) => item.id === ticket.id)
-        ? previous.tickets.map((item) => item.id === ticket.id ? ticket : item)
-        : [...previous.tickets, ticket],
-      logs: [{ time, ticket: ticket.id, action, actorId: findActiveActor(previous)?.id }, ...previous.logs],
-    }));
-  }
-
-  return <AdminContext.Provider value={{
-    ...data,
-    setOperations: (action) => setField('operations', action),
-    setFares: (action) => setField('fares', action),
-    setAccounts: (action) => setField('accounts', action),
-    activeActorId: findActiveActor(data)?.id ?? null,
-    setActorId: (actorId) => updateData((previous) => ({ ...previous, actorId })),
-    saveTicket,
-    resetDemo: () => updateData(() => demoData),
-  }}>{children}</AdminContext.Provider>;
-}
-
-export function useAdmin() {
-  const admin = useContext(AdminContext);
-  if (!admin) throw new Error('AdminProvider is required');
-  return admin;
-}
-
+export function useAdmin(){const state=useContext(AdminContext);if(!state)throw new Error('AdminProvider is required');return state;}

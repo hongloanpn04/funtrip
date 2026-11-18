@@ -1,0 +1,42 @@
+# PostgreSQL cho FunTrip
+
+Thư mục gồm 3 file:
+- `schema.sql`: toàn bộ bảng, ràng buộc và cấu trúc hỗ trợ đăng nhập.
+- `seed.sql`: toàn bộ dữ liệu ban đầu.
+- `README.md`: hướng dẫn sử dụng.
+
+Nếu chạy bằng pgAdmin: chạy `schema.sql` trước, rồi `seed.sql`. Database đang dùng không cần chạy lại chỉ vì việc gộp file.
+
+1. Tạo database fun_trip bằng pgAdmin.
+2. Cài dependencies bằng npm install.
+3. Điền PGHOST, PGPORT, PGDATABASE, PGUSER, PGPASSWORD trong .env.local ở thư mục gốc.
+4. Với database mới, đặt BOOTSTRAP_ADMIN_PASSWORD trong .env.local (tối thiểu 8 ký tự).
+5. Chạy npm run db:setup -- --seed để tạo bảng, bổ sung đăng nhập và dữ liệu ban đầu.
+6. Chạy npm run dev -- --webpack, vào /login, đăng nhập admin với mật khẩu đã đặt ở bước 4.
+7. Xóa BOOTSTRAP_ADMIN_PASSWORD khỏi .env.local sau khi tạo quản trị viên. Mật khẩu đã được băm trong database.
+
+Với database đã có: npm run db:setup chỉ thêm cấu trúc còn thiếu, không đặt lại mật khẩu đã có. Dữ liệu mẫu dùng ON CONFLICT DO NOTHING, không ghi đè bản ghi trùng.
+
+Các API quản trị yêu cầu phiên đăng nhập quản trị viên. Khách hàng chỉ được đọc và hủy vé chưa thanh toán của chính mình. Phiên lưu trong cookie HttpOnly; thay mật khẩu hoặc khóa tài khoản sẽ thu hồi các phiên của tài khoản đó.
+
+Giá đặt vé khách hàng được tính tại máy chủ: giá cơ sở theo tuyến/loại xe/ghế + phụ thu cao nhất theo ngày đi - giảm giá. Giảm phần trăm tính trên giá cơ sở cộng phụ thu. Điều kiện số tiền tối thiểu sử dụng trường Giá trị đơn tối thiểu, không suy diễn từ phần mô tả. Số lượt mã giảm giá tính trên vé chưa hủy. Vé lưu các giá trị đã chốt để cấu hình mới không đổi vé cũ.
+
+Xuất vé thủ công cho phép quản trị viên nhập tổng tiền đã thỏa thuận. Đổi chuyến/ghế giữ nguyên giá vé, ghi rõ trong nhật ký để đối soát. Xác nhận thanh toán thủ công và hoàn tiền là ghi nhận sau khi quản trị viên xử lý tiền bên ngoài.
+
+## Thanh toán QR SePay cho quản trị viên
+
+Điền SEPAY_BANK, SEPAY_ACCOUNT_NUMBER, SEPAY_ACCOUNT_NAME và SEPAY_WEBHOOK_SECRET trong .env.local, rồi khởi động lại server. Không đưa file này hoặc khóa bảo mật lên GitHub.
+
+Trong SePay, tạo webhook cho tài khoản nhận tiền, chọn Tiền vào, dữ liệu JSON và xác thực HMAC-SHA256. Secret Key phải giống SEPAY_WEBHOOK_SECRET. URL nhận là https://<ten-mien-cong-khai>/api/webhooks/sepay; SePay không truy cập được localhost hoặc địa chỉ mạng LAN. Bật gửi lại khi lỗi. Khi chưa cấu hình quy tắc nhận diện mã ở SePay, không bật lọc chỉ giao dịch có mã thanh toán: ứng dụng tự tìm mã FT trong nội dung.
+
+Trong Đơn đặt vé, chọn Thanh toán QR cho vé chờ thanh toán. Mỗi vé có mã chuyển khoản riêng và số tiền đã chốt. Webhook chỉ xác nhận khi chữ ký hợp lệ, đúng tài khoản nhận, nội dung và số tiền; giao dịch trùng không xử lý lại. Sai tiền hoặc tiền đến sau khi hủy được ghi Cần đối soát, không tự xác nhận vé. Không cộng dồn các lần chuyển thiếu tiền và không tự chuyển tiền hoàn trả.
+
+Chỉ coi tích hợp hoạt động thực tế sau khi đã cấu hình URL công khai, lưu webhook trên SePay và kiểm tra một giao dịch thật. Dữ liệu mô phỏng phải dùng môi trường và khóa riêng.
+
+Quên mật khẩu tạo yêu cầu trong trang Tài khoản để quản trị viên đặt lại mật khẩu và liên hệ chủ tài khoản. Không giả lập gửi email.
+
+Báo cáo tính doanh thu của vé đã thanh toán/đã lên xe theo ngày đi, loại vé hủy và hoàn tiền; CSV mở được bằng Excel.
+
+Kiểm tra tích hợp: đặt FUNTRIP_TEST_PASSWORD cho tài khoản admin rồi chạy npm run test:database khi server đang chạy. Bài kiểm tra dùng dữ liệu thử và tự dọn, cần seed CX001 còn mở đặt vé. Không dùng trên hệ thống đang phục vụ khách thật.
+
+QR thanh toán có hiệu lực 10 phút tính từ lần tạo đầu tiên, mở lại không đặt lại đồng hồ. Hết hạn ẩn QR và từ chối tải ảnh; thông báo tiền đến sau hạn được ghi Cần đối soát. Vé chưa thanh toán tự động hủy và trả lại ghế sau hạn. Tác vụ chạy mỗi giây khi Next.js server đang hoạt động, đồng thời kiểm tra lại khi đọc dữ liệu hoặc xử lý vé/thanh toán. Khi server tắt, vé quá hạn được xử lý lúc server chạy lại. Hosting serverless cần tác vụ định kỳ bên ngoài để xử lý cả lúc không có yêu cầu.

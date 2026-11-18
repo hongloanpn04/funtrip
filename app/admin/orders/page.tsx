@@ -1,10 +1,13 @@
 'use client';
 
 import { useState } from 'react';
+import Image from 'next/image';
 import { Heading, InlineForm, Modal, Status, Table } from '../_components/ui';
 import { dateTime, money, routeName, statuses, type Ticket } from '../_lib/data';
 import { seatsForTrip } from '../_lib/operations';
 import { useAdmin } from '../_lib/store';
+import AdminBookingForm from './AdminBookingForm';
+import PaymentDialog from './PaymentDialog';
 
 const bookingCalendar = new Intl.DateTimeFormat('sv-SE', {
   dateStyle: 'short',
@@ -16,7 +19,7 @@ function bookingDate(value?: string) {
 }
 
 export default function OrdersPage() {
-  const { accounts, operations, tickets, logs, saveTicket } = useAdmin();
+  const { accounts, operations, tickets, logs, saveTicket, busy } = useAdmin();
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState('');
   const [day, setDay] = useState('');
@@ -25,6 +28,8 @@ export default function OrdersPage() {
   const [message, setMessage] = useState('');
   const [formError, setFormError] = useState('');
   const [formTrip, setFormTrip] = useState('');
+  const [bookingOpen, setBookingOpen] = useState(false);
+  const [paymentTicket, setPaymentTicket] = useState<Ticket>();
   const tripOf = (ticket: Ticket) => operations.trips.find((trip) => trip.id === ticket.trip);
   const rows = tickets.filter((ticket) =>
     [ticket.id, ticket.phone, ticket.trip].some((value) => value.includes(query.trim().toUpperCase())) &&
@@ -33,12 +38,15 @@ export default function OrdersPage() {
   const selected = modal?.ticket;
   const issue = modal?.action === 'Xuất vé thủ công';
   const exchange = modal?.action === 'Đổi chuyến / ghế';
-  const openTrips = operations.trips.filter((trip) => !['Đã hủy', 'Hoàn thành'].includes(trip.status));
+  const [openedAt, setOpenedAt] = useState(0);
+  const openTrips = operations.trips.filter((trip) => trip.status === 'Đã lên lịch' && new Date(trip.depart + ':00+07:00').getTime() > openedAt);
   const seatTaken = (seat: string, trip: string) => tickets.some((ticket) =>
     ticket.id !== selected?.id && ticket.trip === trip && ticket.seat === seat && ticket.status !== 'Đã hủy',
   );
 
   function openModal(action: string, ticket?: Ticket) {
+    setBookingOpen(false);
+    setOpenedAt(Date.now());
     setFormError('');
     setFormTrip(ticket?.trip ?? '');
     setModal({ action, ticket });
@@ -48,13 +56,22 @@ export default function OrdersPage() {
 
   return <>
     <Heading title="Đơn đặt vé" description="Tra cứu vé, xử lý đơn và xem lịch sử thao tác.">
-      <button className="ft-primary-button" aria-expanded={issue} onClick={() => { if (!issue) openModal('Xuất vé thủ công'); }}>+ Xuất vé thủ công</button>
+      <div className="ft-heading-actions">
+        <button className="ft-primary-button" aria-expanded={bookingOpen} disabled={busy} onClick={() => { setModal(undefined); setBookingOpen(true); }}>+ Đặt vé</button>
+        <button className="ft-outline-button" aria-expanded={issue} disabled={busy} onClick={() => { if (!issue) openModal('Xuất vé thủ công'); }}>Xuất vé thủ công</button>
+      </div>
     </Heading>
+    {bookingOpen && <AdminBookingForm onClose={() => setBookingOpen(false)} onSaved={ticket => {
+      setBookingOpen(false); setQuery(ticket.id); setStatus(''); setDay(''); setRoute(''); setMessage('');
+      setPaymentTicket(ticket);
+    }} />}
+    {paymentTicket && <PaymentDialog ticket={paymentTicket} onClose={() => setPaymentTicket(undefined)} />}
     {modal && <Editor title={modal.action} onClose={() => setModal(undefined)}>
-      <form onSubmit={(event) => {
+      <form onSubmit={async (event) => {
         event.preventDefault();
         const data = new FormData(event.currentTarget);
         const value = (field: string) => String(data.get(field) ?? '').trim();
+        try {
         if (issue || (exchange && selected)) {
           const seat = value('seat');
           const trip = value('trip');
@@ -67,28 +84,29 @@ export default function OrdersPage() {
               setFormError('Chọn chuyến hoặc ghế khác để đổi vé.');
               return;
             }
-            saveTicket({ ...selected, trip, seat }, `Đổi từ ${selected.trip} · ghế ${selected.seat} sang ${trip} · ghế ${seat}`);
+            await saveTicket({ ...selected, trip, seat }, `Đổi từ ${selected.trip} · ghế ${selected.seat} sang ${trip} · ghế ${seat}`);
           } else {
             const id = value('id').toUpperCase();
             if (!id || !value('name') || tickets.some((ticket) => ticket.id === id)) {
               setFormError('Vui lòng nhập họ tên và mã vé chưa được sử dụng.');
               return;
             }
-            saveTicket({ id, name: value('name'), phone: value('phone'), trip, seat, price: Number(value('price')), booked: bookingCalendar.format(new Date()), status: 'Đã thanh toán' }, modal.action);
+            await saveTicket({ id, name: value('name'), phone: value('phone'), trip, seat, price: Number(value('price')), booked: bookingCalendar.format(new Date()), status: 'Đã thanh toán' }, modal.action);
             setQuery('');
             setStatus('');
             setDay('');
             setRoute('');
           }
         } else if (selected && modal.action === 'Xác nhận thanh toán') {
-          saveTicket({ ...selected, status: 'Đã thanh toán' }, modal.action);
+          await saveTicket({ ...selected, status: 'Đã thanh toán' }, modal.action);
         } else if (selected) {
-          saveTicket(modal.action === 'Chi tiết vé' ? { ...selected, note: value('note') } :
+          await saveTicket(modal.action === 'Chi tiết vé' ? { ...selected, note: value('note') } :
             { ...selected, note: value('note'), status: 'Đã hủy', refunded: modal.action === 'Hoàn tiền' },
           modal.action === 'Chi tiết vé' ? 'Cập nhật ghi chú' : modal.action);
         }
         setModal(undefined);
         setMessage('Đã cập nhật vé.');
+        } catch(e) { setFormError((e as Error).message); }
       }}>
         {issue || exchange ? <div className="ft-form-grid">
           {issue && [['id', 'Mã vé'], ['name', 'Họ tên'], ['phone', 'Số điện thoại'], ['price', 'Tổng tiền (đồng)']].map(([key, label]) =>
@@ -99,16 +117,22 @@ export default function OrdersPage() {
             {seatsForTrip(operations, formTrip).map((seat) => <option key={seat} disabled={seatTaken(seat, formTrip)} value={seat}>{seat}{seatTaken(seat, formTrip) ? ' · Đã đặt' : ''}</option>)}
           </select></label>
         </div> : selected && <>
-          <p>{selected.id} · {selected.name} · {selected.trip} · Ghế {selected.seat} · {money(selected.price)}</p>
-          {modal.action === 'Chi tiết vé' && <dl className="ft-details">
+          {modal.action !== 'Chi tiết vé' && <p>{selected.id} · {selected.name} · {selected.trip} · Ghế {selected.seat} · {money(selected.price)}</p>}
+          {modal.action === 'Chi tiết vé' && <div className="ft-ticket-detail">
+            <div className="ft-ticket-identity"><strong>{selected.id}</strong><span>{selected.name}</span><Status value={selected.status} /></div>
+            <div className="ft-ticket-qr"><Image unoptimized src={'/api/tickets/'+encodeURIComponent(selected.id)+'/qr'} alt={'Mã QR vé '+selected.id} width={180} height={180} /></div>
+            <dl className="ft-details ft-ticket-facts">
+            <dt>Chuyến xe</dt><dd>{selected.trip}</dd>
+            <dt>Ghế</dt><dd>{selected.seat}</dd>
+            <dt>Tổng tiền</dt><dd>{money(selected.price)}</dd>
             <dt>Ngày đặt</dt><dd>{bookingDate(selected.booked)}</dd>
             <dt>Thời điểm soát</dt><dd>{selected.checked ? dateTime(selected.checked) : '—'}</dd>
-          </dl>}
+          </dl></div>}
           {modal.action === 'Xác nhận thanh toán' ? <p>Xác nhận đã thanh toán cho vé này.</p>
             : <label className="ft-form-field"><span>{modal.action === 'Chi tiết vé' ? 'Ghi chú' : 'Lý do'}</span><textarea name="note" defaultValue={selected.note} required={modal.action !== 'Chi tiết vé'} /></label>}
         </>}
         {formError && <p className="ft-notice is-error" role="alert">{formError}</p>}
-        <div className="ft-modal-actions"><button type="button" className="ft-outline-button" onClick={() => setModal(undefined)}>Đóng</button><button className="ft-primary-button">{modal.action === 'Chi tiết vé' ? 'Lưu ghi chú' : 'Xác nhận'}</button></div>
+        <div className="ft-modal-actions"><button type="button" className="ft-outline-button" onClick={() => setModal(undefined)}>Đóng</button><button disabled={busy} className="ft-primary-button">{modal.action === 'Chi tiết vé' ? 'Lưu ghi chú' : 'Xác nhận'}</button></div>
       </form>
     </Editor>}
     <section className="ft-data-panel">
@@ -119,7 +143,7 @@ export default function OrdersPage() {
         <label className="ft-form-field"><span>Trạng thái</span><select value={status} onChange={(event) => setStatus(event.target.value)}><option value="">Tất cả trạng thái</option>{statuses.map((item) => <option key={item}>{item}</option>)}</select></label>
       </div>
       {message && <p role="status" className="ft-notice">{message}</p>}
-      <Table headers={['Mã vé', 'Hành khách', 'Tuyến / Chuyến', 'Ngày đặt', 'Ngày đi', 'Ghế', 'Tổng tiền', 'Trạng thái', 'Thao tác']} empty={!rows.length}>
+      <Table paginate headers={['Mã vé', 'Hành khách', 'Tuyến / Chuyến', 'Ngày đặt', 'Ngày đi', 'Ghế', 'Tổng tiền', 'Trạng thái', 'Thao tác']} empty={!rows.length}>
         {rows.map((ticket) => {
           const trip = tripOf(ticket);
           return <tr key={ticket.id}>
@@ -129,6 +153,7 @@ export default function OrdersPage() {
             <td>{ticket.seat}</td><td>{money(ticket.price)}</td><td><Status value={ticket.status} />{ticket.refunded && <small className="ft-secondary">Đã hoàn tiền</small>}</td>
             <td><div className="ft-row-actions">
               <button onClick={() => openModal('Chi tiết vé', ticket)}>Chi tiết</button>
+              {ticket.status === 'Chờ thanh toán' && <button onClick={() => setPaymentTicket(ticket)}>Thanh toán QR</button>}
               {ticket.status === 'Chờ thanh toán' && <button onClick={() => openModal('Xác nhận thanh toán', ticket)}>Xác nhận thanh toán</button>}
               {['Đã thanh toán', 'Chờ thanh toán'].includes(ticket.status) && <button onClick={() => openModal('Đổi chuyến / ghế', ticket)}>Đổi chuyến / ghế</button>}
               {ticket.status === 'Chờ thanh toán' && <button className="danger" onClick={() => openModal('Hủy vé', ticket)}>Hủy vé</button>}
@@ -140,10 +165,10 @@ export default function OrdersPage() {
     </section>
     <section className="ft-data-panel">
       <h2>Lịch sử giao dịch</h2>
-      <Table headers={['Thời điểm', 'Người thao tác', 'Mã vé', 'Nội dung']} empty={!logs.length}>
+      <Table paginate pageSize={4} headers={['Thời điểm', 'Người thao tác', 'Mã vé', 'Nội dung']} empty={!logs.length}>
         {logs.map((log, index) => <tr key={`${log.time}-${index}`}>
           <td>{dateTime(log.time)}</td>
-          <td>{accounts.find((account) => account.id === log.actorId)?.name ?? 'Chưa ghi nhận'}</td>
+          <td>{log.action.startsWith('Tự động hủy vé') ? 'Hệ thống' : log.action.startsWith('SePay ·') ? 'Hệ thống SePay' : accounts.find((account) => account.id === log.actorId)?.name ?? 'Chưa ghi nhận'}</td>
           <td>{log.ticket}</td><td>{log.action}</td>
         </tr>)}
       </Table>

@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import EditableSelect from '../_components/EditableSelect';
 import { useState } from 'react';
 import { Heading, InlineForm, Modal, Table } from '../_components/ui';
 import { money, routeName } from '../_lib/data';
@@ -13,19 +14,20 @@ const fareLinks: Record<Section, string> = {
   surcharge: '/admin/fares/surcharge',
   voucher: '/admin/fares/voucher',
 };
+const surchargeDefaults: Record<string, string> = { 'Cuối tuần': '20000', 'Ngày lễ / Tết': '40000' };
 
 export default function FareSettings({ section }: { section: Section }) {
-  const { operations, fares: entries, setFares: setEntries } = useAdmin();
+  const { operations, fares: entries, saveFare, deleteFare, busy } = useAdmin();
 
   const [draft, setDraft] = useState<Entry>();
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const surchargeKinds = Array.from(new Set([...Object.keys(surchargeDefaults), ...entries.surcharge.map(entry => entry.kind)]));
   const routeOptions = operations.routes.map((route) => [route.id, route.name]);
   const configs = {
     base: [
       { key: 'route', label: 'Tuyến đường', options: routeOptions },
       { key: 'vehicle', label: 'Loại xe', options: ['Limousine', 'Giường nằm', 'Ghế ngồi'].map((value) => [value, value]) },
-      { key: 'seat', label: 'Vị trí ghế' },
       { key: 'amount', label: 'Giá cơ sở (đồng)', type: 'number' },
     ],
     surcharge: [
@@ -41,6 +43,7 @@ export default function FareSettings({ section }: { section: Section }) {
       { key: 'quota', label: 'Số lượng', type: 'number' },
       { key: 'start', label: 'Ngày bắt đầu', type: 'date' },
       { key: 'end', label: 'Hạn sử dụng', type: 'date' },
+      { key: 'minimum', label: 'Giá trị đơn tối thiểu (đồng)', type: 'number' },
       { key: 'terms', label: 'Điều kiện áp dụng' },
     ],
   };
@@ -48,7 +51,9 @@ export default function FareSettings({ section }: { section: Section }) {
   const rows = entries[section];
 
   function showEditor(entry: Entry) {
-    setDraft(entry);
+    setDraft(!entry.id && section === 'surcharge'
+      ? { ...entry, kind: 'Cuối tuần', amount: '20000' }
+      : !entry.id && section === 'base' ? { ...entry, seat: 'Tất cả' } : entry);
     setError('');
   }
 
@@ -73,37 +78,40 @@ export default function FareSettings({ section }: { section: Section }) {
       ))}
     </nav>
     {draft && <Editor title={`${draft.id ? 'Sửa' : 'Thêm'} ${sections[section].toLowerCase()}`} onClose={() => setDraft(undefined)}>
-      <form onSubmit={(event) => {
+      <form onSubmit={async (event) => {
         event.preventDefault();
         const form = new FormData(event.currentTarget);
         const values = Object.fromEntries(fields.map(({ key }) => [key, String(form.get(key)).trim()]));
+        if (section === 'base') values.seat = 'Tất cả';
         if (values.code) values.code = values.code.toUpperCase();
         if (values.start && values.end < values.start) return setError('Ngày kết thúc phải từ ngày bắt đầu trở đi.');
         if (values.kind === 'Phần trăm' && Number(values.amount) > 100) return setError('Mức giảm phần trăm tối đa là 100%.');
         if (values.code && rows.some((entry) => entry.id !== draft.id && entry.code === values.code)) return setError('Mã giảm giá đã tồn tại.');
         if (fields.some(({ key }) => key !== 'terms' && !values[key])) return setError('Vui lòng điền đầy đủ các trường bắt buộc.');
-        const id = draft.id || Array.from(crypto.getRandomValues(new Uint32Array(4)), (word) => word.toString(16).padStart(8, '0')).join('');
-        const entry = { ...values, id };
-        setEntries({ ...entries, [section]: draft.id ? rows.map((row) => row.id === entry.id ? entry : row) : [...rows, entry] });
+        try { await saveFare(section, { ...values, id: draft.id }); }
+        catch (e) { setError((e as Error).message); return; }
         setNotice('Đã lưu cấu hình.');
         setDraft(undefined);
       }}>
         <div className="ft-form-grid">{fields.map(({ key, label, options, type }) => <label key={key} className="ft-form-field"><span>{label}</span>
-          {options ? <select name={key} required defaultValue={draft[key] ?? ''}><option value="">Chọn {label.toLowerCase()}</option>{options.map(([value, text]) => <option key={value} value={value}>{text}</option>)}</select>
-          : <input name={key} type={type ?? 'text'} min={type === 'number' ? (key === 'quota' || section === 'voucher' ? 1 : 0) : undefined} required={key !== 'terms'} defaultValue={draft[key]} />}
+          {section === 'surcharge' && key === 'kind' ? <EditableSelect name="kind" label="Loại phụ thu" value={draft.kind ?? ''} options={surchargeKinds} onChange={kind => setDraft(previous => previous ? {
+            ...previous, kind, amount: kind !== previous.kind ? surchargeDefaults[kind] ?? previous.amount ?? '' : previous.amount ?? '',
+          } : previous)} /> : section === 'surcharge' && key === 'amount' ? <input name="amount" type="number" min={0} step={1} required value={draft.amount ?? ''} onChange={event => setDraft(previous => previous ? { ...previous, amount: event.target.value } : previous)} />
+          : options ? <select name={key} required defaultValue={draft[key] ?? ''}><option value="">Chọn {label.toLowerCase()}</option>{options.map(([value, text]) => <option key={value} value={value}>{text}</option>)}</select>
+          : <input name={key} type={type ?? 'text'} min={type === 'number' ? (key === 'quota' || (section === 'voucher' && key === 'amount') ? 1 : 0) : undefined} required={key !== 'terms'} defaultValue={draft[key] ?? (key === 'minimum' ? '0' : undefined)} />}
         </label>)}</div>
         {error && <p className="ft-notice is-error" role="alert">{error}</p>}
-        <div className="ft-modal-actions"><button type="button" className="ft-outline-button" onClick={() => setDraft(undefined)}>Hủy</button><button className="ft-primary-button">Lưu cấu hình</button></div>
+        <div className="ft-modal-actions"><button type="button" className="ft-outline-button" onClick={() => setDraft(undefined)}>Hủy</button><button disabled={busy} className="ft-primary-button">{busy ? 'Đang lưu...' : 'Lưu cấu hình'}</button></div>
       </form>
     </Editor>}
     <section className="ft-data-panel" aria-label={sections[section]}>
       {notice && <p className="ft-notice" role="status">{notice}</p>}
-      <Table headers={[...fields.map(({ label }) => label), 'Thao tác']} empty={!rows.length}>
+      <Table paginate headers={[...fields.map(({ label }) => label), 'Thao tác']} empty={!rows.length}>
         {rows.map((entry) => <tr key={entry.id}>{fields.map(({ key }) => <td key={key}>{format(entry, key)}</td>)}<td>
-          <div className="ft-row-actions"><button onClick={() => showEditor(entry)}>Sửa</button>
-          <button className="danger" onClick={() => {
+          <div className="ft-row-actions"><button disabled={busy} onClick={() => showEditor(entry)}>Sửa</button>
+          <button disabled={busy} className="danger" onClick={async () => {
             if (!window.confirm('Xóa cấu hình này?')) return;
-            setEntries({ ...entries, [section]: rows.filter((row) => row.id !== entry.id) });
+            try { await deleteFare(section, entry.id); } catch(e) { setNotice((e as Error).message); return; }
             setNotice('Đã xóa cấu hình.');
           }}>Xóa</button></div>
         </td></tr>)}

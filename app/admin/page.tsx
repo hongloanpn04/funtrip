@@ -25,7 +25,7 @@ export default function AdminHome() {
     <section className="ft-data-panel">
       <div className="ft-panel-head"><h2>Đơn đặt vé gần đây</h2><Link className="ft-outline-button" href="/admin/orders">Xem danh sách</Link></div>
       <Table headers={['Mã vé', 'Hành khách', 'Tuyến', 'Tổng tiền', 'Trạng thái']}>
-        {tickets.slice(-5).reverse().map((ticket) => <tr key={ticket.id}><td className="ft-id">{ticket.id}</td><td>{ticket.name}</td><td>{routeName(operations, operations.trips.find((trip) => trip.id === ticket.trip)?.route ?? ticket.trip)}</td><td>{money(ticket.price)}</td><td><Status value={ticket.status} /></td></tr>)}
+        {tickets.slice(-6).reverse().map((ticket) => <tr key={ticket.id}><td className="ft-id">{ticket.id}</td><td>{ticket.name}</td><td>{routeName(operations, operations.trips.find((trip) => trip.id === ticket.trip)?.route ?? ticket.trip)}</td><td>{money(ticket.price)}</td><td><Status value={ticket.status} /></td></tr>)}
       </Table>
     </section>
   </>;

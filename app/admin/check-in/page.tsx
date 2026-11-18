@@ -7,7 +7,7 @@ import { useAdmin } from '../_lib/store';
 import QrScanner from './QrScanner';
 
 export default function CheckInPage() {
-  const { operations, tickets, saveTicket } = useAdmin();
+  const { operations, tickets, saveTicket, busy } = useAdmin();
   const [tripId, setTripId] = useState('CX001');
   const [method, setMethod] = useState('manual');
   const [scanning, setScanning] = useState(false);
@@ -69,17 +69,18 @@ export default function CheckInPage() {
         </form>}
         {confirmation && <p className="ft-notice" role="status">{confirmation}</p>}
         {checkedCode && <div className={`ft-notice ${error ? 'is-error' : ''}`} role="status">{error || `Vé hợp lệ · ${ticket?.name} · Ghế ${ticket?.seat}`}</div>}
-        {checkedCode && ticket && !error && <button className="ft-primary-button" onClick={() => {
-          saveTicket({ ...ticket, status: 'Đã lên xe', checked: new Date().toISOString() }, 'Xác nhận lên xe');
+        {checkedCode && ticket && !error && <button disabled={busy} className="ft-primary-button" onClick={async () => {
+          try { await saveTicket({ ...ticket, status: 'Đã lên xe', checked: new Date().toISOString() }, 'Xác nhận lên xe');
           setConfirmation(`Đã xác nhận vé ${ticket.id} · ${ticket.name} · ghế ${ticket.seat}.`);
           setCheckedCode('');
           setCode('');
+          } catch(e) { setConfirmation((e as Error).message); }
         }}>Xác nhận lên xe</button>}
       </section>
     </div>
     <section className="ft-data-panel">
       <h2>Hành khách đã soát · {boarded.length}</h2>
-      <Table headers={['Mã vé', 'Họ tên', 'Ghế', 'Thời điểm soát', 'Kết quả']} empty={!boarded.length}>
+      <Table paginate headers={['Mã vé', 'Họ tên', 'Ghế', 'Thời điểm soát', 'Kết quả']} empty={!boarded.length}>
         {boarded.map((item) => <tr key={item.id}><td className="ft-id">{item.id}</td><td>{item.name}</td><td>{item.seat}</td><td>{item.checked ? dateTime(item.checked) : '—'}</td><td>Đã lên xe</td></tr>)}
       </Table>
     </section>

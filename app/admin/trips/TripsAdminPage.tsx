@@ -1,17 +1,22 @@
 "use client";
 
 import Link from 'next/link';
-import { useState } from "react";
-import { InlineForm, Modal } from '../_components/ui';
-import { useAdmin } from '../_lib/store';
+import { useRef, useState } from "react";
+import { InlineForm, Modal, Pagination, usePagination } from '../_components/ui';
 import type { Data, Row, TabKey } from '../_lib/operations';
 import { tripSections } from '../_lib/trip-navigation';
+import { useAdmin } from '../_lib/store';
+import CityCombobox from '../_components/CityCombobox';
+import DateTime24 from '../_components/DateTime24';
 
+const endpoints: Record<TabKey, string> = {
+  routes: '/api/tuyen_duong', drivers: '/api/tai_xe', vehicles: '/api/phuong_tien', trips: '/api/chuyen_xe',
+};
 type Option = { value: string; label: string };
 type Field = {
   key: string;
   label: string;
-  type?: "text" | "number" | "select" | "datetime-local";
+  type?: "text" | "number" | "select" | "datetime-local" | "city";
   placeholder?: string;
   options?: (form: Record<string, string>, data: Data) => Option[];
 };
@@ -33,6 +38,13 @@ const fmt = (s?: string) => {
 };
 const time = (s: string) => new Date(s).getTime();
 const find = (data: Data, tab: TabKey, id: string) => data[tab].find((r) => r.id === id);
+function estimatedArrival(form: Record<string, string>, data: Data) {
+  const duration = Number(find(data, 'routes', form.route)?.duration);
+  // Calculate with the entered wall-clock date, independent of browser timezone.
+  const departure = form.depart ? Date.parse(`${form.depart}:00Z`) : NaN;
+  if (!Number.isFinite(departure) || !Number.isFinite(duration) || duration <= 0) return '';
+  return new Date(departure + duration * 60_000).toISOString().slice(0, 16);
+}
 const labelOf = (data: Data, tab: TabKey, id: string, key: string) => find(data, tab, id)?.[key] ?? id ?? "—";
 const isUsable = (s = "") => ["Đang hoạt động", "Sẵn sàng", "Đang sử dụng", "Đã lên lịch"].includes(s);
 const statusClass = (s = "") =>
@@ -46,15 +58,15 @@ const tabs: Record<TabKey, TabConfig> = {
     columns: [
       { key: "id", label: "Mã tuyến" }, { key: "name", label: "Tên tuyến" }, { key: "from", label: "Điểm đi" },
       { key: "to", label: "Điểm đến" }, { key: "distance", label: "Khoảng cách", render: (r) => `${r.distance} km` },
-      { key: "duration", label: "Thời gian dự kiến", render: (r) => `${r.duration} phút` }, { key: "status", label: "Trạng thái" },
+      { key: "duration", label: "Thời gian dự kiến", render: (r) => `${(Number(r.duration) / 60).toLocaleString('vi-VN', { maximumFractionDigits: 2 })} giờ` }, { key: "status", label: "Trạng thái" },
     ],
     fields: [
       { key: "id", label: "Mã tuyến", placeholder: "VD: T004" },
       { key: "name", label: "Tên tuyến", placeholder: "TP.HCM - Đà Lạt" },
-      { key: "from", label: "Điểm đi", placeholder: "TP. Hồ Chí Minh" },
-      { key: "to", label: "Điểm đến", placeholder: "Đà Lạt" },
+      { key: "from", label: "Điểm đi", type: "city" },
+      { key: "to", label: "Điểm đến", type: "city" },
       { key: "distance", label: "Khoảng cách (km)", type: "number", placeholder: "300" },
-      { key: "duration", label: "Thời gian dự kiến (phút)", type: "number", placeholder: "360" },
+      { key: "duration", label: "Thời gian dự kiến (giờ)", type: "number", placeholder: "VD: 6 hoặc 1.5" },
       { key: "status", label: "Trạng thái", type: "select", options: () => opt(["Đang hoạt động", "Tạm ngưng"]) },
     ],
   },
@@ -133,7 +145,7 @@ function validate(tab: TabKey, form: Record<string, string>, editingId: string |
   if (tab === "routes") {
     if (v("from") && v("to") && v("from").toLowerCase() === v("to").toLowerCase()) errs.push("Điểm đi và điểm đến không được trùng nhau.");
     if (v("distance") && !(Number(v("distance")) > 0)) errs.push("Khoảng cách phải là số lớn hơn 0.");
-    if (v("duration") && (!Number.isInteger(Number(v("duration"))) || Number(v("duration")) < 1)) errs.push("Thời gian dự kiến phải là số phút nguyên dương.");
+    if (v("duration") && (!Number.isFinite(Number(v("duration"))) || Math.round(Number(v("duration")) * 60) < 1)) errs.push("Thời gian dự kiến phải là số giờ dương hợp lệ.");
   }
 
   if (tab === "drivers") {
@@ -144,7 +156,7 @@ function validate(tab: TabKey, form: Record<string, string>, editingId: string |
   if (tab === "vehicles") {
     if (v("plate") && data.vehicles.some((x) => x.plate.toLowerCase() === v("plate").toLowerCase() && x.id !== editingId)) errs.push("Biển số đã được đăng ký cho xe khác.");
     const cap = Number(v("capacity"));
-    if (v("capacity") && (!Number.isInteger(cap) || cap < 1 || cap > 60)) errs.push("Số ghế phải là số nguyên từ 1 đến 60.");
+    if (v("capacity") && (!Number.isInteger(cap) || cap < 1 || cap > 50)) errs.push("Số ghế phải là số nguyên từ 1 đến 50.");
     if (v("capacity") && cap < Number(v("floors"))) errs.push("Mỗi tầng cần có ít nhất một ghế.");
     if (editingId && v("status") === "Bảo trì" && hasScheduled("vehicle", editingId)) errs.push("Xe đang được phân công chuyến chưa chạy, không thể chuyển sang bảo trì.");
   }
@@ -166,25 +178,10 @@ function validate(tab: TabKey, form: Record<string, string>, editingId: string |
   return errs;
 }
 
-/* ---------- Kiểm tra ràng buộc khi xóa ---------- */
-function deleteBlocker(tab: TabKey, row: Row, data: Data): string | null {
-  const ids = (list: Row[]) => list.map((t) => t.id).join(", ");
-  if (tab === "trips" && Number(row.tickets) > 0) return `Chuyến ${row.id} đã có ${row.tickets} vé đang giữ chỗ, đã thanh toán hoặc đã lên xe.`;
-  if (tab === "vehicles" || tab === "drivers") {
-    const key = tab === "vehicles" ? "vehicle" : "driver";
-    const list = data.trips.filter((t) => t[key] === row.id);
-    if (list.length) return `${row.id} đang được dùng trong chuyến: ${ids(list)}.`;
-  }
-  if (tab === "routes") {
-    const list = data.trips.filter((t) => t.route === row.id);
-    if (list.length) return `Tuyến ${row.id} đang được sử dụng bởi chuyến: ${ids(list)}.`;
-  }
-  return null;
-}
-
 /* ---------- Trang chính ---------- */
 export default function TripsAdminPage({ activeTab }: { activeTab: TabKey }) {
-  const { operations: data, setOperations: setData, tickets } = useAdmin();
+  const { operations: data, refresh } = useAdmin();
+  const pending = useRef(false);
   const [search, setSearch] = useState("");
   const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -192,9 +189,12 @@ export default function TripsAdminPage({ activeTab }: { activeTab: TabKey }) {
   const [errors, setErrors] = useState<string[]>([]);
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
 
+  const [saving, setSaving] = useState(false);
+
   const config = tabs[activeTab];
+  const formFields = config.fields.filter(field => field.key !== 'id' || editingId);
   const label = tripSections.find((section) => section.key === activeTab)!.label;
-  const rows = activeTab === "trips" ? data.trips.map((trip) => ({ ...trip, tickets: String(tickets.filter((ticket) => ticket.trip === trip.id && ticket.status !== "Đã hủy").length) })) : data[activeTab];
+  const rows = data[activeTab];
   const filteredRows = (() => {
     const kw = search.trim().toLocaleLowerCase("vi");
     if (!kw) return rows;
@@ -202,6 +202,8 @@ export default function TripsAdminPage({ activeTab }: { activeTab: TabKey }) {
       config.columns.some((c) => (c.render ? c.render(row, data) : row[c.key] ?? "").toLocaleLowerCase("vi").includes(kw)),
     );
   })();
+
+  const pagination = usePagination(filteredRows, activeTab + '|' + search + '|' + filteredRows.map(row => row.id).join('|'));
 
   function openAdd() {
     if (modalOpen && !editingId) return;
@@ -212,45 +214,73 @@ export default function TripsAdminPage({ activeTab }: { activeTab: TabKey }) {
     setEditingId(null); setForm(initial); setErrors([]); setModalOpen(true);
   }
   function openEdit(row: Row) {
-    setEditingId(row.id); setForm({ ...row }); setErrors([]); setModalOpen(true);
+    setEditingId(row.id);
+    setForm({ ...row, ...(activeTab === 'routes' ? { duration: String(Number(row.duration) / 60) } : {}) });
+    setErrors([]); setModalOpen(true);
   }
   function setField(key: string, value: string) {
-    setForm((prev) => ({ ...prev, [key]: value }));
+    if (activeTab === 'vehicles' && key === 'capacity' && value !== '') {
+      const seats = Number(value);
+      if (!Number.isFinite(seats)) return;
+      value = String(Math.max(1, Math.min(50, Math.trunc(seats))));
+    }
+    setForm((prev) => {
+      const next = { ...prev, [key]: value };
+      if (activeTab === 'routes' && (key === 'from' || key === 'to')) {
+        const generatedName = (fields: Record<string, string>) =>
+          fields.from?.trim() && fields.to?.trim()
+            ? `${fields.from.trim()} - ${fields.to.trim()}`
+            : '';
+        if (!prev.name?.trim() || prev.name.trim() === generatedName(prev)) {
+          next.name = generatedName(next);
+        }
+      }
+      if (activeTab === 'trips' && (key === 'route' || key === 'depart')) {
+        if (!prev.arrive || prev.arrive === estimatedArrival(prev, data)) {
+          next.arrive = estimatedArrival(next, data);
+        }
+      }
+      return next;
+    });
   }
-  function save(e: React.FormEvent<HTMLFormElement>) {
+  async function save(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const problems = validate(activeTab, form, editingId, data, config.fields);
-    const vehicle = activeTab === "vehicles" && editingId ? find(data, "vehicles", editingId) : undefined;
-    if (vehicle && ["type", "capacity", "floors"].some((key) => vehicle[key] !== form[key]?.trim())) {
-      const assignedTrips = new Set(data.trips.filter((trip) => trip.vehicle === editingId).map((trip) => trip.id));
-      if (tickets.some((ticket) => assignedTrips.has(ticket.trip) && ticket.status !== "Đã hủy")) {
-        problems.push("Xe đang phục vụ chuyến có vé đặt nên không thể đổi loại xe, số ghế hoặc số tầng.");
-      }
-    }
-    if (activeTab === "trips" && editingId && tickets.some((ticket) => ticket.trip === editingId && ticket.status !== "Đã hủy")) {
-      const original = find(data, "trips", editingId);
-      if (original && ["route", "vehicle", "depart"].some((key) => original[key] !== form[key])) {
-        problems.push("Chuyến đã có vé nên không thể đổi tuyến, xe hoặc giờ xuất bến.");
-      }
-      if (form.status === "Đã hủy") problems.push("Chuyến đã có vé nên không thể hủy.");
-    }
+    if (pending.current) return;
+    const problems = validate(activeTab, form, editingId, data, formFields);
     if (problems.length) { setErrors(problems); return; }
-    const next = Object.fromEntries(config.fields.map((f) => [f.key, (form[f.key] ?? "").trim()])) as Row;
-    if (activeTab === "trips") next.tickets = editingId ? find(data, "trips", editingId)?.tickets ?? "0" : "0";
-    setData((prev) => ({
-      ...prev,
-      [activeTab]: editingId ? prev[activeTab].map((r) => (r.id === editingId ? next : r)) : [next, ...prev[activeTab]],
-    }));
-    if (!editingId) setSearch("");
-    setModalOpen(false);
-    setNotice({ ok: true, text: editingId ? "Cập nhật thành công." : "Thêm mới thành công." });
+    const next = Object.fromEntries(formFields.map((f) => [f.key, (form[f.key] ?? '').trim()]));
+    // The route API stores whole minutes; the form and table use hours.
+    if (activeTab === 'routes') next.duration = String(Math.round(Number(next.duration) * 60));
+    pending.current = true;
+    setSaving(true);
+    setErrors([]);
+    try {
+      const response = await fetch(endpoints[activeTab], {
+        method: editingId ? 'PUT' : 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...next, ...(activeTab === 'trips' ? { depart: new Date(next.depart+':00+07:00').toISOString(), arrive: new Date(next.arrive+':00+07:00').toISOString() } : {}), originalId: editingId }),
+      });
+      const result = await response.json();
+      if (!response.ok) { setErrors([result.message ?? 'Không thể lưu dữ liệu.']); return; }
+      await refresh();
+      setSearch(''); setModalOpen(false);
+      setNotice(null);
+    } catch {
+      setErrors(['Không nhận được phản hồi. Hãy tải lại danh sách để kiểm tra trước khi thử lại.']);
+    } finally { pending.current = false; setSaving(false); }
   }
-  function remove(row: Row) {
-    const reason = deleteBlocker(activeTab, row, data);
-    if (reason) { setNotice({ ok: false, text: `Không thể xóa. ${reason}` }); return; }
-    if (!window.confirm(`Bạn có chắc muốn xóa ${row.id}?`)) return;
-    setData((prev) => ({ ...prev, [activeTab]: prev[activeTab].filter((r) => r.id !== row.id) }));
-    setNotice({ ok: true, text: "Xóa thành công." });
+  async function remove(row: Row) {
+    if (pending.current) return;
+    if (!window.confirm('Bạn có chắc muốn xóa ' + row.id + '?')) return;
+    pending.current = true; setSaving(true);
+    try {
+      const response = await fetch(endpoints[activeTab] + '?id=' + encodeURIComponent(row.id), { method: 'DELETE' });
+      const result = await response.json();
+      if (!response.ok) { setNotice({ ok: false, text: result.message ?? 'Không thể xóa dữ liệu.' }); return; }
+      await refresh();
+      setNotice(null);
+    } catch { setNotice({ ok: false, text: 'Không nhận được phản hồi. Hãy tải lại danh sách để kiểm tra.' }); }
+    finally { pending.current = false; setSaving(false); }
   }
   const cell = (row: Row, col: Column) => {
     if (col.key === "id") return <strong className="ft-id">{row.id}</strong>;
@@ -267,7 +297,7 @@ export default function TripsAdminPage({ activeTab }: { activeTab: TabKey }) {
                 <h1>{config.title}</h1>
             <p>{config.description}</p>
           </div>
-          <button type="button" className="ft-primary-button" aria-expanded={modalOpen && !editingId} onClick={openAdd}><span aria-hidden="true">＋</span> Thêm mới</button>
+          <button type="button" className="ft-primary-button" aria-expanded={modalOpen && !editingId} disabled={saving} onClick={openAdd}><span aria-hidden="true">＋</span> Thêm mới</button>
         </section>
 
         <nav className="ft-tabs ft-operation-tabs" aria-label="Danh mục vận hành">
@@ -279,20 +309,28 @@ export default function TripsAdminPage({ activeTab }: { activeTab: TabKey }) {
         </nav>
 
         {modalOpen && (
-          <Editor title={`${editingId ? "Chỉnh sửa" : "Thêm mới"} ${label.toLocaleLowerCase("vi")}`} onClose={() => setModalOpen(false)}>
+          <Editor title={`${editingId ? "Chỉnh sửa" : "Thêm mới"} ${label.toLocaleLowerCase("vi")}`} onClose={() => { if (!saving) setModalOpen(false); }}>
               <form onSubmit={save} noValidate>
                 <div className="ft-form-grid">
-                  {config.fields.map((f) => (
+                  {formFields.map((f) => (
                     <label className="ft-form-field" key={f.key}>
                       <span>{f.label}<b> *</b></span>
-                      {f.type === "select" ? (
+                      {f.type === "datetime-local" ? <DateTime24 label={f.label} value={form[f.key] ?? ''} onChange={value => setField(f.key, value)} /> : f.type === "city" ? <CityCombobox label={f.label} value={form[f.key] ?? ''} existing={data.routes.flatMap(route => [route.from, route.to])} onChange={value => setField(f.key, value)} /> : f.type === "select" ? (
                         <select className="ex-select" value={form[f.key] ?? ""} onChange={(e) => setField(f.key, e.target.value)}>
                           <option value="">— Chọn —</option>
+                          {editingId && form[f.key] && !f.options?.(form, data).some(o => o.value === form[f.key]) && <option value={form[f.key]}>{form[f.key]}</option>}
                           {f.options?.(form, data).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
                         </select>
                       ) : (
                         <input
                           type={f.type ?? "text"}
+                          step={activeTab === 'routes' && f.key === 'duration' ? 'any' : undefined}
+                          min={activeTab === 'vehicles' && f.key === 'capacity' ? 1 : undefined}
+                          max={activeTab === 'vehicles' && f.key === 'capacity' ? 50 : undefined}
+                          inputMode={activeTab === 'vehicles' && f.key === 'capacity' ? 'numeric' : undefined}
+                          onKeyDown={event => {
+                            if (activeTab === 'vehicles' && f.key === 'capacity' && ['-', '+', '.', ',', 'e', 'E'].includes(event.key)) event.preventDefault();
+                          }}
                           value={form[f.key] ?? ""}
                           placeholder={f.placeholder}
                           disabled={f.key === "id" && Boolean(editingId)}
@@ -304,8 +342,8 @@ export default function TripsAdminPage({ activeTab }: { activeTab: TabKey }) {
                 </div>
                 {errors.length > 0 && <ul className="ex-errors" role="alert">{errors.map((m) => <li key={m}>{m}</li>)}</ul>}
                 <div className="ft-modal-actions">
-                  <button type="button" className="ft-outline-button" onClick={() => setModalOpen(false)}>Hủy</button>
-                  <button type="submit" className="ft-primary-button">{editingId ? "Lưu thay đổi" : "Lưu"}</button>
+                  <button type="button" className="ft-outline-button" disabled={saving} onClick={() => setModalOpen(false)}>Hủy</button>
+                  <button type="submit" className="ft-primary-button" disabled={saving}>{saving ? "Đang lưu..." : editingId ? "Lưu thay đổi" : "Lưu"}</button>
                 </div>
               </form>
           </Editor>
@@ -332,18 +370,18 @@ export default function TripsAdminPage({ activeTab }: { activeTab: TabKey }) {
           )}
 
           <div className="ft-table-wrap">
-            <table className="ft-table">
+            <table className="ft-table ft-responsive-table">
               <thead>
                 <tr>{config.columns.map((c) => <th key={c.key}>{c.label}</th>)}<th className="ft-actions-heading">Thao tác</th></tr>
               </thead>
               <tbody>
-                {filteredRows.map((row) => (
+                {pagination.visible.map((row) => (
                   <tr key={row.id}>
-                    {config.columns.map((c) => <td key={c.key}>{cell(row, c)}</td>)}
-                    <td>
+                    {config.columns.map((c) => <td key={c.key} data-label={c.label}>{cell(row, c)}</td>)}
+                    <td data-label="Thao tác">
                       <div className="ft-row-actions">
-                        <button onClick={() => openEdit(row)}>Sửa</button>
-                        <button className="danger" onClick={() => remove(row)}>Xóa</button>
+                        <button disabled={saving} onClick={() => openEdit(row)}>Sửa</button>
+                        <button className="danger" disabled={saving} onClick={() => remove(row)}>Xóa</button>
                       </div>
                     </td>
                   </tr>
@@ -354,9 +392,7 @@ export default function TripsAdminPage({ activeTab }: { activeTab: TabKey }) {
               </tbody>
             </table>
           </div>
-          <div className="ft-table-footer">
-            <span>Hiển thị <strong>{filteredRows.length}</strong> / {rows.length} bản ghi</span>
-                </div>
+          <Pagination state={pagination} />
         </section>
     </>
   );
