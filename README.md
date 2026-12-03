@@ -43,3 +43,11 @@ Giao diện khách hàng được ghép từ Quan265/funtrip, commit 1db36deb998
 - npm run build -- --webpack: tạo bản build production.
 
 Không đưa .env.local, mật khẩu, khóa SePay hoặc dữ liệu kiểm thử lên Git. .next/, node_modules/ và tsconfig.tsbuildinfo được công cụ tự tạo, không cần chỉnh tay.
+
+## Triển khai trên Render
+
+Người chưa đăng nhập được chuyển về /login khi mở trang chủ, lịch trình, đặt vé, thanh toán hoặc lịch sử vé. Đăng nhập thành công mới vào giao diện theo vai trò.
+
+Trên Render, đặt DATABASE_URL bằng Internal Database URL của database PostgreSQL cùng dịch vụ; hoặc đặt đầy đủ PGHOST, PGPORT, PGDATABASE, PGUSER, PGPASSWORD trỏ đến database online. localhost trên Render không phải database trong máy cá nhân. Giữ giá trị bí mật trong Environment, không commit vào repo.
+
+Chạy schema/setup database online bằng npm run db:setup sau khi đã đặt biến môi trường. Nếu database chưa có admin, đặt BOOTSTRAP_ADMIN_PASSWORD trước bước setup. Chỉ dùng dữ liệu mẫu khi chủ động chọn; không tự chạy seed trên database đang dùng. Build Command: npm ci && npm run build -- --webpack. Start Command: npm run start. Khai báo thêm cấu hình SePay và cập nhật URL webhook về tên miền Render khi dùng thanh toán thật.
