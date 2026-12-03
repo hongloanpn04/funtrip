@@ -1,0 +1,193 @@
+.footerWrapper {
+  background-color: #ffffff;
+  border-top: 3px solid #1d56b8;
+  color: #334155;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+.footerContainer {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 48px 16px 40px;
+  display: grid;
+  grid-template-columns: 1.55fr 0.85fr 0.95fr 0.95fr;
+  gap: 32px;
+}
+
+/* Cột thông tin công ty & Tổng đài */
+.hotlineBox {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 14px;
+}
+
+.hotlineLabel {
+  font-size: 12px;
+  font-weight: 700;
+  color: #0f2964;
+  letter-spacing: 0.3px;
+}
+
+.hotlineNumber {
+  font-size: 32px;
+  font-weight: 900;
+  color: #1d56b8;
+  text-decoration: none;
+  line-height: 1.2;
+  margin-top: 2px;
+}
+
+.hotlineNumber:hover {
+  color: #0f2964;
+}
+
+.companyName {
+  font-size: 14px;
+  font-weight: 800;
+  color: #0f2964;
+  margin: 0 0 12px;
+  line-height: 1.4;
+}
+
+.contactList {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: #475569;
+}
+
+.contactList strong {
+  color: #0f2964;
+}
+
+.contactList a {
+  color: #1d56b8;
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.contactList a:hover {
+  text-decoration: underline;
+}
+
+/* Các cột liên kết */
+.colHeading {
+  font-size: 15px;
+  font-weight: 800;
+  color: #0f2964;
+  margin: 0 0 16px;
+}
+
+.linkList {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+
+.linkList a {
+  font-size: 13.5px;
+  color: #475569;
+  text-decoration: none;
+  transition: color 0.15s ease, padding-left 0.15s ease;
+  display: inline-block;
+}
+
+.linkList a:hover {
+  color: #1d56b8;
+  padding-left: 4px;
+}
+
+/* Cột mạng xã hội & Chứng nhận */
+.socialGroup {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.socialBtn {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background-color: #eff6ff;
+  border: 1px solid #bfdbfe;
+  color: #1d56b8;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s ease;
+}
+
+.socialBtn:hover {
+  background-color: #1d56b8;
+  color: #ffffff;
+  transform: translateY(-2px);
+}
+
+.certBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  background-color: #f8fbff;
+  border: 1px solid #bfdbfe;
+  color: #0f2964;
+}
+
+.certCheck {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background-color: #1d56b8;
+  color: #ffffff;
+  font-weight: 800;
+  font-size: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.certBadge div {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+}
+
+.certBadge strong {
+  font-size: 11px;
+  font-weight: 800;
+  color: #1d56b8;
+}
+
+.certBadge small {
+  font-size: 10px;
+  font-weight: 700;
+  color: #0f2964;
+}
+
+/* Thanh bản quyền xanh navy dưới cùng */
+.bottomBar {
+  background: linear-gradient(90deg, #0b1f4d 0%, #153e8a 100%);
+  color: #e0f2fe;
+  text-align: center;
+  padding: 14px 16px;
+  font-size: 13px;
+}
+
+@media (max-width: 900px) {
+  .footerContainer {
+    grid-template-columns: 1fr 1fr;
+    gap: 28px;
+  }
+}
+
+@media (max-width: 560px) {
+  .footerContainer {
+    grid-template-columns: 1fr;
+  }
+}

@@ -1,0 +1,49 @@
+import { randomInt } from 'node:crypto';
+import { requireUser } from '@/server/auth';
+import { db } from '@/server/db';
+import { ApiError, errorResponse, text } from '@/server/http';
+import { mutateTicket, quote } from '@/server/tickets';
+import { paymentConfig } from '@/server/payments';
+import { expireUnpaidTickets } from '@/server/payment-expiry';
+
+export async function POST(request: Request) {
+  try {
+    const user = await requireUser(request);
+    const body = await request.json();
+    const trip = text(body.trip, 20);
+    if (!Array.isArray(body.seats) || body.seats.length < 1 || body.seats.length > 5) throw new ApiError('Chọn từ 1 đến 5 ghế.');
+    const seats = body.seats.map((s: unknown) => text(s, 10));
+    if (new Set(seats).size !== seats.length) throw new ApiError('Ghế bị trùng.');
+    const voucher = String(body.voucher ?? '').trim();
+    await expireUnpaidTickets();
+    const c = await db.connect();
+    try {
+      await c.query('BEGIN');
+      await c.query('LOCK TABLE public.tuyen_duong,public.tai_xe,public.phuong_tien,public.chuyen_xe,public.ve,public.ma_giam_gia IN SHARE ROW EXCLUSIVE MODE');
+      const occupied = await c.query("SELECT 1 FROM public.ve WHERE ma_chuyen=$1 AND ma_ghe=ANY($2::text[]) AND trang_thai<>'Đã hủy'", [trip, seats]);
+      if (occupied.rowCount) throw new ApiError('Ghế vừa được đặt. Vui lòng chọn lại.', 409);
+      const prices = [];
+      for (const seat of seats) prices.push(await quote(c, trip, seat, voucher));
+      const total = prices.reduce((sum, q) => sum + q.total, 0);
+      if (body.action === 'quote') {
+        await c.query('ROLLBACK');
+        return Response.json({ total, base: prices.reduce((s,q)=>s+q.base,0), fee: prices.reduce((s,q)=>s+q.fee,0), discount: prices.reduce((s,q)=>s+q.discount,0) });
+      }
+      if (body.action !== 'book') throw new ApiError('Thao tác không hợp lệ.');
+      if (Number(body.expectedTotal) !== total) throw new ApiError('Giá vé đã thay đổi. Vui lòng kiểm tra lại.', 409);
+      const email = String(body.email ?? '').trim();
+      if(email && !/^\S+@\S+\.\S+$/.test(email)) throw new ApiError('Email không hợp lệ.');
+      const config = paymentConfig();
+      const tickets = [];
+      for (let i=0; i<seats.length; i++) {
+        const ticket = await mutateTicket(user, { action: 'create', voucher, expectedTotal: prices[i].total, ticket: { trip, seat: seats[i], name: body.name, phone: body.phone } }, true, c);
+        if(email) await c.query('UPDATE public.ve SET ghi_chu=$2 WHERE ma_ve=$1',[ticket.id,'Email liên hệ: '+email.slice(0,200)]);
+        if (Number(ticket.price) <= 0) throw new ApiError('Vé không có số tiền cần thanh toán QR.');
+        await c.query('INSERT INTO public.thanh_toan(ma_ve,ma_thanh_toan,so_tien,ngan_hang,so_tai_khoan,ten_chu_tai_khoan) VALUES($1,$2,$3,$4,$5,$6)', [ticket.id,'FT'+String(randomInt(100000000000,1000000000000)),ticket.price,config.bank,config.account,config.name]);
+        tickets.push(ticket);
+      }
+      await c.query('COMMIT');
+      return Response.json({ tickets }, { status: 201 });
+    } catch (e) { await c.query('ROLLBACK'); throw e; } finally { c.release(); }
+  } catch (e) { return errorResponse(e); }
+}

@@ -1,0 +1,108 @@
+.account {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  z-index: 100;
+}
+.profile {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: 100%;
+  padding: 8px 10px;
+  border: 1px solid #d2e2fa;
+  border-radius: 12px;
+  background: #edf4ff;
+  color: #14376d;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  text-align: left;
+}
+.profile:hover { background: #deebff; }
+.profile:disabled { cursor: wait; }
+.avatar {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  flex: none;
+  border-radius: 50%;
+  background: #284e87;
+  color: #bed9ff;
+  font-size: 15px;
+  font-weight: 800;
+}
+.profileText { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.profileText strong { color: #173f79; font-size: 14px; line-height: 1.3; }
+.name {
+  max-width: 200px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: #17498b;
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1.3;
+}
+.caret { margin-left: 10px; color: #17498b; font-size: 12px; }
+.dropdown {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 5px);
+  width: 100%;
+  max-width: calc(100vw - 24px);
+  display: grid;
+  gap: 2px;
+  padding: 5px;
+  box-sizing: border-box;
+  background: #fff;
+  color: #17243b;
+  border: 1px solid #dce5f2;
+  border-radius: 14px;
+  box-shadow: 0 12px 32px #0b1f4d26;
+  text-align: left;
+}
+.action {
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+  line-height: 20px;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #17243b;
+  text-align: left;
+  font: inherit;
+  font-size: 14px;
+  text-decoration: none;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.action:hover { background: #edf3ff; color: #1d4ed8; }
+.action:disabled { opacity: .6; cursor: wait; }
+.profile:focus-visible, .action:focus-visible { outline: 3px solid #93c5fd; outline-offset: 3px; }
+.error {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 12px);
+  width: 230px;
+  padding: 12px;
+  border-radius: 10px;
+  background: #fff1f2;
+  color: #b91c1c;
+  font-size: 13px;
+  z-index: 1;
+}
+@media (max-width: 600px) {
+  .profile { gap: 8px; padding: 5px; font-size: 12px; }
+  .avatar { width: 34px; height: 34px; font-size: 12px; }
+  .profileText strong { font-size: 12px; }
+  .name { font-size: 11px; max-width: 115px; }
+  .caret { margin-left: 2px; }
+}

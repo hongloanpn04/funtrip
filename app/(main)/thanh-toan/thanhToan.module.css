@@ -1,0 +1,464 @@
+.pageWrapper {
+  min-height: 100vh;
+  background-color: #f4f7fb;
+  color: #0f172a;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+/* 1. HEADER XANH NAVY */
+.heroHeader {
+  background: linear-gradient(135deg, #0b1f4d 0%, #153e8a 55%, #2563eb 100%);
+  color: #ffffff;
+  padding-bottom: 18px;
+}
+
+.routeBannerBar {
+  max-width: 1120px;
+  margin: 8px auto 0;
+  padding: 0 16px;
+  display: grid;
+  grid-template-columns: 120px 1fr 120px;
+  align-items: center;
+}
+
+.backBtn {
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  color: #ffffff;
+  border-radius: 999px;
+  padding: 7px 14px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  justify-self: start;
+}
+
+.backBtn:hover {
+  background: rgba(255, 255, 255, 0.24);
+}
+
+.routeBannerCenter {
+  text-align: center;
+}
+
+.routeBannerTitle {
+  font-size: 21px;
+  font-weight: 800;
+  margin: 0;
+}
+
+.routeBannerSub {
+  display: block;
+  margin-top: 3px;
+  font-size: 13px;
+  color: #dbeafe;
+}
+
+.routeBannerSpacer {
+  width: 120px;
+}
+
+/* 2. KHUNG NỘI DUNG 2 CỘT */
+.mainContainer {
+  max-width: 1120px;
+  margin: 28px auto 0;
+  padding: 0 16px 64px;
+}
+
+.paymentGrid {
+  display: grid;
+  grid-template-columns: 1.5fr 0.9fr;
+  gap: 22px;
+  align-items: start;
+}
+
+.leftColumn {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.cardBox {
+  background-color: #ffffff;
+  border: 1px solid #dbeafe;
+  border-radius: 16px;
+  padding: 24px 26px;
+  box-shadow: 0 6px 20px rgba(15, 41, 100, 0.05);
+}
+
+.cardTitle {
+  font-size: 19px;
+  font-weight: 800;
+  color: #0f2964;
+  margin: 0 0 18px;
+}
+
+/* Danh sách phương thức thanh toán */
+
+/* =========================================================================
+   KHUNG MÃ QR NGÂN HÀNG NỔI BẬT
+   ========================================================================= */
+
+/* Khung chi tiết VietQR / Thẻ */
+
+.errorAlert {
+  margin-top: 14px;
+  background-color: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #dc2626;
+  font-size: 13px;
+  padding: 10px 14px;
+  border-radius: 8px;
+}
+
+/* 3. CỘT PHẢI: THÔNG TIN VÉ & GIÁ */
+.rightColumn {
+  position: sticky;
+  top: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.summaryCard {
+  background-color: #ffffff;
+  border: 1px solid #dbeafe;
+  border-radius: 16px;
+  padding: 20px 22px;
+  box-shadow: 0 6px 20px rgba(15, 41, 100, 0.05);
+}
+
+.summaryHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+
+.summaryTitle {
+  font-size: 17.5px;
+  font-weight: 800;
+  color: #0f2964;
+  margin: 0 0 12px;
+}
+
+.summaryHeader .summaryTitle {
+  margin-bottom: 0;
+}
+
+.codeTag {
+  background-color: #eff6ff;
+  color: #1d56b8;
+  border: 1px solid #bfdbfe;
+  font-size: 12px;
+  font-weight: 800;
+  padding: 3px 10px;
+  border-radius: 999px;
+}
+
+.summaryList {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+
+.summaryRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  font-size: 13.5px;
+}
+
+.summaryLabel {
+  color: #64748b;
+  flex-shrink: 0;
+}
+
+.summaryLabelBold {
+  color: #0f2964;
+  font-weight: 700;
+}
+
+.summaryValue {
+  color: #0f172a;
+  font-weight: 600;
+  text-align: right;
+}
+
+.summaryValueGreen {
+  color: #0f766e;
+  font-weight: 700;
+  text-align: right;
+}
+
+.summaryValueSeats {
+  color: #1d56b8;
+  font-weight: 700;
+  text-align: right;
+}
+
+.summaryValueHighlight, .grandTotalValue {
+  color: #ea580c;
+  font-weight: 800;
+  font-size: 16px;
+  text-align: right;
+}
+
+.priceDivider {
+  height: 1px;
+  background-color: #eff6ff;
+  margin: 2px 0;
+}
+
+/* 4. VÉ ĐIỆN TỬ SAU KHI THANH TOÁN */
+.ticketSuccessWrapper {
+  max-width: 820px;
+  margin: 0 auto;
+}
+
+.successHeaderBox {
+  text-align: center;
+  margin-bottom: 24px;
+}
+
+.successIcon {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background-color: #dcfce7;
+  color: #15803d;
+  font-size: 28px;
+  font-weight: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto 12px;
+}
+
+.successHeaderBox h2 {
+  font-size: 22px;
+  font-weight: 800;
+  color: #0f2964;
+  margin: 0 0 6px;
+}
+
+.successHeaderBox p {
+  font-size: 14px;
+  color: #475569;
+}
+
+.eTicketCard {
+  background-color: #ffffff;
+  border: 1.5px solid #bfdbfe;
+  border-radius: 18px;
+  overflow: hidden;
+  box-shadow: 0 12px 32px rgba(15, 41, 100, 0.09);
+}
+
+.eTicketTop {
+  background: linear-gradient(90deg, #0f2964 0%, #1d56b8 100%);
+  color: #ffffff;
+  padding: 20px 28px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.eTicketBrand {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  color: #bae6fd;
+}
+
+.eTicketRoute {
+  margin: 4px 0 0;
+  font-size: 21px;
+  font-weight: 800;
+}
+
+.eTicketCodeBox {
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  border-radius: 10px;
+  padding: 8px 16px;
+  text-align: right;
+  display: flex;
+  flex-direction: column;
+}
+
+.eTicketCodeBox span {
+  font-size: 10px;
+  color: #dbeafe;
+}
+
+.eTicketCodeBox strong {
+  font-size: 18px;
+  letter-spacing: 0.8px;
+}
+
+.eTicketBody {
+  padding: 26px 28px;
+  display: grid;
+  grid-template-columns: 1fr 190px;
+  gap: 24px;
+  align-items: center;
+}
+
+.eTicketDetailsGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px 20px;
+}
+
+.ticketField {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.ticketLabel {
+  font-size: 12px;
+  color: #64748b;
+}
+
+.ticketVal {
+  font-size: 14.5px;
+  color: #0f172a;
+}
+
+.ticketValBlue {
+  font-size: 14.5px;
+  color: #1d56b8;
+}
+
+.ticketValOrange {
+  font-size: 14.5px;
+  color: #ea580c;
+}
+
+.eTicketQrSide {
+  border-left: 1.5px dashed #cbd5e1;
+  padding-left: 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 8px;
+}
+
+.ticketQrBox {
+  padding: 10px;
+  border: 1px solid #dbeafe;
+  border-radius: 12px;
+  background-color: #f8fbff;
+}
+
+.qrCaption {
+  font-size: 11.5px;
+  color: #64748b;
+  line-height: 1.4;
+}
+
+.paidStatusBadge {
+  background-color: #dcfce7;
+  color: #15803d;
+  font-size: 11px;
+  font-weight: 800;
+  padding: 4px 12px;
+  border-radius: 999px;
+}
+
+.eTicketFooter {
+  background-color: #f8fbff;
+  border-top: 1px solid #dbeafe;
+  padding: 18px 28px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.eTicketFooter > div:first-child {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  font-size: 14px;
+  color: #475569;
+}
+
+.eTicketPrice {
+  font-size: 21px;
+  color: #ea580c;
+}
+
+.eTicketActions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.printBtn {
+  background-color: #ffffff;
+  border: 1px solid #1d56b8;
+  color: #1d56b8;
+  border-radius: 999px;
+  padding: 10px 20px;
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.homeBackBtn {
+  background: linear-gradient(90deg, #0f2964 0%, #1d56b8 100%);
+  color: #ffffff;
+  text-decoration: none;
+  border-radius: 999px;
+  padding: 10px 24px;
+  font-size: 13.5px;
+  font-weight: 700;
+}
+
+@media (max-width: 900px) {
+  .paymentGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .rightColumn {
+    position: static;
+  }
+
+  .eTicketBody {
+    grid-template-columns: 1fr;
+  }
+
+  .eTicketQrSide {
+    border-left: none;
+    border-top: 1.5px dashed #cbd5e1;
+    padding-left: 0;
+    padding-top: 18px;
+  }
+}
+/* Banking QR card matches the existing admin payment card. */
+.qrPaymentCard { padding: 22px; }
+.qrPaymentHeader { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+.qrPaymentHeader h2 { margin: 0; font-size: 20px; }
+.qrCloseIcon { border: 0; background: transparent; color: #52637d; font-size: 28px; line-height: 1; padding: 4px; cursor: pointer; }
+.qrPaymentFrame { width: fit-content; max-width: 100%; margin: 0 auto; padding: 12px; border: 1px solid #dce5f5; border-radius: 18px; background: #fff; }
+.qrPaymentBrands { display: flex; justify-content: space-between; align-items: center; gap: 20px; padding-bottom: 10px; font: 800 19px Arial,sans-serif; color: #0065b3; }
+.qrPaymentBrands > strong { color: #ed2332; font-style: italic; letter-spacing: -.8px; }
+.qrPaymentBrands > strong > span { color: #173c72; }
+.qrPaymentImage { display: block; width: 260px; max-width: 100%; height: auto; }
+.qrPaymentCountdown { width: fit-content; display: flex; gap: 14px; align-items: center; justify-content: center; background: #edf3ff; border-radius: 12px; padding: 10px 14px; margin: 12px auto; color: #526b91; font-size: 14px; }
+.qrPaymentCountdown strong { color: #2046ce; font-size: 22px; font-variant-numeric: tabular-nums; letter-spacing: .5px; }
+.qrPaymentFacts { display: grid; grid-template-columns: 140px minmax(0,1fr); gap: 12px; padding: 16px; background: #f5f8ff; border: 1px solid #e3eaf5; border-radius: 16px; margin: 0; font-size: 14px; }
+.qrPaymentFacts dt { color: #6a7e9b; }
+.qrPaymentFacts dd { margin: 0; text-align: right; overflow-wrap: anywhere; color: #17263e; }
+.qrPaymentActions { display: flex; justify-content: flex-end; margin-top: 12px; }
+.qrCloseButton { background: #fff; color: #17263e; border: 1px solid #d9e3f2; border-radius: 10px; padding: 10px 18px; cursor: pointer; font: inherit; }
+@media(max-width:600px) { .qrPaymentCard { padding: 16px; } .qrPaymentHeader h2 { font-size: 18px; } .qrPaymentImage { width: 230px; } .qrPaymentBrands { font-size: 17px; } .qrPaymentFacts { grid-template-columns: 105px minmax(0,1fr); gap: 10px; padding: 12px; font-size: 12px; } }
+
+.qrCancelButton{background:#fff;color:#be123c;border:1px solid #fecdd3;border-radius:10px;padding:10px 18px;cursor:pointer;font:inherit}.qrCancelButton:hover{background:#fff1f2}.qrCancelButton:disabled{opacity:.6;cursor:wait}.qrCancelButton:focus-visible{outline:3px solid #fda4af;outline-offset:3px}

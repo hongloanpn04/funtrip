@@ -1,0 +1,270 @@
+.pageWrapper {
+  min-height: 100vh;
+  background-color: #f4f7fb;
+  color: #0f172a;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+/* 1. HEADER XANH NAVY ĐỒNG BỘ */
+.heroHeader {
+  background: linear-gradient(135deg, #0b1f4d 0%, #153e8a 55%, #2563eb 100%);
+  color: #ffffff;
+  padding-bottom: 18px;
+  position: relative;
+}
+
+/* 2. KHUNG NỘI DUNG CHÍNH */
+.mainContainer {
+  max-width: 1120px;
+  margin: 32px auto 0;
+  padding: 0 16px 64px;
+}
+
+/* Thanh tìm kiếm đôi dạng viên thuốc + nút đảo chiều ở giữa */
+.searchBarWrapper {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.searchInputBox {
+  display: flex;
+  align-items: center;
+  background-color: #ffffff;
+  border: 1px solid #bfdbfe;
+  border-radius: 999px;
+  height: 48px;
+  padding: 0 20px;
+  box-shadow: 0 2px 10px rgba(15, 41, 100, 0.04);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.searchInputBox:focus-within {
+  border-color: #1d56b8;
+  box-shadow: 0 0 0 3px rgba(29, 86, 184, 0.12);
+}
+
+.searchIcon {
+  color: #64748b;
+  margin-right: 12px;
+  flex-shrink: 0;
+}
+
+.searchInput {
+  flex: 1;
+  border: none;
+  background: transparent;
+  outline: none;
+  font-size: 14.5px;
+  color: #0f2964;
+  font-weight: 500;
+}
+
+.searchInput::placeholder {
+  color: #94a3b8;
+  font-weight: 400;
+}
+
+.clearBtn {
+  background: #e2e8f0;
+  border: none;
+  color: #475569;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.clearBtn:hover {
+  background: #cbd5e1;
+  color: #0f172a;
+}
+
+.swapButton {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background-color: #ffffff;
+  border: 1px solid #bfdbfe;
+  box-shadow: 0 3px 10px rgba(15, 41, 100, 0.14);
+  color: #1d56b8;
+  font-weight: 700;
+  font-size: 15px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  z-index: 5;
+  transition: transform 0.2s ease, background-color 0.2s ease;
+}
+
+.swapButton:hover {
+  background-color: #eff6ff;
+  border-color: #1d56b8;
+  transform: translate(-50%, -50%) rotate(180deg);
+}
+
+/* 3. LƯỚI CỘT THẲNG HÀNG CHO HEADER BẢNG VÀ CÁC DÒNG TUYẾN */
+.tableHeaderCard {
+  background-color: #ffffff;
+  border: 1px solid #dbeafe;
+  border-radius: 14px;
+  padding: 16px 24px;
+  margin-bottom: 16px;
+  display: grid;
+  grid-template-columns: 2.1fr 1fr 0.9fr 1.2fr 1.2fr;
+  align-items: center;
+  font-size: 14px;
+  font-weight: 700;
+  color: #0f2964;
+  box-shadow: 0 2px 8px rgba(15, 41, 100, 0.04);
+}
+
+.colAction {
+  text-align: right;
+}
+
+/* Các thẻ nhóm tuyến xe */
+.groupsList {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.routeGroupCard {
+  background-color: #ffffff;
+  border: 1px solid #dbeafe;
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: 0 4px 14px rgba(15, 41, 100, 0.05);
+}
+
+.routeRow {
+  display: grid;
+  grid-template-columns: 2.1fr 1fr 0.9fr 1.2fr 1.2fr;
+  align-items: center;
+  padding: 15px 24px;
+  border-bottom: 1px solid #eff6ff;
+  transition: background-color 0.15s ease;
+}
+
+.routeRow:last-child {
+  border-bottom: none;
+}
+
+.routeRow:hover {
+  background-color: #f8fbff;
+}
+
+.routeNameCell {
+  font-size: 14.5px;
+  font-weight: 700;
+  color: #1d56b8;
+}
+
+.dashText {
+  color: #64748b;
+  font-weight: 500;
+}
+
+.toText {
+  color: #0f2964;
+}
+
+.cellText {
+  font-size: 14px;
+  color: #334155;
+  font-weight: 500;
+}
+
+.actionCell {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+}
+
+.priceBadge {
+  font-size: 14px;
+  font-weight: 700;
+  color: #0f2964;
+}
+
+.findTripBtn {
+  background-color: #eff6ff;
+  color: #1d56b8;
+  border: 1px solid #bfdbfe;
+  border-radius: 999px;
+  padding: 6px 16px;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.findTripBtn:hover {
+  background-color: #1d56b8;
+  color: #ffffff;
+  border-color: #1d56b8;
+}
+
+/* Trạng thái không tìm thấy tuyến */
+.emptyCard {
+  background-color: #ffffff;
+  border: 1px solid #dbeafe;
+  border-radius: 14px;
+  padding: 36px 24px;
+  text-align: center;
+  color: #475569;
+  font-size: 14.5px;
+}
+
+.resetFilterBtn {
+  margin-top: 14px;
+  background: linear-gradient(90deg, #0f2964 0%, #1d56b8 100%);
+  color: #ffffff;
+  border: none;
+  border-radius: 999px;
+  padding: 10px 24px;
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+@media (max-width: 860px) {
+  .searchBarWrapper {
+    grid-template-columns: 1fr;
+  }
+
+  .swapButton {
+    left: calc(100% - 28px);
+  }
+
+  .tableHeaderCard {
+    display: none;
+  }
+
+  .routeRow {
+    grid-template-columns: 1fr;
+    gap: 8px;
+    padding: 16px 20px;
+  }
+
+  .actionCell {
+    justify-content: space-between;
+    margin-top: 6px;
+    padding-top: 10px;
+    border-top: 1px dashed #e2e8f0;
+  }
+}

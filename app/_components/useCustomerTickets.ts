@@ -1,0 +1,30 @@
+'use client';
+import {useEffect,useState} from 'react';
+import {useRouter} from 'next/navigation';
+export type CustomerTicket={id:string;name:string;trip:string;seat:string;price:number;status:string;booked:string;departure:string;from:string;to:string;createdAt:string|null;expiresAt:string|null;expiredByTimeout:boolean};
+type Snapshot={tickets:CustomerTicket[];serverTime:string;receivedAt:number};
+export function useCustomerTickets(required=false){
+ const router=useRouter();
+ const [snapshot,setSnapshot]=useState<Snapshot>(),[error,setError]=useState(''),[loading,setLoading]=useState(true),[clock,setClock]=useState(0);
+ useEffect(()=>{
+  const controller=new AbortController();let running=false;
+  async function load(){
+   if(running||controller.signal.aborted)return;running=true;
+   try{
+    const response=await fetch('/api/customer/tickets',{cache:'no-store',signal:controller.signal});
+    if(response.status===401){setSnapshot(undefined);setError('');if(required)router.replace('/login?next='+encodeURIComponent('/ve-cua-toi'));return;}
+    const data=await response.json();if(!response.ok)throw Error(data.message||'Không thể tải vé.');
+    if(!controller.signal.aborted){setSnapshot({...data,receivedAt:performance.now()});setError('');}
+   }catch(e){if(!controller.signal.aborted)setError(e instanceof Error?e.message:'Không thể tải vé.');}
+   finally{running=false;if(!controller.signal.aborted)setLoading(false);}
+  }
+  const initial=setTimeout(()=>void load(),0),poll=setInterval(()=>void load(),3000),tick=setInterval(()=>setClock(performance.now()),1000);
+  const focus=()=>void load(),visible=()=>{if(document.visibilityState==='visible')void load();};
+  window.addEventListener('focus',focus);document.addEventListener('visibilitychange',visible);
+  return()=>{controller.abort();clearTimeout(initial);clearInterval(poll);clearInterval(tick);window.removeEventListener('focus',focus);document.removeEventListener('visibilitychange',visible);};
+ },[required,router]);
+ const serverNow=snapshot?Date.parse(snapshot.serverTime)+Math.max(0,clock-snapshot.receivedAt):0;
+ return {tickets:snapshot?.tickets??[],serverNow,error,loading};
+}
+export function remainingSeconds(ticket:CustomerTicket,serverNow:number){return ticket.expiresAt?Math.max(0,Math.ceil((Date.parse(ticket.expiresAt)-serverNow)/1000)):0;}
+export function countdown(seconds:number){return String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0');}

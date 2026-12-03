@@ -1,10 +1,12 @@
 import { requireUser } from '@/server/auth';
 import { db } from '@/server/db';
+import { expireUnpaidTickets } from '@/server/payment-expiry';
 import { errorResponse,ApiError,text } from '@/server/http';
 import { routeSelect,vehicleSelect,tripSelect,ticketSelect } from '@/server/state';
 import { quote,mutateTicket } from '@/server/tickets';
 export async function GET(request:Request) {
  try {const user=await requireUser(request);
+ await expireUnpaidTickets();
  const routes=(await db.query('SELECT '+routeSelect+' FROM public.tuyen_duong')).rows;
  const vehicles=(await db.query('SELECT '+vehicleSelect+' FROM public.phuong_tien')).rows;
  const trips=(await db.query("SELECT "+tripSelect+" FROM public.chuyen_xe WHERE trang_thai='Đã lên lịch' AND gio_xuat_ben>now() ORDER BY gio_xuat_ben")).rows;

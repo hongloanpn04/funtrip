@@ -14,7 +14,7 @@ export default function CityCombobox({value,onChange,label,existing=[]}:{value:s
  useEffect(()=>{if(open)document.getElementById(id+'-'+index)?.scrollIntoView({block:'nearest'});},[open,index,id,query]);
  return <div className="ft-city-picker" ref={root}>
   <div className="ft-city-input">
-   <input ref={input} role="combobox" aria-label={label} aria-autocomplete="list" aria-expanded={open} aria-controls={id} aria-activedescendant={open&&filtered.length?id+'-'+index:undefined} autoComplete="off" placeholder="Chọn hoặc tìm thành phố..." value={value}
+   <input ref={input} role="combobox" aria-label={label} aria-autocomplete="list" aria-expanded={open} aria-controls={id} aria-activedescendant={open&&filtered.length?id+'-'+index:undefined} autoComplete="off" placeholder="Chọn hoặc tìm bến xe..." value={value}
     onFocus={()=>{setQuery('');setActive(0);setOpen(true);}}
     onBlur={event=>{if(!root.current?.contains(event.relatedTarget as Node))setOpen(false);}}
     onChange={event=>{onChange(event.target.value);setQuery(event.target.value);setActive(0);setOpen(true);}}
@@ -29,7 +29,7 @@ export default function CityCombobox({value,onChange,label,existing=[]}:{value:s
    </button>
   </div>
   {open&&<div className="ft-city-dropdown">
-   <div className="ft-city-caption">{filtered.length ? 'Chọn thành phố / đô thị' : 'Không tìm thấy trong danh sách. Bạn có thể nhập địa điểm khác.'}</div>
+   <div className="ft-city-caption">{filtered.length ? 'Chọn bến xe' : 'Không tìm thấy trong danh sách. Bạn có thể nhập địa điểm khác.'}</div>
    <ul id={id} role="listbox" aria-label={'Danh sách '+label.toLowerCase()}>
     {filtered.map((city,i)=><li key={city} id={id+'-'+i} role="option" aria-selected={city===value} data-active={i===index} onMouseDown={event=>event.preventDefault()} onClick={()=>choose(city)}>{city}{city===value&&<span aria-hidden="true">✓</span>}</li>)}
    </ul>

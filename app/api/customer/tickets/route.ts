@@ -1,0 +1,26 @@
+import {requireUser} from '@/server/auth';
+import {db} from '@/server/db';
+import {expireUnpaidTickets} from '@/server/payment-expiry';
+import {errorResponse} from '@/server/http';
+export async function GET(request:Request){
+ try{
+  const user=await requireUser(request);
+  await expireUnpaidTickets();
+  const {rows}=await db.query(`
+   SELECT v.ma_ve AS id,v.ten_hanh_khach AS name,v.ma_chuyen AS trip,v.ma_ghe AS seat,
+    v.gia_ve::float8 AS price,v.trang_thai AS status,to_char(v.ngay_dat,'DD/MM/YYYY') AS booked,c.gio_xuat_ben AS departure,
+    r.diem_di AS "from",r.diem_den AS "to",p.tao_luc AS "createdAt",
+    p.tao_luc + interval '10 minutes' AS "expiresAt",
+    v.trang_thai='Đã hủy' AND EXISTS(
+     SELECT 1 FROM public.nhat_ky_ve n WHERE n.ma_ve=v.ma_ve
+     AND n.hanh_dong='Tự động hủy vé do hết 10 phút thanh toán'
+    ) AS "expiredByTimeout"
+   FROM public.ve v JOIN public.chuyen_xe c ON c.ma_chuyen=v.ma_chuyen
+   JOIN public.tuyen_duong r ON r.ma_tuyen=c.ma_tuyen
+   LEFT JOIN public.thanh_toan p ON p.ma_ve=v.ma_ve
+   WHERE v.ma_khach_hang=$1
+   ORDER BY p.tao_luc DESC NULLS LAST,v.ngay_dat DESC,v.ma_ve DESC
+  `,[user.id]);
+  return Response.json({tickets:rows,serverTime:new Date().toISOString()},{headers:{'Cache-Control':'private, no-store'}});
+ }catch(e){return errorResponse(e);}
+}

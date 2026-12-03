@@ -1,0 +1,946 @@
+.pageWrapper {
+  min-height: 100vh;
+  background-color: #f4f7fb;
+  color: #0f172a;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+/* 1. HEADER XANH NAVY - XANH HOÀNG GIA ĐỒNG BỘ TÔNG BANNER */
+.heroHeader {
+  background: linear-gradient(135deg, #0b1f4d 0%, #153e8a 55%, #2563eb 100%);
+  color: #ffffff;
+  padding-bottom: 92px;
+  position: relative;
+}
+
+/* 2. KHUNG BANNER ÔM SÁT CHIỀU CAO ẢNH GỐC */
+.mainContainer {
+  max-width: 1120px;
+  margin: -76px auto 0;
+  padding: 0 16px 56px;
+  position: relative;
+  z-index: 10;
+}
+
+.promoBanner {
+  width: 100%;
+  border-radius: 18px;
+  box-shadow: 0 12px 28px rgba(15, 41, 100, 0.16);
+  border: 3px solid #ffffff;
+  background-color: #d7effc;
+  margin-bottom: 24px;
+  overflow: hidden;
+  position: relative;
+  line-height: 0;
+}
+
+.bannerFullImg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.bannerPlaceholder {
+  width: 100%;
+  height: 220px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #1d56b8;
+  font-weight: 600;
+}
+
+/* 3. KHUNG TÌM KIẾM CHUYẾN XE */
+.searchCard {
+  background-color: #ffffff;
+  border-radius: 16px;
+  padding: 22px 24px 42px;
+  border: 1px solid #bfdbfe;
+  box-shadow: 0 8px 24px rgba(15, 41, 100, 0.06);
+  position: relative;
+}
+
+.searchCardTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 18px;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.tripTypeGroup {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+}
+
+.radioLabel {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #475569;
+  cursor: pointer;
+}
+
+.radioLabelActive {
+  color: #1d56b8;
+}
+
+.radioInput {
+  accent-color: #1d56b8;
+  width: 16px;
+  height: 16px;
+  cursor: pointer;
+}
+
+.guideLink {
+  font-size: 13px;
+  font-weight: 600;
+  color: #1d56b8;
+  text-decoration: none;
+}
+
+.guideLink:hover {
+  text-decoration: underline;
+}
+
+.searchGrid {
+  display: grid;
+  grid-template-columns: 1.2fr 1.2fr 1fr 0.7fr;
+  gap: 14px;
+  position: relative;
+}
+
+.searchGridRoundTrip {
+  grid-template-columns: 1.1fr 1.1fr 0.95fr 0.95fr 0.65fr;
+}
+
+.routePairWrapper {
+  grid-column: span 2;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  position: relative;
+}
+
+.inputBox {
+  border: 1px solid #dbeafe;
+  border-radius: 12px;
+  padding: 12px 16px;
+  background-color: #f8fbff;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  transition: border-color 0.2s, background-color 0.2s;
+  min-height: 74px;
+}
+
+.inputBox:focus-within {
+  border-color: #1d56b8;
+  background-color: #ffffff;
+}
+
+.inputLabel {
+  font-size: 12px;
+  color: #64748b;
+  margin-bottom: 6px;
+  font-weight: 500;
+}
+
+.selectField {
+  border: none;
+  background: transparent;
+  font-size: 16px;
+  font-weight: 700;
+  color: #0f2964;
+  outline: none;
+  width: 100%;
+  cursor: pointer;
+}
+
+.dateInput {
+  border: none;
+  background: transparent;
+  font-size: 15px;
+  font-weight: 700;
+  color: #0f2964;
+  outline: none;
+  width: 100%;
+  cursor: pointer;
+}
+
+.dayOfWeekText {
+  font-size: 12px;
+  color: #64748b;
+  margin-top: 2px;
+}
+
+.swapButton {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background-color: #ffffff;
+  border: 1px solid #bfdbfe;
+  box-shadow: 0 2px 8px rgba(15, 41, 100, 0.12);
+  color: #1d56b8;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  z-index: 5;
+  transition: transform 0.2s ease, border-color 0.2s;
+}
+
+.swapButton:hover {
+  border-color: #1d56b8;
+  background-color: #eff6ff;
+  transform: translate(-50%, -50%) rotate(180deg);
+}
+
+.recentSection {
+  margin-top: 18px;
+}
+
+.recentTitle {
+  font-size: 13px;
+  font-weight: 700;
+  color: #0f2964;
+  margin-bottom: 10px;
+}
+
+.recentList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.recentChip {
+  background-color: #f8fbff;
+  border: 1px solid #dbeafe;
+  border-radius: 10px;
+  padding: 10px 14px;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.2s, background-color 0.2s;
+}
+
+.recentChip:hover {
+  border-color: #1d56b8;
+  background-color: #eff6ff;
+}
+
+.recentRoute {
+  font-size: 13px;
+  font-weight: 600;
+  color: #0f2964;
+}
+
+.recentDate {
+  font-size: 12px;
+  color: #64748b;
+  margin-top: 3px;
+}
+
+.searchSubmitWrapper {
+  position: absolute;
+  left: 50%;
+  bottom: -23px;
+  transform: translateX(-50%);
+}
+
+.searchSubmitBtn {
+  background: linear-gradient(90deg, #0f2964 0%, #1d56b8 100%);
+  color: #ffffff;
+  border: none;
+  border-radius: 999px;
+  padding: 13px 48px;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 6px 18px rgba(29, 86, 184, 0.35);
+  transition: opacity 0.2s, transform 0.15s;
+}
+
+.searchSubmitBtn:hover {
+  opacity: 0.94;
+  transform: translateY(-1px);
+}
+
+/* =========================================================================
+   4. KẾT QUẢ TÌM KIẾM 2 CỘT (BỘ LỌC ĐỨNG YÊN BÊN TRÁI + DANH SÁCH CHUYẾN)
+   ========================================================================= */
+.searchResultsLayout {
+  margin-top: 52px;
+  display: grid;
+  grid-template-columns: 285px 1fr;
+  gap: 24px;
+  align-items: start;
+}
+
+/* Cột trái: Bộ lọc tìm kiếm đứng yên khi cuộn */
+.filterSidebar {
+  position: sticky;
+  top: 24px;
+  background-color: #ffffff;
+  border: 1px solid #dbeafe;
+  border-radius: 16px;
+  box-shadow: 0 6px 20px rgba(15, 41, 100, 0.06);
+  overflow: hidden;
+}
+
+.filterHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 18px 20px 14px;
+}
+
+.filterMainTitle {
+  font-size: 14px;
+  font-weight: 800;
+  color: #0f2964;
+  letter-spacing: 0.2px;
+}
+
+.clearFilterBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: transparent;
+  border: none;
+  font-size: 13px;
+  font-weight: 600;
+  color: #94a3b8;
+  cursor: not-allowed;
+  transition: color 0.15s ease;
+}
+
+.clearFilterActive {
+  color: #1d56b8;
+  cursor: pointer;
+}
+
+.clearFilterActive:hover {
+  color: #dc2626;
+}
+
+.filterGroup {
+  padding: 16px 20px;
+  border-top: 1px solid #eff6ff;
+}
+
+.filterGroupTitle {
+  font-size: 14px;
+  font-weight: 700;
+  color: #0f2964;
+  margin-bottom: 12px;
+}
+
+.checkboxList {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+
+.checkboxRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13.5px;
+  color: #64748b;
+  cursor: pointer;
+  user-select: none;
+}
+
+.checkboxRow:hover {
+  color: #0f2964;
+}
+
+.checkboxRowActive {
+  color: #0f2964;
+  font-weight: 600;
+}
+
+.checkboxInput {
+  width: 16px;
+  height: 16px;
+  accent-color: #1d56b8;
+  cursor: pointer;
+}
+
+.pillGroup {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.filterPill {
+  background-color: #ffffff;
+  border: 1px solid #dbeafe;
+  border-radius: 8px;
+  padding: 7px 13px;
+  font-size: 13px;
+  font-weight: 500;
+  color: #334155;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.filterPill:hover {
+  border-color: #1d56b8;
+  color: #1d56b8;
+}
+
+.filterPillActive {
+  background-color: #eff6ff;
+  border-color: #1d56b8;
+  color: #1d56b8;
+  font-weight: 700;
+}
+
+/* Cột phải: Tiêu đề tuyến, nút sắp xếp & danh sách thẻ chuyến */
+.resultsColumn {
+  display: flex;
+  flex-direction: column;
+}
+
+.routeResultHeader {
+  margin-bottom: 18px;
+}
+
+.routeResultTitle {
+  font-size: 20px;
+  font-weight: 800;
+  color: #0f2964;
+  margin-bottom: 14px;
+}
+
+.sortBar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.sortPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  background-color: #ffffff;
+  border: 1px solid #dbeafe;
+  border-radius: 8px;
+  padding: 8px 16px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #334155;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.sortPill:hover {
+  border-color: #93c5fd;
+  color: #1d56b8;
+}
+
+.sortPillActive {
+  background-color: #eff6ff;
+  border-color: #93c5fd;
+  color: #1d56b8;
+}
+
+/* Thẻ chuyến xe chi tiết */
+.detailedTripCard {
+  background-color: #ffffff;
+  border: 1px solid #dbeafe;
+  border-radius: 16px;
+  padding: 20px 24px 16px;
+  margin-bottom: 16px;
+  box-shadow: 0 4px 16px rgba(15, 41, 100, 0.05);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.detailedTripCard:hover {
+  border-color: #93c5fd;
+  box-shadow: 0 8px 24px rgba(15, 41, 100, 0.09);
+}
+
+.cardTopRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 24px;
+}
+
+.timelineBlock {
+  flex: 1;
+}
+
+.timeLineGraphic {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.bigTime {
+  font-size: 24px;
+  font-weight: 800;
+  color: #0f2964;
+  letter-spacing: -0.3px;
+}
+
+.originDot {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background-color: #15803d;
+  border: 3px solid #dcfce7;
+  flex-shrink: 0;
+}
+
+.durationConnector {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 130px;
+}
+
+.durationTopLabel {
+  font-size: 13px;
+  font-weight: 600;
+  color: #475569;
+  margin-bottom: 4px;
+}
+
+.dottedTrack {
+  width: 100%;
+  border-top: 2px dotted #cbd5e1;
+}
+
+.timezoneSubLabel {
+  font-size: 11px;
+  color: #94a3b8;
+  margin-top: 4px;
+}
+
+.destPin {
+  color: #1d56b8;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.stationsSubRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-top: 8px;
+  gap: 16px;
+}
+
+.stationName {
+  font-size: 14px;
+  font-weight: 600;
+  color: #1e293b;
+}
+
+.destStationName {
+  font-size: 14px;
+  font-weight: 600;
+  color: #1e293b;
+  text-align: right;
+}
+
+.noteTrigger {
+  margin-top: 6px;
+  background: transparent;
+  border: none;
+  padding: 0;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: #1d56b8;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.priceBlock {
+  text-align: right;
+  min-width: 175px;
+}
+
+.busMetaRow {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  font-size: 13px;
+}
+
+.busTypeLabel {
+  color: #64748b;
+  font-weight: 500;
+}
+
+.seatCountLabel {
+  color: #059669;
+  font-weight: 700;
+}
+
+.tripPriceText {
+  margin-top: 12px;
+  font-size: 22px;
+  font-weight: 800;
+  color: #1d56b8;
+}
+
+/* Thanh đáy thẻ: 4 tab & nút Chọn chuyến */
+.cardBottomBar {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid #eff6ff;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.cardTabs {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  flex-wrap: wrap;
+}
+
+.cardTabBtn {
+  background: transparent;
+  border: none;
+  padding: 4px 0;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #475569;
+  cursor: pointer;
+  transition: color 0.15s ease;
+}
+
+.cardTabBtn:hover, .cardTabBtnActive {
+  color: #1d56b8;
+}
+
+.chooseTripBtn {
+  background-color: #eff6ff;
+  color: #1d56b8;
+  border: 1px solid #bfdbfe;
+  border-radius: 999px;
+  padding: 8px 24px;
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.chooseTripBtn:hover {
+  background: linear-gradient(90deg, #0f2964 0%, #1d56b8 100%);
+  color: #ffffff;
+  border-color: #1d56b8;
+}
+
+.tabDrawer {
+  margin-top: 12px;
+  padding: 12px 16px;
+  background-color: #f8fbff;
+  border: 1px solid #dbeafe;
+  border-radius: 10px;
+  font-size: 13px;
+  color: #334155;
+  line-height: 1.55;
+}
+
+.emptyTripCard {
+  background-color: #ffffff;
+  border: 1px solid #dbeafe;
+  border-radius: 16px;
+  padding: 36px 24px;
+  text-align: center;
+  color: #475569;
+  font-size: 14px;
+}
+
+.resetFilterAction {
+  margin-top: 14px;
+  background: linear-gradient(90deg, #0f2964 0%, #1d56b8 100%);
+  color: #ffffff;
+  border: none;
+  border-radius: 999px;
+  padding: 9px 22px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* =========================================================================
+   5. KHUYẾN MÃI NỔI BẬT
+   ========================================================================= */
+.promoSection {
+  margin-top: 52px;
+}
+
+.sectionTitle {
+  text-align: center;
+  font-size: 25px;
+  font-weight: 800;
+  color: #0f2964;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+}
+
+.sectionSubtitle {
+  text-align: center;
+  font-size: 14px;
+  color: #475569;
+  margin-top: 6px;
+}
+
+.promoGrid {
+  margin-top: 24px;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 20px;
+}
+
+.promoCard {
+  border-radius: 14px;
+  overflow: hidden;
+  background-color: #e0f2fe;
+  border: 1px solid #dbeafe;
+  box-shadow: 0 6px 18px rgba(15, 41, 100, 0.08);
+  aspect-ratio: 16 / 9;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+  cursor: pointer;
+}
+
+.promoCard:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 12px 26px rgba(29, 86, 184, 0.16);
+}
+
+.promoCardImg {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.carouselDots {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  margin-top: 18px;
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  border: none;
+  background-color: #cbd5e1;
+  cursor: pointer;
+  transition: all 0.25s ease;
+}
+
+.dotActive {
+  width: 24px;
+  background-color: #1d56b8;
+}
+
+/* =========================================================================
+   6. TUYẾN PHỔ BIẾN
+   ========================================================================= */
+.popularWrapper {
+  background-color: #eaf2fc;
+  border-top: 1px solid #dbeafe;
+  padding: 48px 16px 68px;
+}
+
+.popularInner {
+  max-width: 1120px;
+  margin: 0 auto;
+}
+
+.popularHeader {
+  margin-bottom: 28px;
+}
+
+.popularGrid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 22px;
+}
+
+.cityCard {
+  background-color: #ffffff;
+  border-radius: 16px;
+  overflow: hidden;
+  border: 1px solid #dbeafe;
+  box-shadow: 0 8px 22px rgba(15, 41, 100, 0.07);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.cityCard:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 14px 30px rgba(15, 41, 100, 0.12);
+}
+
+.cityCover {
+  position: relative;
+  height: 156px;
+  width: 100%;
+  overflow: hidden;
+}
+
+.cityCoverImg {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 0.35s ease;
+}
+
+.cityCard:hover .cityCoverImg {
+  transform: scale(1.04);
+}
+
+.cityCoverOverlay {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    rgba(11, 31, 77, 0.08) 25%,
+    rgba(11, 31, 77, 0.78) 100%
+  );
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: 16px 20px;
+  color: #ffffff;
+}
+
+.cityOriginLabel {
+  font-size: 13px;
+  font-weight: 500;
+  color: #e0f2fe;
+}
+
+.cityOriginName {
+  margin: 2px 0 0;
+  font-size: 21px;
+  font-weight: 800;
+  color: #ffffff;
+  letter-spacing: -0.2px;
+}
+
+.routeList {
+  display: flex;
+  flex-direction: column;
+}
+
+.routeRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 15px 20px;
+  background-color: #ffffff;
+  border: none;
+  border-bottom: 1px solid #eff6ff;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.routeRow:last-child {
+  border-bottom: none;
+}
+
+.routeRow:hover {
+  background-color: #f4f8ff;
+}
+
+.routeLeft {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.routeDestName {
+  font-size: 15px;
+  font-weight: 700;
+  color: #0f2964;
+}
+
+.routeMeta {
+  font-size: 12px;
+  color: #64748b;
+}
+
+.routePrice {
+  font-size: 15px;
+  font-weight: 800;
+  color: #1d56b8;
+}
+
+/* =========================================================================
+   7. RESPONSIVE TRÊN MÀN HÌNH NHỎ
+   ========================================================================= */
+@media (max-width: 900px) {
+  .searchGrid, .searchGridRoundTrip {
+    grid-template-columns: 1fr;
+  }
+
+  .routePairWrapper {
+    grid-column: span 1;
+    grid-template-columns: 1fr;
+  }
+
+  .swapButton {
+    top: 50%;
+    left: calc(100% - 28px);
+  }
+
+  .searchResultsLayout {
+    grid-template-columns: 1fr;
+  }
+
+  .filterSidebar {
+    position: static;
+  }
+
+  .cardTopRow {
+    flex-direction: column;
+  }
+
+  .priceBlock {
+    width: 100%;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    text-align: left;
+  }
+
+  .tripPriceText {
+    margin-top: 0;
+  }
+
+  .promoGrid, .popularGrid {
+    grid-template-columns: 1fr;
+  }
+}
+.journeySection{max-width:1160px;margin:0 auto;padding:48px 20px 64px}.journeyHeading{text-align:center;margin-bottom:28px}.journeyEyebrow{display:block;color:#2563eb;font-size:12px;font-weight:800;letter-spacing:2px;margin-bottom:10px}.journeyGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px}.journeyCard{position:relative;margin:0;aspect-ratio:3/4;overflow:hidden;border-radius:20px;background:#dbeafe;box-shadow:0 8px 24px #173d7614}.journeyCard img{width:100%;height:100%;object-fit:cover;transition:transform .35s ease}.journeyCard:hover img{transform:scale(1.04)}.journeyCard:after{content:'';position:absolute;inset:35% 0 0;background:linear-gradient(transparent,#071c40bd);pointer-events:none}.journeyCard figcaption{position:absolute;bottom:22px;left:20px;right:16px;z-index:1;color:#fff}.journeyCard figcaption span{font-size:12px;color:#e1edff}.journeyCard h3{margin:4px 0 0;font-size:25px;font-weight:800}.promoCardImg{object-fit:contain}.promoCard{cursor:default}@media(max-width:700px){.journeySection{padding:32px 16px 40px}.journeyGrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.journeyCard{border-radius:15px}.journeyCard figcaption{left:14px;bottom:16px}.journeyCard h3{font-size:21px}}@media(prefers-reduced-motion:reduce){.journeyCard img{transition:none}.journeyCard:hover img{transform:none}}

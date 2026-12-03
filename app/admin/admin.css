@@ -38,21 +38,14 @@
 
 .ft-brand-logo {
   position: relative;
-  display: block;
-  aspect-ratio: 3.25;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 3.05;
   overflow: hidden;
   border-radius: inherit;
-  background: #080e75;
-}
-
-.ft-brand-logo img {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 190%;
-  max-width: none;
-  height: auto;
-  transform: translate(-48.3%, -48.5%);
+  background: #fff;
+  padding: 6px;
 }
 
 .ft-nav-caption, .ft-nav-group-label {
@@ -323,7 +316,7 @@
 }
 @media (max-width: 600px) {
   .ft-admin-shell { font-size: 15px; }
-  .ft-admin-main, .ft-customer { padding-bottom: max(24px, env(safe-area-inset-bottom)); }
+  .ft-admin-main { padding-bottom: max(24px, env(safe-area-inset-bottom)); }
   .ft-topbar { flex-wrap: wrap; gap: 10px; }
   .ft-breadcrumb { overflow-wrap: anywhere; }
   .ft-demo-controls { justify-content: space-between; flex-wrap: wrap; }
@@ -340,7 +333,7 @@
   .ft-dashboard-grid { grid-template-columns: minmax(0,1fr); }
   .ft-data-panel { min-width: 0; padding: 14px; }
   .ft-table-wrap { overflow: visible; }
-  .ft-responsive-table, .ft-customer .ft-responsive-table { display: block; min-width: 0; width: 100%; }
+  .ft-responsive-table { display: block; min-width: 0; width: 100%; }
   .ft-responsive-table thead { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .ft-responsive-table tbody { display: grid; gap: 12px; }
   .ft-responsive-table tbody tr { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 0 12px; padding: 12px; border: 1px solid var(--ft-border); border-radius: 12px; background: #fff; }

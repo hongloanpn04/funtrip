@@ -1,32 +1,45 @@
 # FunTrip
 
-Ứng dụng Next.js sử dụng PostgreSQL để quản lý tuyến, chuyến xe, vé và thanh toán QR.
+Ứng dụng Next.js và PostgreSQL gồm giao diện khách hàng, quản trị viên và thanh toán ngân hàng qua SePay.
 
-## Cấu trúc
+## Cấu trúc source
 
-| Thư mục | Nội dung |
+| Đường dẫn | Nội dung |
 | --- | --- |
-| `app/admin/` | Các trang quản trị và CSS chung `admin.css` |
-| `app/admin/_components/` | Thành phần giao diện dùng lại |
-| `app/admin/_lib/` | Kiểu dữ liệu, định dạng, danh sách lựa chọn và trạng thái quản trị |
-| `app/_components/` | Biểu mẫu tài khoản và kiểm tra phiên đăng nhập |
-| `app/api/` | API đăng nhập, quản trị, vé và webhook SePay |
-| `server/` | Kết nối PostgreSQL và xử lý nghiệp vụ phía máy chủ |
-| `database/` | `schema.sql`, `seed.sql` và hướng dẫn cơ sở dữ liệu |
-| `scripts/` | Tạo cơ sở dữ liệu và kiểm tra tích hợp |
-| `public/` | Tài nguyên công khai |
+| app/(main)/ | Trang chủ khách hàng, lịch trình, chọn ghế, thanh toán và lịch sử đặt vé |
+| app/_components/ | Header, menu tài khoản, Footer, logo, biểu mẫu và các thành phần dùng chung |
+| app/admin/ | Trang quản trị, thành phần và nghiệp vụ giao diện admin |
+| app/api/ | API xác thực, danh mục, quản trị, đặt vé, thanh toán và webhook |
+| server/ | Kết nối PostgreSQL, phân quyền, tính giá, xử lý vé và thanh toán |
+| database/ | schema.sql, seed.sql và hướng dẫn thiết lập database |
+| scripts/ | Thiết lập database và kiểm tra tích hợp |
+| public/images/funtrip/ | Banner và ảnh điểm đến trong bộ ảnh của dự án |
 
-Dữ liệu ban đầu nằm trong `database/seed.sql`; giao diện lấy dữ liệu từ PostgreSQL
+Đường dẫn /customer chuyển về trang chủ khách hàng. /admin/trips/seats chuyển về quản lý phương tiện để giữ tương thích các liên kết cũ.
 
 ## Chạy dự án
 
-1. Cài thư viện bằng `npm install`.
-2. Thiết lập cấu hình PostgreSQL trong `.env.local` theo `.env.example`.
-3. Làm theo [hướng dẫn database](database/README.md) để tạo bảng, dữ liệu và tài khoản ban đầu.
-4. Chạy `npm run dev`.
+1. Chạy npm install.
+2. Tạo .env.local theo .env.example và điền thông tin PostgreSQL, SePay.
+3. Làm theo [hướng dẫn database](database/README.md). Không chạy lại dữ liệu mẫu nếu đang sử dụng dữ liệu thật.
+4. Chạy npm run dev và mở đúng cổng Local hiển thị trong terminal.
 
-Kiểm tra kiểu dữ liệu bằng `npx tsc --noEmit`. Tạo bản production bằng `npm run build -- --webpack`.
+Dữ liệu khách hàng và admin dùng chung PostgreSQL. Mật khẩu lưu dạng băm, phiên đăng nhập dùng cookie HttpOnly. Quên mật khẩu gửi yêu cầu cho admin cấp lại; admin chủ động chuyển mật khẩu tạm cho khách. Gửi thông báo email được để phát triển sau, hiện không yêu cầu cấu hình Gmail.
 
-`.next/`, `node_modules/` và `tsconfig.tsbuildinfo` do công cụ tự tạo. Không đưa `.env.local`, mật khẩu hoặc khóa SePay lên Git.
+## Vé và thanh toán
 
-Đường dẫn `/admin/trips/seats` chỉ chuyển hướng sang trang phương tiện để giữ tương thích các liên kết cũ.
+Khách xem lại vé tại /ve-cua-toi, hoặc khung vé chờ trên trang chủ. Đồng hồ dùng hạn do máy chủ trả về, không đặt lại khi mở lại trang. Vé chưa thanh toán tự hủy sau 10 phút; hủy thanh toán cũng hủy vé và mở lại ghế. Mỗi khách chỉ truy cập vé của mình.
+
+Mỗi ghế là một vé và có mã thanh toán riêng. Chỉ webhook SePay hợp lệ mới tự xác nhận đã thanh toán. Tiền đến muộn hoặc sai số tiền được ghi nhận để đối soát. Giữ server và ngrok chạy nếu thử thanh toán trên máy; ngrok cần trỏ đúng cổng ứng dụng. URL webhook là /api/webhooks/sepay.
+
+Giao diện khách hàng được ghép từ Quan265/funtrip, commit 1db36deb998776670768f951ee8ee922353997a9; dùng dữ liệu thật và thanh toán ngân hàng chung với admin.
+
+## Kiểm tra
+
+- npm run lint: kiểm tra source.
+- npx tsc --noEmit: kiểm tra TypeScript.
+- npm run test:unified: kiểm tra danh mục, giá, ghế, quyền truy cập, lịch sử, hủy vé và webhook bằng tài khoản/vé thử tự dọn; không chuyển tiền thật. Server cần đang chạy. Đặt TEST_BASE_URL nếu dùng cổng khác 3000.
+- npm run test:database: kiểm tra nghiệp vụ quản trị; cần FUNTRIP_TEST_PASSWORD của admin và các dữ liệu mẫu mà bài kiểm tra yêu cầu.
+- npm run build -- --webpack: tạo bản build production.
+
+Không đưa .env.local, mật khẩu, khóa SePay hoặc dữ liệu kiểm thử lên Git. .next/, node_modules/ và tsconfig.tsbuildinfo được công cụ tự tạo, không cần chỉnh tay.

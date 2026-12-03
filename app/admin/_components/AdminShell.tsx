@@ -1,6 +1,7 @@
 'use client';
+import BrandLogo from '../../_components/BrandLogo';
 
-import Image from 'next/image';
+
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useState } from 'react';
@@ -42,7 +43,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
         <aside className="ft-sidebar">
           <Link href="/admin" onNavigate={closeMenu} className="ft-brand" aria-label="FunTrip – Tổng quan quản trị">
             <span className="ft-brand-logo">
-              <Image src="/funtrip-logo.jpg" alt="" width={6000} height={3375} sizes="410px" loading="eager" />
+              <BrandLogo/>
             </span>
           </Link>
           <button type="button" className="ft-mobile-menu" aria-expanded={menuOpen} aria-controls="ft-admin-navigation" onClick={() => setMenuOpen(!menuOpen)}>

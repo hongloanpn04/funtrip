@@ -1,14 +1,5 @@
-import Link from "next/link";
-
-export default function Home() {
-  return (
-    <main className="account-screen">
-      <section className="account-card">
-        <p className="account-brand">FunTrip</p>
-        <h1>Đặt vé xe khách</h1>
-        <Link className="account-button" href="/login">Đăng nhập</Link>
-        <Link href="/register">Tạo tài khoản</Link>
-      </section>
-    </main>
-  );
-}
+import HomeClient from './(main)/HomeClient';
+import Footer from './_components/Footer';
+import './(main)/public.css';
+import { Suspense } from 'react';
+export default function HomePage(){return <div className="ft-public"><Suspense fallback={<p>Đang tải FunTrip...</p>}><HomeClient/></Suspense><Footer/></div>;}

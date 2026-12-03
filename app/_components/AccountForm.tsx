@@ -1,4 +1,5 @@
 "use client";
+import BrandLogo from './BrandLogo';
 import Link from 'next/link';
 import {useRouter} from 'next/navigation';
 import {useState,useRef,type FormEvent} from 'react';
@@ -8,8 +9,8 @@ export default function AccountForm({mode}:{mode:keyof typeof titles}) {
  const router=useRouter(),[message,setMessage]=useState(''),[busy,setBusy]=useState(false),pending=useRef(false);
  async function submit(event:FormEvent<HTMLFormElement>){event.preventDefault();if(pending.current)return;const form=new FormData(event.currentTarget),body=Object.fromEntries(form);
  if(mode==='register'&&body.password!==body.confirmation){setMessage('Mật khẩu nhập lại chưa khớp.');return;}
- pending.current=true;setBusy(true);setMessage('');try{const response=await fetch('/api/auth/'+(mode==='reset'?'reset':mode),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const result=await response.json();if(!response.ok)throw new Error(result.message);if(mode==='reset')setMessage(result.message);else {router.replace(result.role==='Quản trị viên'?'/admin':'/customer');router.refresh();}}catch(e){setMessage(e instanceof Error?e.message:'Không thể kết nối máy chủ.');}finally{pending.current=false;setBusy(false);}}
- return <main className="account-screen"><section className="account-card"><Link className="account-brand" href="/">FunTrip</Link><h1>{titles[mode]}</h1>
+ pending.current=true;setBusy(true);setMessage('');try{const response=await fetch('/api/auth/'+(mode==='reset'?'reset':mode),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const result=await response.json();if(!response.ok)throw new Error(result.message);if(mode==='reset')setMessage(result.message);else {const next=new URLSearchParams(window.location.search).get('next');router.replace(next&&next.startsWith('/')&&!next.startsWith('//')&&!next.includes('\\')?next:result.role==='Quản trị viên'?'/admin':'/');router.refresh();}}catch(e){setMessage(e instanceof Error?e.message:'Không thể kết nối máy chủ.');}finally{pending.current=false;setBusy(false);}}
+ return <main className="account-screen"><section className="account-card"><Link className="account-brand" href="/" aria-label="Funtrip — Trang chủ"><BrandLogo/></Link><h1>{titles[mode]}</h1>
  {mode==='reset'&&<p>Gửi yêu cầu để quản trị viên hỗ trợ đặt lại mật khẩu.</p>}
  <form method="post" onSubmit={submit}>
  {mode!=='reset'&&<label>{mode==='login'?'Tên đăng nhập, email hoặc số điện thoại':'Tên đăng nhập'}<input name="username" autoComplete="username" maxLength={50} required/></label>}

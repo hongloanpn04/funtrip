@@ -4,7 +4,7 @@ BEGIN;
 INSERT INTO public.tuyen_duong
     (ma_tuyen, ten_tuyen, diem_di, diem_den, quang_duong_km, thoi_gian_phut)
 VALUES
-    ('T001', 'TP.HCM - Đà Lạt', 'TP. Hồ Chí Minh', 'Đà Lạt', 300, 360)
+    ('T001', 'Bến xe Miền Đông - Bến xe Đà Lạt', 'Bến xe Miền Đông', 'Bến xe Đà Lạt', 300, 360)
 ON CONFLICT (ma_tuyen) DO NOTHING;
 
 INSERT INTO public.tai_xe
@@ -81,12 +81,12 @@ WHERE NOT EXISTS (
 -- Tuyến T002–T007, tài xế TX002–TX007, xe X002–X007, chuyến CX002–CX013. Chạy lại không tạo trùng.
 
 INSERT INTO public.tuyen_duong (ma_tuyen,ten_tuyen,diem_di,diem_den,quang_duong_km,thoi_gian_phut) VALUES
-  ('T002', 'TP.HCM - Nha Trang', 'TP. Hồ Chí Minh', 'Nha Trang', 430, 480),
-  ('T003', 'TP.HCM - Cần Thơ', 'TP. Hồ Chí Minh', 'Cần Thơ', 170, 210),
-  ('T004', 'TP.HCM - Vũng Tàu', 'TP. Hồ Chí Minh', 'Vũng Tàu', 100, 150),
-  ('T005', 'Đà Nẵng - Huế', 'Đà Nẵng', 'Huế', 100, 150),
-  ('T006', 'Hà Nội - Sa Pa', 'Hà Nội', 'Sa Pa', 320, 360),
-  ('T007', 'Hà Nội - Hải Phòng', 'Hà Nội', 'Hải Phòng', 120, 150)
+  ('T002', 'Bến xe Miền Đông - Bến xe Nha Trang', 'Bến xe Miền Đông', 'Bến xe Nha Trang', 430, 480),
+  ('T003', 'Bến xe Miền Tây - Bến xe Cần Thơ', 'Bến xe Miền Tây', 'Bến xe Cần Thơ', 170, 210),
+  ('T004', 'Bến xe Miền Đông - Bến xe Vũng Tàu', 'Bến xe Miền Đông', 'Bến xe Vũng Tàu', 100, 150),
+  ('T005', 'Bến xe Đà Nẵng - Bến xe Huế', 'Bến xe Đà Nẵng', 'Bến xe Huế', 100, 150),
+  ('T006', 'Bến xe Mỹ Đình - Bến xe Sa Pa', 'Bến xe Mỹ Đình', 'Bến xe Sa Pa', 320, 360),
+  ('T007', 'Bến xe Gia Lâm - Bến xe Vĩnh Niệm', 'Bến xe Gia Lâm', 'Bến xe Vĩnh Niệm', 120, 150)
 ON CONFLICT DO NOTHING;
 
 INSERT INTO public.tai_xe (ma_tai_xe,ho_ten,so_dien_thoai,hang_bang_lai) VALUES

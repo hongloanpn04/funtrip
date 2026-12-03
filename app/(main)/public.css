@@ -1,0 +1,6 @@
+.ft-public { background: #f7f7f7; color: #1e293b; min-height: 100dvh; }
+.ft-public *, .ft-public *::before, .ft-public *::after { box-sizing: border-box; }
+.ft-public h1, .ft-public h2, .ft-public h3, .ft-public p, .ft-public ul { margin: 0; padding: 0; }
+.ft-public button, .ft-public input, .ft-public select { font: inherit; }
+.ft-public img { max-width: 100%; }
+.ft-public-alert { max-width: 1180px; margin: 16px auto; padding: 12px 16px; background: #fff1f2; color: #b91c1c; border-radius: 10px; }

@@ -4,7 +4,6 @@ import type { PoolClient } from 'pg';
 import { ApiError,amount,text } from './http';
 import type { User } from './auth';
 import { ticketSelect } from './state';
-import { randomUUID } from 'node:crypto';
 export async function quote(c:PoolClient,tripId:string,seat:string,code='') {
  const trip=(await c.query("SELECT t.*,x.so_cho,x.so_tang,x.loai_xe FROM public.chuyen_xe t JOIN public.phuong_tien x USING(ma_xe) JOIN public.tuyen_duong r USING(ma_tuyen) WHERE ma_chuyen=$1 AND t.trang_thai='Đã lên lịch' AND t.gio_xuat_ben>now() AND r.trang_thai='Đang hoạt động' AND x.trang_thai='Sẵn sàng'",[tripId])).rows[0];
  if(!trip)throw new ApiError('Chuyến không còn mở đặt vé.');
@@ -25,21 +24,21 @@ export async function quote(c:PoolClient,tripId:string,seat:string,code='') {
  }
  return {base:baseAmount,fee:feeAmount,feeId:fee?.ma_phu_thu??null,voucherId:voucher?.ma_khuyen_mai??null,discount,total:subtotal-discount};
 }
-export async function mutateTicket(user:User,body:Record<string,unknown>,customer=false) {
- await expireUnpaidTickets();
+export async function mutateTicket(user:User,body:Record<string,unknown>,customer=false, transaction?:PoolClient) {
+ if(!transaction)await expireUnpaidTickets();
  const action=text(body.action),v=body.ticket as Record<string,unknown>;
  if(!v||typeof v!=='object')throw new ApiError('Thiếu thông tin vé.');
- const c=await db.connect();
+ const c=transaction??await db.connect();
  try {
- await c.query('BEGIN');await c.query('LOCK TABLE public.tuyen_duong,public.tai_xe,public.phuong_tien,public.chuyen_xe,public.ve,public.ma_giam_gia IN SHARE ROW EXCLUSIVE MODE');
+ if(!transaction){await c.query('BEGIN');await c.query('LOCK TABLE public.tuyen_duong,public.tai_xe,public.phuong_tien,public.chuyen_xe,public.ve,public.ma_giam_gia IN SHARE ROW EXCLUSIVE MODE');}
  let id:string,log:string;
  if(action==='create'||action==='book') {
   const automatic=customer||action==='book';
   if(action==='book'&&user.role!=='Quản trị viên')throw new ApiError('Bạn không có quyền đặt vé quản trị.',403);
-  if(action==='book') {
+  if(action==='book'||customer) {
    const next=(await c.query("SELECT coalesce(max(substring(ma_ve from '^VE([0-9]+)$')::numeric),0)+1 AS next FROM public.ve")).rows[0].next;
    id='VE'+String(next).padStart(3,'0');
-  } else id=customer?'VE-'+randomUUID().replaceAll('-','').slice(0,24):text(v.id,30).toUpperCase();
+  } else id=text(v.id,30).toUpperCase();
   const name=text(v.name),phone=text(v.phone,10),trip=text(v.trip,20),seat=text(v.seat,10);
   if(!/^0[0-9]{9}$/.test(phone))throw new ApiError('Số điện thoại không hợp lệ.');
   // Both manual issuance and customer booking validate the actual trip and seat.
@@ -73,6 +72,6 @@ export async function mutateTicket(user:User,body:Record<string,unknown>,custome
   } else throw new ApiError('Thao tác vé không hợp lệ.');
  }
  await c.query('INSERT INTO public.nhat_ky_ve(ma_ve,hanh_dong,ma_nguoi_thao_tac) VALUES($1,$2,$3)',[id,log,user.id]);
- const saved=(await c.query('SELECT '+ticketSelect+' FROM public.ve WHERE ma_ve=$1',[id])).rows[0];await c.query('COMMIT');return saved;
- }catch(e){await c.query('ROLLBACK');if((e as {code?:string}).code==='23505')throw new ApiError('Mã vé hoặc ghế đã được đặt. Vui lòng tải lại danh sách.',409);throw e;}finally{c.release();}
+ const saved=(await c.query('SELECT '+ticketSelect+' FROM public.ve WHERE ma_ve=$1',[id])).rows[0];if(!transaction)await c.query('COMMIT');return saved;
+ }catch(e){if(!transaction)await c.query('ROLLBACK');if((e as {code?:string}).code==='23505')throw new ApiError('Mã vé hoặc ghế đã được đặt. Vui lòng tải lại danh sách.',409);throw e;}finally{if(!transaction)c.release();}
 }

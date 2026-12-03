@@ -1,0 +1,595 @@
+.pageWrapper {
+  min-height: 100vh;
+  background-color: #f4f7fb;
+  color: #0f172a;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+/* 1. HEADER XANH NAVY ĐỒNG BỘ */
+.heroHeader {
+  background: linear-gradient(135deg, #0b1f4d 0%, #153e8a 55%, #2563eb 100%);
+  color: #ffffff;
+  padding-bottom: 18px;
+}
+
+.routeBannerBar {
+  max-width: 1120px;
+  margin: 8px auto 0;
+  padding: 0 16px;
+  display: grid;
+  grid-template-columns: 120px 1fr 120px;
+  align-items: center;
+}
+
+.backBtn {
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  color: #ffffff;
+  border-radius: 999px;
+  padding: 7px 14px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  justify-self: start;
+  transition: background-color 0.15s ease;
+}
+
+.backBtn:hover {
+  background: rgba(255, 255, 255, 0.24);
+}
+
+.routeBannerCenter {
+  text-align: center;
+}
+
+.routeBannerTitle {
+  font-size: 21px;
+  font-weight: 800;
+  margin: 0;
+  letter-spacing: -0.2px;
+}
+
+.routeBannerSub {
+  display: block;
+  margin-top: 3px;
+  font-size: 13px;
+  color: #dbeafe;
+}
+
+.routeBannerSpacer {
+  width: 120px;
+}
+
+/* 2. BỐ CỤC CHÍNH 2 CỘT */
+.mainContainer {
+  max-width: 1120px;
+  margin: 28px auto 0;
+  padding: 0 16px 64px;
+}
+
+.bookingGrid {
+  display: grid;
+  grid-template-columns: 1.55fr 0.85fr;
+  gap: 22px;
+  align-items: start;
+}
+
+.leftColumn {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.cardBox {
+  background-color: #ffffff;
+  border: 1px solid #dbeafe;
+  border-radius: 16px;
+  padding: 22px 26px;
+  box-shadow: 0 6px 20px rgba(15, 41, 100, 0.05);
+}
+
+.seatCardHeader, .customerCardHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 18px;
+}
+
+.cardTitle {
+  font-size: 19px;
+  font-weight: 800;
+  color: #0f2964;
+  margin: 0;
+}
+
+.textLinkBlue {
+  background: transparent;
+  border: none;
+  color: #1d56b8;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.termsHighlightLink {
+  background: transparent;
+  border: none;
+  color: #ea580c;
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.warningBanner {
+  background-color: #fff7ed;
+  border: 1px solid #fed7aa;
+  color: #c2410c;
+  font-size: 13px;
+  padding: 9px 12px;
+  border-radius: 8px;
+  margin-bottom: 16px;
+}
+
+/* 3. SƠ ĐỒ GHẾ 2 TẦNG & CHÚ THÍCH */
+.decksAndLegendGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr 145px;
+  gap: 28px;
+  align-items: start;
+}
+
+.deckColumn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.deckTitle {
+  font-size: 14px;
+  font-weight: 700;
+  color: #0f2964;
+  margin-bottom: 14px;
+}
+
+.seatMatrix {
+  display: grid;
+  grid-template-columns: repeat(3, 52px);
+  grid-template-rows: repeat(6, 52px);
+  gap: 10px 14px;
+  justify-content: center;
+}
+
+/* Thiết kế icon ghế ngồi có tay vịn 2 bên và chỗ để chân */
+.seatItem {
+  position: relative;
+  width: 52px;
+  height: 52px;
+  padding: 0;
+  background: transparent;
+  border: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 0.12s ease;
+}
+
+.seatItem:not(:disabled):hover {
+  transform: translateY(-2px);
+}
+
+.seatItem:disabled {
+  cursor: not-allowed;
+}
+
+.seatBody {
+  width: 38px;
+  height: 46px;
+  border-radius: 8px;
+  border: 1.5px solid;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: 7px 2px 4px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.seatFootrest {
+  width: 24px;
+  height: 5px;
+  border-radius: 3px;
+  border: 1px solid currentColor;
+  opacity: 0.45;
+}
+
+.seatArmLeft, .seatArmRight {
+  width: 4px;
+  height: 24px;
+  border-radius: 3px;
+  margin-top: 6px;
+}
+
+/* Trạng thái 1: Đã bán (Xám) */
+.seatSold .seatBody {
+  background-color: #d1d5db;
+  border-color: #9ca3af;
+  color: #6b7280;
+}
+.seatSold .seatArmLeft, .seatSold .seatArmRight {
+  background-color: #b8bec7;
+}
+
+/* Trạng thái 2: Còn trống (Xanh nhạt viền xanh dương) */
+.seatAvailable .seatBody {
+  background-color: #e0f2fe;
+  border-color: #60a5fa;
+  color: #1d56b8;
+}
+.seatAvailable .seatArmLeft, .seatAvailable .seatArmRight {
+  background-color: #93c5fd;
+}
+
+/* Trạng thái 3: Đang chọn (Cam đào nổi bật) */
+.seatSelected .seatBody {
+  background-color: #ffedd5;
+  border-color: #f97316;
+  color: #ea580c;
+}
+.seatSelected .seatArmLeft, .seatSelected .seatArmRight {
+  background-color: #fb923c;
+}
+
+/* Cột chú thích trạng thái */
+.legendColumn {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding-top: 34px;
+}
+
+.legendItem {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: #334155;
+}
+
+.legendBox {
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  flex-shrink: 0;
+}
+
+.legendSold {
+  background-color: #d1d5db;
+}
+
+.legendAvailable {
+  background-color: #dbeafe;
+  border: 1px solid #93c5fd;
+}
+
+.legendSelected {
+  background-color: #ffedd5;
+  border: 1px solid #fdba74;
+}
+
+/* 4. FORM THÔNG TIN KHÁCH HÀNG */
+.errorAlert {
+  background-color: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #dc2626;
+  font-size: 13px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  margin-bottom: 16px;
+}
+
+.customerForm {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.formRowTwoCols {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+.fieldGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.fieldLabel {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #0f2964;
+}
+
+.requiredStar {
+  color: #dc2626;
+}
+
+.textInput {
+  height: 44px;
+  padding: 0 14px;
+  border-radius: 10px;
+  border: 1px solid #bfdbfe;
+  background-color: #f8fbff;
+  font-size: 14px;
+  color: #0f172a;
+  outline: none;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.textInput:focus {
+  border-color: #1d56b8;
+  background-color: #ffffff;
+  box-shadow: 0 0 0 3px rgba(29, 86, 184, 0.12);
+}
+
+.termsCheckboxRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13.5px;
+  color: #475569;
+  cursor: pointer;
+}
+
+.checkboxInput {
+  width: 16px;
+  height: 16px;
+  accent-color: #1d56b8;
+}
+
+.inlineTermsBtn {
+  background: transparent;
+  border: none;
+  padding: 0;
+  color: #ea580c;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.submitBar {
+  margin-top: 6px;
+  padding-top: 16px;
+  border-top: 1px solid #eff6ff;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.submitTotalPreview {
+  display: flex;
+  flex-direction: column;
+  font-size: 13px;
+  color: #64748b;
+}
+
+.submitTotalPreview strong {
+  font-size: 20px;
+  font-weight: 800;
+  color: #1d56b8;
+}
+
+.paySubmitBtn {
+  background: linear-gradient(90deg, #0f2964 0%, #1d56b8 100%);
+  color: #ffffff;
+  border: none;
+  border-radius: 999px;
+  padding: 13px 44px;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 6px 18px rgba(29, 86, 184, 0.28);
+  transition: opacity 0.2s ease, transform 0.15s ease;
+}
+
+.paySubmitBtn:hover {
+  opacity: 0.94;
+  transform: translateY(-1px);
+}
+
+/* 5. CỘT PHẢI: THÔNG TIN CHUYẾN ĐI & CHI TIẾT GIÁ */
+.rightColumn {
+  position: sticky;
+  top: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.summaryCard {
+  background-color: #ffffff;
+  border: 1px solid #dbeafe;
+  border-radius: 16px;
+  padding: 20px 22px;
+  box-shadow: 0 6px 20px rgba(15, 41, 100, 0.05);
+}
+
+.summaryHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+
+.priceHeader {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.summaryTitle {
+  font-size: 18px;
+  font-weight: 800;
+  color: #0f2964;
+  margin: 0;
+}
+
+.detailOrangeLink {
+  background: transparent;
+  border: none;
+  color: #ea580c;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.infoCircleIcon {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 1.5px solid #ea580c;
+  color: #ea580c;
+  font-size: 12px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.summaryList {
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+}
+
+.summaryRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  font-size: 14px;
+}
+
+.summaryLabel {
+  color: #64748b;
+  flex-shrink: 0;
+}
+
+.summaryLabelBold {
+  color: #0f2964;
+  font-weight: 700;
+}
+
+.summaryValue {
+  color: #0f172a;
+  font-weight: 600;
+  text-align: right;
+}
+
+.summaryValueGreen {
+  color: #0f766e;
+  font-weight: 700;
+  text-align: right;
+}
+
+.summaryValueSeats {
+  color: #1d56b8;
+  font-weight: 700;
+  text-align: right;
+}
+
+.summaryValueHighlight, .grandTotalValue {
+  color: #ea580c;
+  font-weight: 800;
+  font-size: 16px;
+  text-align: right;
+}
+
+.priceDivider {
+  height: 1px;
+  background-color: #eff6ff;
+  margin: 2px 0;
+}
+
+/* 6. MODAL POPUP */
+.modalBackdrop {
+  position: fixed;
+  inset: 0;
+  background-color: rgba(11, 31, 77, 0.55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  z-index: 100;
+}
+
+.modalCard {
+  background-color: #ffffff;
+  border-radius: 18px;
+  max-width: 460px;
+  width: 100%;
+  padding: 26px 28px;
+  box-shadow: 0 20px 45px rgba(11, 31, 77, 0.25);
+}
+
+.modalTitle {
+  font-size: 18px;
+  font-weight: 800;
+  color: #0f2964;
+  margin: 0 0 14px;
+}
+
+.modalList {
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 14px;
+  color: #334155;
+  line-height: 1.55;
+  margin-bottom: 20px;
+}
+
+.modalCloseBtn {
+  width: 100%;
+  height: 44px;
+  border: none;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #0f2964 0%, #1d56b8 100%);
+  color: #ffffff;
+  font-size: 14.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+@media (max-width: 960px) {
+  .bookingGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .rightColumn {
+    position: static;
+  }
+
+  .decksAndLegendGrid {
+    grid-template-columns: 1fr;
+    justify-items: center;
+  }
+
+  .legendColumn {
+    flex-direction: row;
+    padding-top: 8px;
+  }
+
+  .formRowTwoCols {
+    grid-template-columns: 1fr;
+  }
+}

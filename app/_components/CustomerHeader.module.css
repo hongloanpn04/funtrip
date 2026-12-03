@@ -1,0 +1,104 @@
+
+
+.topBar {
+  max-width: 1160px;
+  margin: 0 auto;
+  padding: 0 20px;
+  height: 64px;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+}
+
+.logoTrapezoid {
+  grid-column: 2;
+  background-color: #ffffff;
+  padding: 8px 44px 10px;
+  clip-path: polygon(0 0, 100% 0, 91% 100%, 9% 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 54px;
+  box-shadow: 0 4px 14px rgba(11, 31, 77, 0.25);
+}
+
+.authAction {
+  grid-column: 3;
+  justify-self: end;
+}
+
+.loginBtn {
+  background-color: #ffffff;
+  color: #0f2964;
+  text-decoration: none;
+  border: none;
+  border-radius: 999px;
+  padding: 8px 16px;
+  font-size: 13px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(11, 31, 77, 0.15);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.loginBtn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(11, 31, 77, 0.22);
+}
+
+.avatarIcon {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background-color: #dbeafe;
+  color: #1d56b8;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.navMenu {
+  max-width: 1160px;
+  margin: 4px auto 0;
+  padding: 0 20px;
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 28px;
+}
+
+.navItem {
+  color: rgba(255, 255, 255, 0.88);
+  text-decoration: none;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+  padding: 8px 4px;
+  position: relative;
+  transition: color 0.2s;
+}
+
+.navItem:hover {
+  color: #ffffff;
+}
+
+.navItemActive {
+  color: #ffffff;
+}
+
+.navItemActive::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background-color: #7dd3fc;
+  border-radius: 2px;
+}
+
+@media(max-width:700px){.topBar{display:flex;justify-content:space-between;gap:10px;padding:0 12px;min-width:0}.logoTrapezoid{padding:8px 10px;min-width:0;flex-shrink:0}.logoTrapezoid>span{width:110px!important}.authAction{min-width:0;margin-left:auto}}
