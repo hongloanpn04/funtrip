@@ -962,7 +962,7 @@ export default function HomePage() {
             {POPULAR_ROUTES.map((group) => (
               <div key={group.origin} className={styles.cityCard}>
                 <div className={styles.cityCover}>
-                  <Image unoptimized width={1200} height={600}
+                  <Image width={1200} height={600} sizes="(max-width: 700px) 100vw, 33vw"
                     src={group.image} fetchPriority="low"
                     alt={`Tuyến xe từ ${group.origin}`}
                     className={styles.cityCoverImg}

@@ -54,6 +54,7 @@ function SeatBookingContent() {
   const [email, setEmail] = useState("");
   const [agreedTerms, setAgreedTerms] = useState(true);
   const [formError, setFormError] = useState("");
+  const [pricingError, setPricingError] = useState("");
 
   // Modal xem thông tin xe / điều khoản
   const [activeModal, setActiveModal] = useState<"busInfo" | "terms" | null>(
@@ -69,12 +70,14 @@ function SeatBookingContent() {
   const price = pricing?.key===seatKey ? pricing.value : undefined;
   useEffect(()=>{if(!selectedSeats.length)return;const controller=new AbortController();
     fetch('/api/bookings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'quote',trip:tripId,seats:selectedSeats,voucher:appliedVoucher}),signal:controller.signal})
-      .then(async r=>{const value=await r.json();if(r.status===401){router.replace('/login?next='+encodeURIComponent('/dat-ve?tripId='+tripId));return;}if(!r.ok)throw Error(value.message);if(!controller.signal.aborted){setPricing({key:seatKey,value});setFormError('');}})
-      .catch(e=>{if(!controller.signal.aborted)setFormError(e.message)});return()=>controller.abort();
+      .then(async r=>{const value=await r.json();if(r.status===401){router.replace('/login?next='+encodeURIComponent('/dat-ve?tripId='+tripId));return;}if(!r.ok)throw Error(value.message);if(!controller.signal.aborted){setPricing({key:seatKey,value});setPricingError('');}})
+      .catch(e=>{if(!controller.signal.aborted)setPricingError(e.message)});return()=>controller.abort();
   },[seatKey,selectedSeats,tripId,appliedVoucher,data.occupied,router]);
   const handleToggleSeat = (seat: SeatItem) => {
     if (seat.status === "sold") return;
     setSeatWarning("");
+    setFormError("");
+    setPricingError("");
 
     setSelectedSeats((prev) => {
       if (prev.includes(seat.code)) {
@@ -272,8 +275,8 @@ function SeatBookingContent() {
                 </button>
               </div>
 
-              {formError && (
-                <div className={styles.errorAlert}>{formError}</div>
+              {(formError || pricingError) && (
+                <div className={styles.errorAlert} role="alert">{formError || pricingError}</div>
               )}
 
               <form onSubmit={handleConfirmBooking} className={styles.customerForm}>
@@ -286,7 +289,7 @@ function SeatBookingContent() {
                       type="text"
                       placeholder="Nhập họ và tên người đi"
                       value={fullName}
-                      onChange={(e) => setFullName(e.target.value)}
+                      onChange={(e) => { setFullName(e.target.value); setFormError(""); }}
                       className={styles.textInput}
                     />
                   </div>
@@ -299,7 +302,7 @@ function SeatBookingContent() {
                       type="tel"
                       placeholder="Nhập số điện thoại nhận mã vé"
                       value={phone}
-                      onChange={(e) => setPhone(e.target.value)}
+                      onChange={(e) => { setPhone(e.target.value); setFormError(""); }}
                       className={styles.textInput}
                     />
                   </div>
@@ -314,7 +317,7 @@ function SeatBookingContent() {
                       type="email"
                       placeholder="Nhập email liên hệ"
                       value={email}
-                      onChange={(e) => setEmail(e.target.value)}
+                      onChange={(e) => { setEmail(e.target.value); setFormError(""); }}
                       className={styles.textInput}
                     />
                   </div>
@@ -334,7 +337,7 @@ function SeatBookingContent() {
                   <input
                     type="checkbox"
                     checked={agreedTerms}
-                    onChange={(e) => setAgreedTerms(e.target.checked)}
+                    onChange={(e) => { setAgreedTerms(e.target.checked); setFormError(""); }}
                     className={styles.checkboxInput}
                   />
                   <span>
