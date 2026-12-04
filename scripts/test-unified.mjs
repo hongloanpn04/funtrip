@@ -65,7 +65,11 @@ try {
  assert.equal(expiredHistory.tickets.find(t=>t.id===ticketIds[1]).expiredByTimeout,true);
  assert.equal((await api('/api/catalogue')).value.occupied.some(o=>o.trip===trip.id&&o.seat===seats[1]),false);
  const singleQuote=(await api('/api/bookings',{action:'quote',trip:trip.id,seats:[seats[1]]},customerCookie)).value;
- const replacement=(await api('/api/bookings',{...booking,seats:[seats[1]],expectedTotal:singleQuote.total},customerCookie,201)).value.tickets[0];
+ const replacementRequest={...booking,seats:[seats[1]],expectedTotal:singleQuote.total};
+ const warning=(await api('/api/bookings',replacementRequest,customerCookie,409)).value;
+ assert.equal(warning.code,'SAME_DAY_BOOKING');
+ assert.deepEqual(warning.conflicts.flatMap(c=>c.tickets),[first]);
+ const replacement=(await api('/api/bookings',{...replacementRequest,acknowledgedTickets:[first]},customerCookie,201)).value.tickets[0];
  ticketIds.push(replacement.id);
  await api('/api/customer',{action:'cancel',ticket:{id:replacement.id,note:'Hủy thanh toán kiểm thử'}},otherCookie,403);
  await api('/api/customer',{action:'cancel',ticket:{id:replacement.id,note:'Hủy thanh toán kiểm thử'}},customerCookie);

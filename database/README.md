@@ -61,4 +61,12 @@ Chạy `npm run test:routes` khi server đang chạy để kiểm tra trên máy
 
 Khách hàng sửa tên, số điện thoại và email tại `/thong-tin-ca-nhan`. API chỉ sửa tài khoản đang đăng nhập; ràng buộc hiện có chặn số điện thoại hoặc email trùng. Không thêm bảng hay cột.
 
+Email bắt buộc khi đăng ký, lưu hồ sơ và đặt vé. Tài khoản cũ chưa có email phải bổ sung trong Thông tin cá nhân trước khi đặt vé; không tự điền email giả và không thay đổi tài khoản quản trị.
+
 Trang đặt vé hiển thị thông tin tài khoản ở chế độ chỉ đọc. Máy chủ lấy thông tin từ tài khoản khi tạo vé; thay đổi hồ sơ không sửa lại vé đã đặt. Chạy `npm run test:profile` với máy chủ và PostgreSQL cục bộ để kiểm tra.
+
+## Nhắc khách khi đặt vé cùng ngày
+
+Khi bấm Thanh toán, khách có vé đang giữ, đã thanh toán hoặc đã lên xe cùng ngày khởi hành (giờ Việt Nam) sẽ được nhắc giờ đi, tuyến và mã vé đã đặt. Vé đã hủy, hết hạn thanh toán hoặc thuộc chuyến đã hủy không tính. Khách chọn Quay lại thì không tạo vé/giữ thêm ghế; chọn Tiếp tục đặt vé thì mới tạo vé và chuyển sang thanh toán. Vẫn cho phép đặt giúp người khác.
+
+API kiểm tra ngay trong giao dịch tạo vé; nếu phát sinh vé cùng ngày khác sau lần cảnh báo, khách phải xác nhận danh sách mới. Không thêm bảng/cột. Chạy `npm run test:booking-warning` trên máy để kiểm tra, dữ liệu thử tự dọn.

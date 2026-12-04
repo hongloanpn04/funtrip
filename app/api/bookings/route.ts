@@ -5,6 +5,7 @@ import { ApiError, errorResponse, text } from '@/server/http';
 import { mutateTicket, quote } from '@/server/tickets';
 import { paymentConfig } from '@/server/payments';
 import { expireUnpaidTickets } from '@/server/payment-expiry';
+import { sameDayBookings } from '@/server/booking-warning';
 
 export async function POST(request: Request) {
   try {
@@ -33,6 +34,12 @@ export async function POST(request: Request) {
       if (Number(body.expectedTotal) !== total) throw new ApiError('Giá vé đã thay đổi. Vui lòng kiểm tra lại.', 409);
       const email = String(user.email ?? '').trim();
       if(!/^\S+@\S+\.\S+$/.test(email)) throw new ApiError('Vui lòng cập nhật email trong Thông tin cá nhân trước khi đặt vé.');
+      const conflicts = await sameDayBookings(c, user.id, trip);
+      const acknowledged = new Set(Array.isArray(body.acknowledgedTickets) ? body.acknowledgedTickets.filter((id: unknown) => typeof id === 'string') : []);
+      if (conflicts.some(conflict => conflict.tickets.some(id => !acknowledged.has(id)))) {
+        await c.query('ROLLBACK');
+        return Response.json({ code: 'SAME_DAY_BOOKING', message: 'Bạn đã có vé khởi hành trong ngày này. Bạn có muốn tiếp tục đặt vé?', conflicts }, { status: 409 });
+      }
       const config = paymentConfig();
       const tickets = [];
       for (let i=0; i<seats.length; i++) {

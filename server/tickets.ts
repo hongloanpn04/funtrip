@@ -39,6 +39,7 @@ export async function mutateTicket(user:User,body:Record<string,unknown>,custome
  if(!transaction){await c.query('BEGIN');await c.query('LOCK TABLE public.tuyen_duong,public.tai_xe,public.phuong_tien,public.chuyen_xe,public.ve,public.ma_giam_gia IN SHARE ROW EXCLUSIVE MODE');}
  let id:string,log:string;
  if(action==='create'||action==='book') {
+  if(customer&&!/^\S+@\S+\.\S+$/.test(user.email??''))throw new ApiError('Vui lòng cập nhật email trong Thông tin cá nhân trước khi đặt vé.');
   const automatic=customer||action==='book';
   if(action==='book'&&user.role!=='Quản trị viên')throw new ApiError('Bạn không có quyền đặt vé quản trị.',403);
   if(action==='book'||customer) {

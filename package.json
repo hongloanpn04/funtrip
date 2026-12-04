@@ -12,7 +12,8 @@
     "test:unified": "node scripts/test-unified.mjs",
     "test:fares": "node scripts/test-fares.mjs",
     "test:routes": "node scripts/test-routes.mjs",
-    "test:profile": "node scripts/test-profile.mjs"
+    "test:profile": "node scripts/test-profile.mjs",
+    "test:booking-warning": "node scripts/test-booking-warning.mjs"
   },
   "dependencies": {
     "jsqr": "1.4.0",

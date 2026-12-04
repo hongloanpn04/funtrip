@@ -31,7 +31,7 @@ export default function ProfileForm({ user }: { user: User }) {
   return <main className={styles.main}>
     <section className={styles.card} aria-labelledby="profile-title">
       <h1 id="profile-title">Thông tin cá nhân</h1>
-      <p className={styles.description}>Thông tin này được dùng khi bạn đặt vé.</p>
+      <p className={styles.description}>Vui lòng điền đầy đủ họ tên, số điện thoại và email để đặt vé.</p>
       <form onSubmit={submit} className={styles.form}>
         <fieldset disabled={busy} className={styles.fields}>
           <label>Họ và tên<input name="name" autoComplete="name" value={name} maxLength={200} required onChange={e => { setName(e.target.value); clearMessage(); }} /></label>

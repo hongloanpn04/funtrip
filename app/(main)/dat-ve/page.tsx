@@ -9,6 +9,8 @@ import { useCatalogue, today } from '../useCatalogue';
 import { seatCodesByFloor } from '../../admin/_lib/operations';
 import styles from "./datVe.module.css";
 import type { User } from '@/server/auth';
+import type { SameDayBooking } from '@/lib/booking-warning';
+import SameDayBookingDialog from './SameDayBookingDialog';
 
 
 interface SeatItem {
@@ -18,6 +20,8 @@ interface SeatItem {
   col: 1 | 2 | 3; // 1: dãy trái, 2: dãy giữa, 3: dãy phải
   status: "sold" | "available";
 }
+
+type BookingRequest = { action: 'book'; trip: string; seats: string[]; voucher: string; expectedTotal: number };
 
 function formatVietnameseDate(dateStr: string): string {
   if (!dateStr) return "—";
@@ -53,6 +57,7 @@ function SeatBookingContent() {
   const [account, setAccount] = useState<User | null>(null);
   const [accountError, setAccountError] = useState('');
   const fullName = account?.name ?? '', phone = account?.phone ?? '', email = account?.email ?? '';
+  const hasEmail = /^\S+@\S+\.\S+$/.test(email);
   useEffect(() => {
     const controller = new AbortController();
     async function loadAccount() {
@@ -71,6 +76,7 @@ function SeatBookingContent() {
   const [agreedTerms, setAgreedTerms] = useState(true);
   const [formError, setFormError] = useState("");
   const [pricingError, setPricingError] = useState("");
+  const [sameDayWarning, setSameDayWarning] = useState<{ conflicts: SameDayBooking[]; booking: BookingRequest } | null>(null);
 
   // Modal xem thông tin xe / điều khoản
   const [activeModal, setActiveModal] = useState<"busInfo" | "terms" | null>(
@@ -138,14 +144,21 @@ function SeatBookingContent() {
     }
 
     if(!price){setFormError('Vui lòng đợi tính giá vé.');return;}
-    pending.current=true;setSaving(true);
+    await submitBooking({ action: 'book', trip: tripId, seats: [...selectedSeats], voucher: appliedVoucher, expectedTotal: price.total });
+  };
+
+  const submitBooking = async (booking: BookingRequest, acknowledgedTickets?: string[]) => {
+    if (pending.current) return;
+    pending.current=true;setSaving(true);setFormError('');
     try {
-      const response=await fetch('/api/bookings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'book',trip:tripId,seats:selectedSeats,voucher:appliedVoucher,expectedTotal:price.total})});
+      const response=await fetch('/api/bookings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ ...booking, acknowledgedTickets })});
       const result=await response.json();
       if(response.status===401){router.push('/login?next='+encodeURIComponent('/dat-ve?tripId='+tripId));return;}
+      if(response.status===409 && result.code==='SAME_DAY_BOOKING' && result.conflicts?.length){setSameDayWarning({conflicts:result.conflicts,booking});return;}
       if(!response.ok)throw Error(result.message);
+      setSameDayWarning(null);
       router.push('/thanh-toan?tickets='+result.tickets.map((t:{id:string})=>encodeURIComponent(t.id)).join(','));
-    }catch(e){setFormError(e instanceof Error?e.message:'Không thể đặt vé.');await refresh();}
+    }catch(e){setSameDayWarning(null);setFormError(e instanceof Error?e.message:'Không thể đặt vé.');await refresh();}
     finally{pending.current=false;setSaving(false);}
   };
 
@@ -292,6 +305,7 @@ function SeatBookingContent() {
               </div>
 
               <p className={styles.accountNote}>Thông tin lấy từ tài khoản. <Link href="/thong-tin-ca-nhan" prefetch={false}>Chỉnh sửa thông tin cá nhân</Link></p>
+              {account && !hasEmail && <p className={styles.errorAlert} role="alert">Email là bắt buộc để đặt vé. <Link href="/thong-tin-ca-nhan" prefetch={false}>Bổ sung email trong Thông tin cá nhân</Link></p>}
               {(formError || pricingError || accountError) && (
                 <div className={styles.errorAlert} role="alert">{formError || pricingError || accountError}</div>
               )}
@@ -379,7 +393,7 @@ function SeatBookingContent() {
                     <strong>{grandTotal.toLocaleString("vi-VN")}đ</strong>
                   </div>
 
-                  <button type="submit" disabled={saving || !account || !!accountError || !price || !selectedSeats.length} className={styles.paySubmitBtn}>
+                  <button type="submit" disabled={saving || !account || !hasEmail || !!accountError || !price || !selectedSeats.length} className={styles.paySubmitBtn}>
                     {saving ? 'Đang đặt vé...' : 'Thanh toán'}
                   </button>
                 </div>
@@ -482,6 +496,10 @@ function SeatBookingContent() {
           </aside>
         </div>
       </main>
+
+      {sameDayWarning && <SameDayBookingDialog conflicts={sameDayWarning.conflicts} busy={saving}
+        onBack={() => setSameDayWarning(null)}
+        onContinue={() => void submitBooking(sameDayWarning.booking, sameDayWarning.conflicts.flatMap(conflict => conflict.tickets))} />}
 
       {/* MODAL THÔNG TIN XE / ĐIỀU KHOẢN */}
       {activeModal && (

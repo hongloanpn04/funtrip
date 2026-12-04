@@ -17,6 +17,7 @@ async function api(path, body, cookie = '', expected = 200, method = 'POST', ext
   return { data, cookie: response.headers.get('set-cookie')?.split(';')[0] };
 }
 try {
+  for (const email of ['', 'invalid-email']) await api('/api/auth/register', { username: 'missing-email-' + tag, name: 'Khách kiểm tra', phone: phone(), email, password: 'ProfileTest123!' }, '', 400);
   for (let i = 0; i < 2; i++) {
     const username = 'profile-' + tag + i;
     const result = await api('/api/auth/register', { username, name: 'Khách kiểm tra ' + i, phone: phone(), email: username + '@example.test', password: 'ProfileTest123!' }, '', 201);
@@ -26,7 +27,7 @@ try {
   const profile = { name: 'Tên đã cập nhật', phone: phone(), email: 'updated-' + tag + '@example.test' };
   await api('/api/customer/profile', profile, '', 401, 'PUT');
   await api('/api/customer/profile', profile, cookies[0], 403, 'PUT', { origin: 'https://other.example.test' });
-  for (const invalid of [{ ...profile, name: ' ' }, { ...profile, phone: '12345' }, { ...profile, email: 'not-an-email' }, null]) await api('/api/customer/profile', invalid, cookies[0], 400, 'PUT');
+  for (const invalid of [{ ...profile, name: ' ' }, { ...profile, phone: '12345' }, { ...profile, email: '' }, { ...profile, email: 'not-an-email' }, null]) await api('/api/customer/profile', invalid, cookies[0], 400, 'PUT');
   let result = (await api('/api/customer/profile', { ...profile, phone: accounts[1].so_dien_thoai }, cookies[0], 409, 'PUT')).data;
   assert.match(result.message, /Số điện thoại/);
   result = (await api('/api/customer/profile', { ...profile, email: accounts[1].email.toUpperCase() }, cookies[0], 409, 'PUT')).data;
@@ -50,6 +51,11 @@ try {
   assert.ok(trip, 'Need a future priced local trip with two seats.');
   const quote = (await api('/api/bookings', { action: 'quote', trip: trip.id, seats: [seats[0]] }, cookies[0])).data;
   const payload = { action: 'book', trip: trip.id, seats: [seats[0]], expectedTotal: quote.total, name: 'Tên giả mạo', phone: '0901234567', email: 'fake@example.test' };
+  await db.query('UPDATE public.tai_khoan SET email=NULL WHERE ma_tai_khoan=$1', [accounts[0].ma_tai_khoan]);
+  await api('/api/bookings', payload, cookies[0], 400);
+  await api('/api/customer', { action: 'create', ticket: { trip: trip.id, seat: seats[1] } }, cookies[0], 400);
+  assert.equal((await db.query('SELECT count(*)::int n FROM public.ve WHERE ma_khach_hang=$1', [accounts[0].ma_tai_khoan])).rows[0].n, 0);
+  await api('/api/customer/profile', profile, cookies[0], 200, 'PUT');
   const booked = (await api('/api/bookings', payload, cookies[0], 201)).data.tickets[0];
   const first = (await db.query('SELECT ten_hanh_khach,so_dien_thoai,ghi_chu FROM public.ve WHERE ma_ve=$1', [booked.id])).rows[0];
   assert.deepEqual(first, { ten_hanh_khach: profile.name, so_dien_thoai: profile.phone, ghi_chu: 'Email liên hệ: ' + profile.email });
