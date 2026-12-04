@@ -1,0 +1,103 @@
+import { randomInt, randomUUID } from 'node:crypto';
+import { db } from './db';
+import { ApiError, text } from './http';
+import { paymentConfig } from './payments';
+import { refundBanks, bankIdentity } from '@/lib/refund-banks';
+import type { Refund } from '@/lib/refunds';
+import { refundEligibility } from '@/lib/refund-policy';
+
+const selectRefund = `r.id,r.ma_ve AS "ticketId",r.ma_hoan AS reference,r.so_tien::float8 AS amount,
+ r.ngan_hang_nhan AS "bankBin",r.ten_ngan_hang AS "bankName",r.so_tai_khoan_nhan AS "accountNumber",r.ten_nguoi_nhan AS "accountName",
+ r.ngan_hang_gui AS "sourceBank",r.so_tai_khoan_gui AS "sourceAccount",r.ly_do AS reason,r.trang_thai AS status,
+ r.tao_luc AS "createdAt",r.hoan_luc AS "completedAt",r.ma_tham_chieu AS "bankReference",v.da_hoan_tien AS "ticketRefunded",
+ (SELECT g.ghi_chu FROM public.giao_dich_hoan_tien g WHERE g.hoan_tien_id=r.id AND g.ket_qua='Cần đối soát' ORDER BY g.nhan_luc DESC,g.sepay_id DESC LIMIT 1) AS issue`;
+
+export async function readRefund(ticketId: string) {
+  const ticket = (await db.query('SELECT v.ma_ve AS id,v.ten_hanh_khach AS name,v.gia_ve::float8 AS amount,v.trang_thai AS status,v.da_hoan_tien AS refunded,c.gio_xuat_ben AS departure,clock_timestamp() AS server_now FROM public.ve v JOIN public.chuyen_xe c ON c.ma_chuyen=v.ma_chuyen WHERE v.ma_ve=$1', [ticketId])).rows[0];
+  if (!ticket) throw new ApiError('Không tìm thấy vé.', 404);
+  const refund = (await db.query(`SELECT ${selectRefund} FROM public.hoan_tien r JOIN public.ve v ON v.ma_ve=r.ma_ve WHERE r.ma_ve=$1`, [ticketId])).rows[0] as Refund | undefined;
+  return { ticket, refund: refund ?? null, eligibility: refundEligibility(ticket.status, ticket.refunded, ticket.departure, ticket.server_now) };
+}
+
+export async function createRefund(actor: string, body: Record<string, unknown>) {
+  const ticketId = text(body.ticketId, 30), bankBin = text(body.bankBin, 6);
+  const bank = refundBanks.find(item => item.bin === bankBin);
+  if (!bank) throw new ApiError('Vui lòng chọn ngân hàng nhận hoàn tiền hợp lệ.');
+  const accountNumber = text(body.accountNumber, 19), accountName = text(body.accountName, 80), reason = text(body.reason, 1000);
+  if (!/^[A-Za-z0-9]{1,19}$/.test(accountNumber)) throw new ApiError('Số tài khoản nhận chỉ gồm chữ và số, tối đa 19 ký tự.');
+  const config = paymentConfig();
+  if (bankIdentity(config.bank) === bank.bin && accountNumber.toLowerCase() === config.account.toLowerCase()) throw new ApiError('Tài khoản nhận hoàn phải là tài khoản của khách, khác tài khoản thu tiền.');
+  const client = await db.connect();
+  let reused = false;
+  try {
+    await client.query('BEGIN');
+    await client.query('LOCK TABLE public.ve IN SHARE ROW EXCLUSIVE MODE');
+    const ticket = (await client.query('SELECT v.*,c.gio_xuat_ben AS departure,clock_timestamp() AS server_now FROM public.ve v JOIN public.chuyen_xe c ON c.ma_chuyen=v.ma_chuyen WHERE v.ma_ve=$1 FOR UPDATE OF v', [ticketId])).rows[0];
+    if (!ticket) throw new ApiError('Không tìm thấy vé.', 404);
+    const previous = (await client.query('SELECT * FROM public.hoan_tien WHERE ma_ve=$1', [ticketId])).rows[0];
+    if (previous) {
+      if (previous.ngan_hang_nhan !== bank.bin || previous.so_tai_khoan_nhan !== accountNumber || previous.ten_nguoi_nhan !== accountName || previous.ly_do !== reason) throw new ApiError('Vé đã có yêu cầu hoàn tiền. Mở yêu cầu hiện có để kiểm tra, không tạo thêm lệnh chuyển.', 409);
+      reused = true;
+    } else {
+      const eligibility = refundEligibility(ticket.trang_thai, ticket.da_hoan_tien, ticket.departure, ticket.server_now);
+      if (!eligibility.allowed) throw new ApiError(eligibility.reason!, 409);
+      const amount = Number(ticket.gia_ve);
+      if (!Number.isSafeInteger(amount) || amount <= 0) throw new ApiError('Vé không có số tiền hợp lệ để hoàn.');
+      const reference = 'RF' + String(randomInt(100000000000, 1000000000000));
+      await client.query(`INSERT INTO public.hoan_tien(id,ma_ve,ma_hoan,so_tien,ngan_hang_nhan,ten_ngan_hang,so_tai_khoan_nhan,ten_nguoi_nhan,ngan_hang_gui,so_tai_khoan_gui,ly_do,ma_nguoi_tao)
+        VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`, [randomUUID(), ticketId, reference, amount, bank.bin, bank.name, accountNumber, accountName, config.bank, config.account, reason, actor]);
+      await client.query('INSERT INTO public.nhat_ky_ve(ma_ve,hanh_dong,ma_nguoi_thao_tac) VALUES($1,$2,$3)', [ticketId, 'Tạo QR hoàn tiền · ' + reference + ' · Chờ giao dịch ngân hàng', actor]);
+    }
+    await client.query('COMMIT');
+  } catch (error) { await client.query('ROLLBACK'); throw error; }
+  finally { client.release(); }
+  return { ...await readRefund(ticketId), reused };
+}
+
+export async function refundQrResponse(ticketId: string) {
+  const { refund, ticket } = await readRefund(ticketId);
+  if (!refund || refund.status !== 'Chờ chuyển tiền' || ticket.refunded || ticket.status !== 'Đã thanh toán') throw new ApiError('Yêu cầu không còn cho phép tạo QR hoàn tiền.', 409);
+  const url = new URL('https://vietqr.app/img');
+  const holder = refund.accountName.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toUpperCase().replace(/[^A-Z0-9 .-]/g, '');
+  url.search = new URLSearchParams({ bank: refund.bankBin, acc: refund.accountNumber, amount: String(refund.amount), des: refund.reference, holder, template: 'qronly', showinfo: 'false' }).toString();
+  const response = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(10000) });
+  if (!response.ok || !response.headers.get('content-type')?.startsWith('image/')) throw new ApiError('Không thể tải QR hoàn tiền. Vui lòng thử lại.', 502);
+  return new Response(await response.arrayBuffer(), { headers: { 'Content-Type': response.headers.get('content-type')!, 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' } });
+}
+
+export async function receiveRefundTransfer(body: Record<string, unknown>) {
+  if (body.transferType !== 'out') return { success: true, ignored: true };
+  const content = String(body.content ?? ''), codes = Array.from(new Set((String(body.code ?? '') + ' ' + content).toUpperCase().match(/RF[0-9]{12}(?![0-9])/g) ?? []));
+  if (codes.length !== 1) return { success: true, ignored: true };
+  const candidate = (await db.query('SELECT id,ma_ve,ngan_hang_gui,so_tai_khoan_gui FROM public.hoan_tien WHERE ma_hoan=$1', [codes[0]])).rows[0];
+  const bank = String(body.gateway ?? '').trim(), account = String(body.accountNumber ?? '').trim();
+  if (!candidate || account !== candidate.so_tai_khoan_gui || bankIdentity(bank) !== bankIdentity(candidate.ngan_hang_gui)) return { success: true, ignored: true };
+  const eventId = String(body.id ?? ''), amount = Number(body.transferAmount);
+  if (!/^\d{1,18}$/.test(eventId) || !Number.isSafeInteger(amount) || amount <= 0) throw new ApiError('Giao dịch hoàn tiền không hợp lệ.');
+  const client = await db.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query('LOCK TABLE public.ve IN SHARE ROW EXCLUSIVE MODE');
+    const ticket = (await client.query('SELECT * FROM public.ve WHERE ma_ve=$1 FOR UPDATE', [candidate.ma_ve])).rows[0];
+    const refund = (await client.query('SELECT * FROM public.hoan_tien WHERE id=$1 FOR UPDATE', [candidate.id])).rows[0];
+    const prior = await client.query('SELECT 1 FROM public.giao_dich_hoan_tien WHERE hoan_tien_id=$1 LIMIT 1', [refund.id]);
+    const dateValue = String(body.transactionDate ?? '');
+    const transactionTime = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(dateValue) ? Date.parse(dateValue.replace(' ', 'T') + '+07:00') : NaN;
+    let issue = '';
+    if (!Number.isFinite(transactionTime) || transactionTime < new Date(refund.tao_luc).getTime() - 120000 || transactionTime > Date.now() + 300000) issue = 'Thời điểm giao dịch không phù hợp với yêu cầu hoàn tiền.';
+    else if (amount !== Number(refund.so_tien) || amount !== Number(ticket.gia_ve)) issue = 'Số tiền chuyển ra không khớp số tiền cần hoàn.';
+    else if (prior.rowCount || refund.trang_thai !== 'Chờ chuyển tiền' || ticket.da_hoan_tien || ticket.trang_thai !== 'Đã thanh toán') issue = 'Có giao dịch trước đó hoặc trạng thái vé đã thay đổi; cần đối soát trước khi ghi nhận.';
+    const bankReference = String(body.referenceCode ?? '').trim() || null;
+    const inserted = await client.query(`INSERT INTO public.giao_dich_hoan_tien(sepay_id,hoan_tien_id,ma_tham_chieu,ngan_hang,so_tai_khoan,so_tien,noi_dung,ket_qua,ghi_chu)
+      VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT DO NOTHING RETURNING sepay_id`, [eventId, refund.id, bankReference, bankIdentity(bank), account, amount, content.slice(0, 2000), issue ? 'Cần đối soát' : 'Đã hoàn tiền', issue || 'Đúng tài khoản gửi, mã hoàn tiền, số tiền và thời điểm giao dịch tiền ra.']);
+    if (!inserted.rowCount) { await client.query('COMMIT'); return { success: true, duplicate: true }; }
+    if (!issue) {
+      await client.query("UPDATE public.hoan_tien SET trang_thai='Đã hoàn tiền',hoan_luc=clock_timestamp(),ma_tham_chieu=$2 WHERE id=$1", [refund.id, bankReference]);
+      await client.query("UPDATE public.ve SET trang_thai='Đã hủy',da_hoan_tien=true,ghi_chu=concat_ws(E'\n',nullif(ghi_chu,''),$2::text) WHERE ma_ve=$1", [ticket.ma_ve, 'Đã hoàn tiền qua ngân hàng · ' + refund.ma_hoan + ' · ' + refund.ly_do]);
+    } else await client.query("UPDATE public.hoan_tien SET trang_thai='Cần đối soát' WHERE id=$1", [refund.id]);
+    await client.query('INSERT INTO public.nhat_ky_ve(ma_ve,hanh_dong) VALUES($1,$2)', [ticket.ma_ve, 'SePay · ' + (issue ? 'Hoàn tiền cần đối soát' : 'Đã hoàn tiền') + ' · ' + refund.ma_hoan + ' · giao dịch ' + eventId + (issue ? ' · ' + issue : '')]);
+    await client.query('COMMIT');
+    return { success: true };
+  } catch (error) { await client.query('ROLLBACK'); throw error; }
+  finally { client.release(); }
+}

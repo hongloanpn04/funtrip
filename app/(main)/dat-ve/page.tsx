@@ -1,4 +1,5 @@
 "use client";
+import { REFUND_NOTICE_HOURS } from '@/lib/refund-policy';
 import {CustomerTopbar} from "../../_components/CustomerHeader";
 
 
@@ -559,7 +560,7 @@ function SeatBookingContent() {
                   </li>
                   <li>
                     Hỗ trợ đổi/hủy vé trực tuyến trước giờ khởi hành{" "}
-                    <strong>12 tiếng</strong>.
+                    <strong>{REFUND_NOTICE_HOURS} tiếng</strong>.
                   </li>
                 </ul>
                 <button

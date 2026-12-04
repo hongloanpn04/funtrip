@@ -24,7 +24,7 @@
 3. Làm theo [hướng dẫn database](database/README.md). Không chạy lại dữ liệu mẫu nếu đang sử dụng dữ liệu thật.
 4. Chạy npm run dev và mở đúng cổng Local hiển thị trong terminal.
 
-Dữ liệu khách hàng và admin dùng chung PostgreSQL. Mật khẩu lưu dạng băm, phiên đăng nhập dùng cookie HttpOnly. Quên mật khẩu gửi yêu cầu cho admin cấp lại; admin chủ động chuyển mật khẩu tạm cho khách. Gửi thông báo email được để phát triển sau, hiện không yêu cầu cấu hình Gmail.
+Dữ liệu khách hàng và admin dùng chung PostgreSQL. Mật khẩu lưu dạng băm, phiên đăng nhập dùng cookie HttpOnly. Quên mật khẩu có thể gửi mã xác nhận qua Brevo khi đã cấu hình `BREVO_API_KEY` và `BREVO_SENDER_EMAIL`; không cần mật khẩu ứng dụng Gmail. Khi chưa cấu hình, giữ cách gửi yêu cầu cho admin hỗ trợ. Xem hướng dẫn trong `database/README.md`.
 
 ## Vé và thanh toán
 

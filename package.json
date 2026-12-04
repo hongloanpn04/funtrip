@@ -14,7 +14,9 @@
     "test:routes": "node scripts/test-routes.mjs",
     "test:profile": "node scripts/test-profile.mjs",
     "test:booking-warning": "node scripts/test-booking-warning.mjs",
-    "test:route-delete": "node scripts/test-route-delete.mjs"
+    "test:route-delete": "node scripts/test-route-delete.mjs",
+    "test:refunds": "node scripts/test-refunds.mjs",
+    "test:password-email": "node scripts/test-password-email.mjs"
   },
   "dependencies": {
     "jsqr": "1.4.0",

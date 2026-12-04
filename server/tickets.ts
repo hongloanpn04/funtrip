@@ -58,12 +58,14 @@ export async function mutateTicket(user:User,body:Record<string,unknown>,custome
   id=text(v.id,30);const old=(await c.query('SELECT * FROM public.ve WHERE ma_ve=$1 FOR UPDATE',[id])).rows[0];
   if(!old)throw new ApiError('Vé không tồn tại.',404);
   if(customer&&(old.ma_khach_hang!==user.id||action!=='cancel'))throw new ApiError('Bạn không có quyền thực hiện thao tác này.',403);
+  if(action==='refund')throw new ApiError('Vui lòng mở Hoàn tiền bằng QR. Chỉ xác nhận đã hoàn sau khi ngân hàng báo giao dịch tiền ra.',409);
+  if(action!=='note'&&(await c.query('SELECT 1 FROM public.hoan_tien WHERE ma_ve=$1 LIMIT 1',[id])).rowCount)throw new ApiError('Vé đã có yêu cầu hoàn tiền. Không đổi chuyến hoặc soát vé trong lúc xử lý hoàn.',409);
   log=action;
   if(action==='note') {await c.query('UPDATE public.ve SET ghi_chu=$2 WHERE ma_ve=$1',[id,String(v.note??'').slice(0,2000)]);log='Cập nhật ghi chú';}
   else if(action==='pay') {if(old.trang_thai!=='Chờ thanh toán')throw new ApiError('Chỉ xác nhận vé đang chờ thanh toán.',409);await c.query("UPDATE public.ve SET trang_thai='Đã thanh toán' WHERE ma_ve=$1",[id]);log='Xác nhận thanh toán';}
-  else if(action==='cancel'||action==='refund') {
-   if(old.trang_thai!==(action==='cancel'?'Chờ thanh toán':'Đã thanh toán'))throw new ApiError('Trạng thái vé không cho phép thao tác này.',409);
-   await c.query("UPDATE public.ve SET trang_thai='Đã hủy',da_hoan_tien=$2,ghi_chu=$3 WHERE ma_ve=$1",[id,action==='refund',text(v.note??'Khách hàng hủy vé',2000)]);log=action==='refund'?'Hoàn tiền':'Hủy vé';
+  else if(action==='cancel') {
+   if(old.trang_thai!=='Chờ thanh toán')throw new ApiError('Trạng thái vé không cho phép thao tác này.',409);
+   await c.query("UPDATE public.ve SET trang_thai='Đã hủy',ghi_chu=$2 WHERE ma_ve=$1",[id,text(v.note??'Khách hàng hủy vé',2000)]);log='Hủy vé';
   } else if(action==='check-in') {
    if(old.trang_thai!=='Đã thanh toán')throw new ApiError('Vé chưa thanh toán, đã hủy hoặc đã được soát.',409);
    if(v.trip!==old.ma_chuyen)throw new ApiError('Vé thuộc chuyến khác.',409);

@@ -20,7 +20,7 @@ export function AdminProvider({children}:{children:ReactNode}) {
  }
  async function saveTicket(ticket:Ticket,description:string) {
  const exists=state.tickets.some(t=>t.id===ticket.id);
- const action=!exists?'create':description.startsWith('Đổi từ')?'exchange':description==='Xác nhận thanh toán'?'pay':description==='Xác nhận lên xe'?'check-in':description==='Hủy vé'?'cancel':description==='Hoàn tiền'?'refund':'note';
+ const action=!exists?'create':description.startsWith('Đổi từ')?'exchange':description==='Xác nhận thanh toán'?'pay':description==='Xác nhận lên xe'?'check-in':description==='Hủy vé'?'cancel':'note';
  await mutate('/api/admin/tickets','POST',{ticket,action});
  }
  return <AdminContext.Provider value={{...state,busy,refresh,activeActorId:state.actorId,

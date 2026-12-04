@@ -245,6 +245,17 @@
 .ft-notice.is-error, .ex-errors { background: #fff1f2; border-color: #fecdd3; color: #9f1239; }
 .ex-errors { border: 1px solid #fecdd3; border-radius: 8px; margin: 0 0 16px; padding: 10px 14px; list-style: none; }
 .ft-table th.ft-number-center, .ft-table td.ft-number-center { text-align: center; }
+.ft-refund-card { display: grid; gap: 12px; }
+.ft-refund-card p { margin: 0; line-height: 1.5; }
+.ft-refund-amount { display: flex; justify-content: space-between; align-items: center; gap: 12px; color: var(--ft-muted); }
+.ft-refund-amount strong { font-size: 22px; color: #214cce; }
+.ft-refund-qr { display: grid; place-items: center; }
+.ft-refund-qr img { width: clamp(130px,calc(100dvh - 500px),220px); height: auto; max-width: 100%; }
+.ft-refund-facts { display: grid; grid-template-columns: minmax(100px,1fr) minmax(0,1.6fr); gap: 8px 14px; margin: 0; padding: 14px; border: 1px solid #dce6f5; border-radius: 12px; background: #f5f8fe; font-size: 13px; }
+.ft-refund-facts dt { color: var(--ft-muted); }
+.ft-refund-facts dd { margin: 0; text-align: right; overflow-wrap: anywhere; color: #16396b; }
+.ft-refund-help { color: #536985; font-size: 13px; }
+.ft-dialog:has(.ft-refund-card) { width: min(540px,calc(100% - 24px)); padding: 20px; max-height: calc(100dvh - 24px); }
 .ft-details { display: grid; grid-template-columns: max-content 1fr; gap: 8px 18px; margin-top: 16px; }
 .ft-details dt { color: var(--ft-muted); }
 .ft-details dd { font-weight: 600; }

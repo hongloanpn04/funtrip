@@ -1,4 +1,5 @@
 "use client";
+import { REFUND_NOTICE_HOURS } from '@/lib/refund-policy';
 import {CustomerTopbar, CustomerNav} from "../_components/CustomerHeader";
 
 import React, { useState, useEffect } from "react";
@@ -903,7 +904,7 @@ export default function HomePage() {
                             <p>
                               <strong>Lưu ý &amp; Chính sách vé:</strong>{" "}
                               {trip.note} Hỗ trợ đổi/hủy vé miễn phí trước giờ
-                              khởi hành tối thiểu 12 tiếng.
+                              khởi hành tối thiểu {REFUND_NOTICE_HOURS} tiếng.
                             </p>
                           )}
                         </div>

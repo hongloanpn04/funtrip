@@ -23,7 +23,7 @@ Các API quản trị yêu cầu phiên đăng nhập quản trị viên. Khách
 
 Giá đặt vé khách hàng được tính tại máy chủ: giá cơ sở theo tuyến/loại xe/ghế + phụ thu cao nhất theo ngày đi - giảm giá. Giảm phần trăm tính trên giá cơ sở cộng phụ thu. Điều kiện số tiền tối thiểu sử dụng trường Giá trị đơn tối thiểu, không suy diễn từ phần mô tả. Số lượt mã giảm giá tính trên vé chưa hủy. Vé lưu các giá trị đã chốt để cấu hình mới không đổi vé cũ.
 
-Xuất vé thủ công cho phép quản trị viên nhập tổng tiền đã thỏa thuận. Đổi chuyến/ghế giữ nguyên giá vé, ghi rõ trong nhật ký để đối soát. Xác nhận thanh toán thủ công và hoàn tiền là ghi nhận sau khi quản trị viên xử lý tiền bên ngoài.
+Xuất vé thủ công cho phép quản trị viên nhập tổng tiền đã thỏa thuận. Đổi chuyến/ghế giữ nguyên giá vé, ghi rõ trong nhật ký để đối soát. Xác nhận thanh toán thủ công là ghi nhận sau khi quản trị viên kiểm tra tiền bên ngoài. Hoàn tiền dùng quy trình QR và xác nhận giao dịch tiền ra bên dưới.
 
 ## Thanh toán QR SePay cho quản trị viên
 
@@ -35,9 +35,31 @@ Trong Đơn đặt vé, chọn Thanh toán QR cho vé chờ thanh toán. Mỗi v
 
 Chỉ coi tích hợp hoạt động thực tế sau khi đã cấu hình URL công khai, lưu webhook trên SePay và kiểm tra một giao dịch thật. Dữ liệu mô phỏng phải dùng môi trường và khóa riêng.
 
-Quên mật khẩu tạo yêu cầu trong trang Tài khoản để quản trị viên đặt lại mật khẩu và liên hệ chủ tài khoản. Không giả lập gửi email.
+Quên mật khẩu hỗ trợ gửi mã xác nhận qua Brevo khi đã cấu hình; vẫn có nút yêu cầu quản trị viên hỗ trợ. Khi chưa cấu hình dịch vụ gửi mail, trang giữ luồng hỗ trợ của quản trị viên.
+
+## Đặt lại mật khẩu qua email, giữ nguyên ERD
+
+Trên Brevo, tạo và xác minh địa chỉ gửi trong Senders, Domains & Dedicated IPs; lấy **API key** trong SMTP & API → API Keys. Trên Render → funtrip → Environment, thêm `BREVO_API_KEY`, `BREVO_SENDER_EMAIL` (địa chỉ đã xác minh) và tùy chọn `BREVO_SENDER_NAME=Funtrip`, rồi lưu và triển khai lại. Không dùng SMTP key hoặc mật khẩu tài khoản Gmail. Tham khảo [API gửi email của Brevo](https://developers.brevo.com/docs/send-a-transactional-email).
+
+Người dùng chọn Quên mật khẩu, nhận mã 8 chữ số và tự đặt mật khẩu mới. Mã có hiệu lực 10 phút, chỉ dùng một lần; gửi lại làm mã cũ mất hiệu lực. Máy chủ giới hạn gửi tối đa 3 lần và thử mã tối đa 5 lần trong 15 phút theo email và IP; mỗi lần gửi cách nhau ít nhất 60 giây. Đổi thành công sẽ thu hồi mọi phiên đăng nhập cũ. Không gửi mật khẩu qua email, không ghi mã vào log hay trả mã trong API.
+
+Không thêm bảng/cột hoặc sửa ERD cho chức năng này: mã được băm HMAC theo mật khẩu hiện tại và lưu trong `phien_dang_nhap` với tiền tố `reset:`; các hàng này không thể dùng để đăng nhập. Giới hạn gửi/thử mã dùng `thu_dang_nhap`, hỗ trợ thủ công dùng `yeu_cau_mat_khau` hiện có. Khi tài khoản bị khóa, đổi email hoặc đổi mật khẩu, mã cũ không còn dùng được. API không thông báo email có tồn tại hay không.
+
+Chạy `npm run test:password-email` trên máy để thử bằng bộ gửi Brevo giả lập tách biệt; bài kiểm tra không gửi email thật. Cần cấu hình khóa và địa chỉ gửi đã xác minh, sau đó thử hộp thư thực tế để xác nhận kết nối Brevo.
 
 Báo cáo tính doanh thu của vé đã thanh toán/đã lên xe theo ngày đi, loại vé hủy và hoàn tiền; CSV mở được bằng Excel.
+
+## Hoàn tiền thực tế qua Sacombank
+
+SePay chưa hỗ trợ API hoàn tiền tự động cho Sacombank; [API hoàn tiền](https://developer.sepay.vn/vi/sepay-api/v2/hoan-tien/hoan-tien-giao-dich) hiện chỉ hỗ trợ VietinBank doanh nghiệp. FunTrip giữ Sacombank: quản trị viên nhập ngân hàng, tài khoản và tên người nhận do khách cung cấp; máy chủ tạo QR hoàn đúng tổng tiền đã chốt trên vé. Người quản trị quét QR, kiểm tra người nhận và xác nhận chuyển trong app ngân hàng, bằng tài khoản thu tiền được cấu hình. Tạo QR không chuyển tiền và không tự đánh dấu đã hoàn.
+
+Chỉ tạo yêu cầu cho vé đã thanh toán, chưa lên xe, chưa hoàn và trước giờ đi ít nhất 12 tiếng (giữ điều khoản hiện có). Mốc dùng chung nằm ở `lib/refund-policy.ts`. Một vé chỉ có một yêu cầu và mã hoàn cố định; mở lại hoặc gửi lại không tạo lệnh khác. Trong lúc chờ hoàn, không được đổi chuyến/ghế hoặc soát vé. QR ẩn sau khi đã hoàn hoặc có giao dịch cần đối soát. Các ghi nhận hoàn thủ công trước đây được giữ nguyên, không được coi là giao dịch ngân hàng mới.
+
+Trên SePay, bật **Đồng bộ giao dịch tiền ra** cho tài khoản Sacombank và sửa webhook đang dùng sang **Loại giao dịch: Tất cả** (hoặc thêm webhook Có tiền ra cùng URL và HMAC). URL vẫn là `/api/webhooks/sepay`; không đổi secret. SePay [hỗ trợ đồng bộ tiền ra của Sacombank](https://docs.sepay.vn/cau-hinh-tai-khoan-ngan-hang.html). Không bật bộ lọc chỉ nhận mã thanh toán tiền vào.
+
+Hệ thống chỉ đánh dấu hoàn sau webhook HMAC hợp lệ, chiều tiền ra, đúng tài khoản gửi, mã hoàn, số tiền và thời điểm phù hợp. Khi khớp, vé chuyển Đã hủy, ghế được trả và nhật ký lưu mã giao dịch. Giao dịch sai số tiền, gửi thêm lần nữa hoặc sai trạng thái được lưu Cần đối soát; không tự xác nhận thêm hay cấp lại QR chuyển toàn bộ tiền. Webhook trùng ID hoặc mã tham chiếu ngân hàng không xử lý lại. Dữ liệu được lưu trong `hoan_tien` và `giao_dich_hoan_tien`.
+
+Chạy `npm run test:refunds` với server và PostgreSQL cục bộ để thử quy trình, chữ ký, chống trùng, QR và điều kiện hoàn. Bài kiểm tra không chuyển tiền thật và tự dọn dữ liệu thử. Cần thực hiện và quan sát một lần hoàn thực tế sau khi bật webhook tiền ra trước khi coi kết nối ngân hàng đã được kiểm thử đầu cuối.
 
 Kiểm tra tích hợp: đặt FUNTRIP_TEST_PASSWORD cho tài khoản admin rồi chạy npm run test:database khi server đang chạy. Bài kiểm tra dùng dữ liệu thử và tự dọn, cần seed CX001 còn mở đặt vé. Không dùng trên hệ thống đang phục vụ khách thật.
 

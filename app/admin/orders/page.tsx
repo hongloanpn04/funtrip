@@ -8,6 +8,7 @@ import { seatsForTrip } from '../_lib/operations';
 import { useAdmin } from '../_lib/store';
 import AdminBookingForm from './AdminBookingForm';
 import PaymentDialog from './PaymentDialog';
+import RefundDialog from './RefundDialog';
 
 const bookingCalendar = new Intl.DateTimeFormat('sv-SE', {
   dateStyle: 'short',
@@ -30,6 +31,7 @@ export default function OrdersPage() {
   const [formTrip, setFormTrip] = useState('');
   const [bookingOpen, setBookingOpen] = useState(false);
   const [paymentTicket, setPaymentTicket] = useState<Ticket>();
+  const [refundTicket, setRefundTicket] = useState<Ticket>();
   const tripOf = (ticket: Ticket) => operations.trips.find((trip) => trip.id === ticket.trip);
   const rows = tickets.filter((ticket) =>
     [ticket.id, ticket.phone, ticket.trip].some((value) => value.includes(query.trim().toUpperCase())) &&
@@ -66,6 +68,7 @@ export default function OrdersPage() {
       setPaymentTicket(ticket);
     }} />}
     {paymentTicket && <PaymentDialog ticket={paymentTicket} onClose={() => setPaymentTicket(undefined)} />}
+    {refundTicket && <RefundDialog ticket={refundTicket} onClose={() => setRefundTicket(undefined)} />}
     {modal && <Editor title={modal.action} onClose={() => setModal(undefined)}>
       <form onSubmit={async (event) => {
         event.preventDefault();
@@ -101,7 +104,7 @@ export default function OrdersPage() {
           await saveTicket({ ...selected, status: 'Đã thanh toán' }, modal.action);
         } else if (selected) {
           await saveTicket(modal.action === 'Chi tiết vé' ? { ...selected, note: value('note') } :
-            { ...selected, note: value('note'), status: 'Đã hủy', refunded: modal.action === 'Hoàn tiền' },
+            { ...selected, note: value('note'), status: 'Đã hủy' },
           modal.action === 'Chi tiết vé' ? 'Cập nhật ghi chú' : modal.action);
         }
         setModal(undefined);
@@ -150,14 +153,14 @@ export default function OrdersPage() {
             <td className="ft-id">{ticket.id}</td><td>{ticket.name}<small className="ft-secondary">{ticket.phone}</small></td>
             <td>{routeName(operations, trip?.route ?? '—')}<small className="ft-secondary">{ticket.trip}</small></td>
             <td>{bookingDate(ticket.booked)}</td><td>{trip ? dateTime(trip.depart) : '—'}</td>
-            <td>{ticket.seat}</td><td>{money(ticket.price)}</td><td><Status value={ticket.status} />{ticket.refunded && <small className="ft-secondary">Đã hoàn tiền</small>}</td>
+            <td>{ticket.seat}</td><td>{money(ticket.price)}</td><td><Status value={ticket.status} />{ticket.refundStatus && <small className="ft-secondary">{ticket.refundStatus === 'Chờ chuyển tiền' ? 'Đang chờ hoàn tiền' : ticket.refundStatus}</small>}{ticket.refunded && !ticket.refundStatus && <small className="ft-secondary">Hoàn tiền đã ghi nhận trước đây</small>}</td>
             <td><div className="ft-row-actions">
               <button onClick={() => openModal('Chi tiết vé', ticket)}>Chi tiết</button>
               {ticket.status === 'Chờ thanh toán' && <button onClick={() => setPaymentTicket(ticket)}>Thanh toán QR</button>}
               {ticket.status === 'Chờ thanh toán' && <button onClick={() => openModal('Xác nhận thanh toán', ticket)}>Xác nhận thanh toán</button>}
-              {['Đã thanh toán', 'Chờ thanh toán'].includes(ticket.status) && <button onClick={() => openModal('Đổi chuyến / ghế', ticket)}>Đổi chuyến / ghế</button>}
+              {!ticket.refundStatus && ['Đã thanh toán', 'Chờ thanh toán'].includes(ticket.status) && <button onClick={() => openModal('Đổi chuyến / ghế', ticket)}>Đổi chuyến / ghế</button>}
               {ticket.status === 'Chờ thanh toán' && <button className="danger" onClick={() => openModal('Hủy vé', ticket)}>Hủy vé</button>}
-              {ticket.status === 'Đã thanh toán' && <button className="danger" onClick={() => openModal('Hoàn tiền', ticket)}>Hoàn tiền</button>}
+              {(ticket.status === 'Đã thanh toán' || ticket.refundStatus) && <button className="danger" onClick={() => setRefundTicket(ticket)}>{ticket.refundStatus ? 'Xem hoàn tiền' : 'Hoàn tiền'}</button>}
             </div></td>
           </tr>;
         })}

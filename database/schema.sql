@@ -173,4 +173,38 @@ CREATE TABLE IF NOT EXISTS public.giao_dich_thanh_toan (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS uq_giao_dich_tham_chieu ON public.giao_dich_thanh_toan(ngan_hang,so_tai_khoan,ma_tham_chieu) WHERE ma_tham_chieu IS NOT NULL;
 
+-- BEGIN BANK REFUNDS
+CREATE TABLE IF NOT EXISTS public.hoan_tien (
+ id uuid PRIMARY KEY,
+ ma_ve varchar(30) NOT NULL UNIQUE REFERENCES public.ve(ma_ve),
+ ma_hoan varchar(30) NOT NULL UNIQUE,
+ so_tien bigint NOT NULL CHECK(so_tien>0),
+ ngan_hang_nhan varchar(6) NOT NULL CHECK(ngan_hang_nhan ~ '^[0-9]{6}$'),
+ ten_ngan_hang text NOT NULL,
+ so_tai_khoan_nhan varchar(19) NOT NULL,
+ ten_nguoi_nhan text NOT NULL,
+ ngan_hang_gui text NOT NULL,
+ so_tai_khoan_gui text NOT NULL,
+ ly_do text NOT NULL,
+ trang_thai text NOT NULL DEFAULT 'Chờ chuyển tiền' CHECK(trang_thai IN ('Chờ chuyển tiền','Cần đối soát','Đã hoàn tiền')),
+ ma_nguoi_tao varchar(50) NOT NULL REFERENCES public.tai_khoan(ma_tai_khoan),
+ tao_luc timestamptz NOT NULL DEFAULT clock_timestamp(),
+ hoan_luc timestamptz,
+ ma_tham_chieu text
+);
+CREATE TABLE IF NOT EXISTS public.giao_dich_hoan_tien (
+ sepay_id bigint PRIMARY KEY,
+ hoan_tien_id uuid NOT NULL REFERENCES public.hoan_tien(id),
+ ma_tham_chieu text,
+ ngan_hang text NOT NULL,
+ so_tai_khoan text NOT NULL,
+ so_tien bigint NOT NULL CHECK(so_tien>0),
+ noi_dung text NOT NULL,
+ ket_qua text NOT NULL CHECK(ket_qua IN ('Đã hoàn tiền','Cần đối soát')),
+ ghi_chu text NOT NULL,
+ nhan_luc timestamptz NOT NULL DEFAULT clock_timestamp()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_hoan_tien_tham_chieu ON public.giao_dich_hoan_tien(ngan_hang,so_tai_khoan,ma_tham_chieu) WHERE ma_tham_chieu IS NOT NULL;
+-- END BANK REFUNDS
+
 COMMIT;

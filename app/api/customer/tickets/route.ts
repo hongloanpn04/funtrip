@@ -8,7 +8,9 @@ export async function GET(request:Request){
   await expireUnpaidTickets();
   const {rows}=await db.query(`
    SELECT v.ma_ve AS id,v.ten_hanh_khach AS name,v.ma_chuyen AS trip,v.ma_ghe AS seat,
-    v.gia_ve::float8 AS price,v.trang_thai AS status,to_char(v.ngay_dat,'DD/MM/YYYY') AS booked,c.gio_xuat_ben AS departure,
+    v.gia_ve::float8 AS price,v.trang_thai AS status,v.da_hoan_tien AS refunded,
+    (SELECT h.trang_thai FROM public.hoan_tien h WHERE h.ma_ve=v.ma_ve) AS "refundStatus",
+    to_char(v.ngay_dat,'DD/MM/YYYY') AS booked,c.gio_xuat_ben AS departure,
     r.diem_di AS "from",r.diem_den AS "to",p.tao_luc AS "createdAt",
     p.tao_luc + interval '10 minutes' AS "expiresAt",
     v.trang_thai='Đã hủy' AND EXISTS(

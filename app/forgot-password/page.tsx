@@ -1,5 +1,5 @@
-import AccountForm from "../_components/AccountForm";
+import PasswordRecovery from "../_components/PasswordRecovery";
 
 export default function ForgotPasswordPage() {
-  return <AccountForm mode="reset" />;
+  return <PasswordRecovery />;
 }

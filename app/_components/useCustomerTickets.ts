@@ -1,11 +1,13 @@
 'use client';
-import {useEffect,useState} from 'react';
+import {useCallback,useEffect,useState} from 'react';
 import {useRouter} from 'next/navigation';
-export type CustomerTicket={id:string;name:string;trip:string;seat:string;price:number;status:string;booked:string;departure:string;from:string;to:string;createdAt:string|null;expiresAt:string|null;expiredByTimeout:boolean};
+export type CustomerTicket={id:string;name:string;trip:string;seat:string;price:number;status:string;booked:string;departure:string;from:string;to:string;createdAt:string|null;expiresAt:string|null;expiredByTimeout:boolean;refunded?:boolean;refundStatus?:string|null};
 type Snapshot={tickets:CustomerTicket[];serverTime:string;receivedAt:number};
 export function useCustomerTickets(required=false){
  const router=useRouter();
  const [snapshot,setSnapshot]=useState<Snapshot>(),[error,setError]=useState(''),[loading,setLoading]=useState(true),[clock,setClock]=useState(0);
+ const [revision,setRevision]=useState(0);
+ const refresh=useCallback(()=>setRevision(value=>value+1),[]);
  useEffect(()=>{
   const controller=new AbortController();let running=false;
   async function load(){
@@ -22,9 +24,9 @@ export function useCustomerTickets(required=false){
   const focus=()=>void load(),visible=()=>{if(document.visibilityState==='visible')void load();};
   window.addEventListener('focus',focus);document.addEventListener('visibilitychange',visible);
   return()=>{controller.abort();clearTimeout(initial);clearInterval(poll);clearInterval(tick);window.removeEventListener('focus',focus);document.removeEventListener('visibilitychange',visible);};
- },[required,router]);
+ },[required,router,revision]);
  const serverNow=snapshot?Date.parse(snapshot.serverTime)+Math.max(0,clock-snapshot.receivedAt):0;
- return {tickets:snapshot?.tickets??[],serverNow,error,loading};
+ return {tickets:snapshot?.tickets??[],serverNow,error,loading,refresh};
 }
 export function remainingSeconds(ticket:CustomerTicket,serverNow:number){return ticket.expiresAt?Math.max(0,Math.ceil((Date.parse(ticket.expiresAt)-serverNow)/1000)):0;}
 export function countdown(seconds:number){return String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0');}
