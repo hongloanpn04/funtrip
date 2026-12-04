@@ -239,11 +239,6 @@ function PaymentContent() {
                   <div className={styles.qrPaymentCountdown}><span>Thời gian còn lại</span><strong>{minutesStr}:{secondsStr}</strong></div>
                 </>}
                 {paymentError&&<div role="alert" className={styles.errorAlert}>{paymentError}</div>}
-                <dl className={styles.qrPaymentFacts}>
-                  <dt>Số tài khoản</dt><dd>{payment.accountNumber}</dd>
-                  <dt>Chủ tài khoản</dt><dd>{payment.accountName}</dd>
-                  <dt>Nội dung chuyển khoản</dt><dd><strong>{payment.reference}</strong></dd>
-                </dl>
                 <div className={styles.qrPaymentActions}>{expired?<Link className={styles.qrCloseButton} href="/ve-cua-toi">Về lịch sử đặt vé</Link>:<button type="button" className={styles.qrCancelButton} disabled={canceling} onClick={()=>void cancelPayment()}>{canceling?'Đang hủy thanh toán...':'Hủy thanh toán'}</button>}</div>
               </section>
             </div>

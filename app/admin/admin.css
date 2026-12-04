@@ -415,8 +415,6 @@
 @media(max-width:600px) { .ft-heading-actions { width: 100%; } .ft-heading-actions > button { flex: 1 1 150px; justify-content: center; } .ft-booking-voucher { flex-wrap: wrap; } .ft-booking-voucher .ft-form-field { flex-basis: 100%; } .ft-booking-voucher > button { width: 100%; } }
 .ft-payment-qr { display: flex; justify-content: center; padding: 12px; background: white; border: 1px solid #dce5f2; border-radius: 12px; }
 .ft-payment-qr img { max-width: 100%; height: auto; }
-.ft-payment-details { margin-block: 16px; font-size: 14px; }
-.ft-payment-details dd { overflow-wrap: anywhere; }
 .ft-dialog:has(.ft-payment-card) { width: min(480px, calc(100% - 24px)); max-width: 480px; padding: 24px; border: 0; border-radius: 24px; box-sizing: border-box; }
 .ft-dialog:has(.ft-payment-card) .ft-modal-header { align-items: center; margin-bottom: 16px; }
 .ft-dialog:has(.ft-payment-card) .ft-modal-header h2 { font-size: 20px; line-height: 1.4; }
@@ -425,10 +423,7 @@
 .ft-payment-timer.is-urgent { background: #fff1ed; color: #a43c25; }
 .ft-payment-timer.is-urgent strong { color: #c73725; }
 .ft-payment-card .ft-payment-qr { width: fit-content; max-width: 100%; margin: 0 auto; padding: 10px; border-radius: 18px; border-color: #e0e8f5; box-shadow: 0 6px 20px #16377908; box-sizing: border-box; }
-.ft-payment-card .ft-payment-details { background: #f5f8fd; border: 1px solid #e7edf6; border-radius: 14px; padding: 14px; display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 10px; margin: 10px 0; font-size: 13px; }
-.ft-payment-card .ft-payment-details dt { color: #64748b; }
-.ft-payment-card .ft-payment-details dd { margin: 0; text-align: right; font-weight: 600; }
-@media (max-width: 480px) { .ft-dialog:has(.ft-payment-card) { padding: 18px; } .ft-payment-card .ft-payment-details { grid-template-columns: 105px minmax(0, 1fr); font-size: 12px; } }
+@media (max-width: 480px) { .ft-dialog:has(.ft-payment-card) { padding: 18px; } }
 .ft-payment-card .ft-payment-qr { flex-direction: column; align-items: center; }
 .ft-payment-brand { display: flex; justify-content: center; font-family: Arial, sans-serif; font-size: 22px; font-weight: 800; font-style: italic; letter-spacing: -.8px; padding: 4px 0 8px; line-height: 1; color: #163b73; }
 .ft-payment-brand strong { color: #ed2331; }
@@ -462,7 +457,6 @@
 .ft-payment-countdown { margin: 10px 0; }
 .ft-payment-timer { padding: 6px 12px; gap: 12px; }
 .ft-payment-timer strong { font-size: 18px; }
-.ft-payment-card .ft-payment-details { grid-template-columns: 118px minmax(0, 1fr); padding: 10px 12px; gap: 7px 10px; margin: 8px 0 0; font-size: 12px; }
 .ft-dialog:has(.ft-payment-card) .ft-modal-actions { margin-top: 10px; }
 @media (max-height: 600px) {
   .ft-dialog:has(.ft-payment-card) { padding: 10px 16px; }

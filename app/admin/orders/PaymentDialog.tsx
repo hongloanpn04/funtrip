@@ -79,15 +79,10 @@ export default function PaymentDialog({ ticket, onClose }: { ticket: Ticket; onC
             <Image unoptimized src={`/api/admin/payments/${encodeURIComponent(ticket.id)}/qr`} alt={`QR chuyển khoản cho vé ${ticket.id}`} width={240} height={240} style={{ width: 'clamp(140px, calc(100dvh - 370px), 220px)', maxWidth: '100%', height: 'auto', display: 'block' }} onError={() => setImageError(true)} />
           </div>
           <div className="ft-payment-countdown"><div className={`ft-payment-timer${remaining <= 60 ? " is-urgent" : ""}`}><span>Thời gian còn lại</span><strong aria-label="Thời gian thanh toán còn lại">{countdown}</strong></div></div>
-          {imageError && <p className="ft-notice is-error">Chưa tải được QR. Bạn có thể chuyển khoản theo thông tin bên dưới.</p>}
+          {imageError && <p className="ft-notice is-error">Chưa tải được QR. Vui lòng thử lại.</p>}
           {payment.status === 'Cần đối soát' && <p className="ft-notice is-error">Đã nhận giao dịch cần đối soát. Kiểm tra số tiền và nhật ký trước khi xác nhận.</p>
             }
         </>}
-      <dl className="ft-details ft-payment-details">
-        <dt>Số tài khoản</dt><dd>{payment.accountNumber}</dd>
-        <dt>Chủ tài khoản</dt><dd>{payment.accountName}</dd>
-        <dt>Nội dung chuyển khoản</dt><dd><strong>{payment.reference}</strong></dd>
-      </dl>
     </div>}
     <div className="ft-modal-actions"><button type="button" className="ft-outline-button" onClick={onClose}>Đóng</button></div>
   </Modal>;
