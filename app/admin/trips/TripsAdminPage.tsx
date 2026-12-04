@@ -1,6 +1,7 @@
 "use client";
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useRef, useState } from "react";
 import { InlineForm, Modal, Pagination, usePagination } from '../_components/ui';
 import type { Data, Row, TabKey } from '../_lib/operations';
@@ -181,6 +182,7 @@ function validate(tab: TabKey, form: Record<string, string>, editingId: string |
 /* ---------- Trang chính ---------- */
 export default function TripsAdminPage({ activeTab }: { activeTab: TabKey }) {
   const { operations: data, refresh } = useAdmin();
+  const router = useRouter();
   const pending = useRef(false);
   const [search, setSearch] = useState("");
   const [modalOpen, setModalOpen] = useState(false);
@@ -265,6 +267,11 @@ export default function TripsAdminPage({ activeTab }: { activeTab: TabKey }) {
       await refresh();
       setSearch(''); setModalOpen(false);
       setNotice(null);
+      if (activeTab === 'trips') {
+        const vehicleType = find(data, 'vehicles', next.vehicle)?.type ?? '';
+        const query = new URLSearchParams({ route: next.route, vehicle: vehicleType });
+        router.push('/admin/fares?' + query.toString());
+      }
     } catch {
       setErrors(['Không nhận được phản hồi. Hãy tải lại danh sách để kiểm tra trước khi thử lại.']);
     } finally { pending.current = false; setSaving(false); }
@@ -302,7 +309,7 @@ export default function TripsAdminPage({ activeTab }: { activeTab: TabKey }) {
 
         <nav className="ft-tabs ft-operation-tabs" aria-label="Danh mục vận hành">
           {tripSections.map(({ key, href, label, icon }) => (
-            <Link key={key} href={href} scroll={false} aria-current={key === activeTab ? 'page' : undefined}>
+            <Link prefetch={false} key={key} href={href} scroll={false} aria-current={key === activeTab ? 'page' : undefined}>
               <span aria-hidden="true">{icon}</span>{label}
             </Link>
           ))}

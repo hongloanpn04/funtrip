@@ -136,6 +136,14 @@ export default function HomePage() {
     to: "TP. Hồ Chí Minh",
   });
 
+  // Scroll after the catalogue has settled when returning to a home section.
+  useEffect(() => {
+    if (loading) return;
+    const section = window.location.hash.slice(1);
+    if (section !== 'tuyen-pho-bien' && section !== 'khuyen-mai') return;
+    document.getElementById(section)?.scrollIntoView({ block: 'start' });
+  }, [loading]);
+
   // Tự động mở kết quả nếu được điều hướng từ trang Lịch trình (?from=...&to=...)
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -298,7 +306,7 @@ export default function HomePage() {
         <CustomerTickets compact/>
         <div className={styles.promoBanner}>
           {BANNER_IMAGE ? (
-            <Image width={1672} height={941} sizes="(max-width: 1160px) 100vw, 1120px" loading="eager"
+            <Image width={1672} height={941} sizes="(max-width: 1160px) 100vw, 1120px" loading="eager" fetchPriority="high"
               src={BANNER_IMAGE}
               alt="FunTrip - Đặt vé xe khách"
               className={styles.bannerFullImg}
@@ -918,7 +926,7 @@ export default function HomePage() {
             {PROMOTION_PAGES[promoPage % PROMOTION_PAGES.length].map((promo) => (
               <div key={promo.id} className={styles.promoCard}>
                 <Image width={1672} height={941} sizes="(max-width: 700px) 100vw, 33vw"
-                  src={promo.image}
+                  src={promo.image} fetchPriority="low"
                   alt={promo.title}
                   className={styles.promoCardImg}
                 />
@@ -955,7 +963,7 @@ export default function HomePage() {
               <div key={group.origin} className={styles.cityCard}>
                 <div className={styles.cityCover}>
                   <Image unoptimized width={1200} height={600}
-                    src={group.image}
+                    src={group.image} fetchPriority="low"
                     alt={`Tuyến xe từ ${group.origin}`}
                     className={styles.cityCoverImg}
                   />
@@ -991,7 +999,7 @@ export default function HomePage() {
 
       <section className={styles.journeySection} aria-labelledby="journey-title">
         <div className={styles.journeyHeading}><span className={styles.journeyEyebrow}>ĐI LÀ VUI, VỀ LÀ NHỚ!</span><h2 id="journey-title" className={styles.sectionTitle}>MỖI CHUYẾN ĐI, MỘT NIỀM VUI</h2><p className={styles.sectionSubtitle}>Cùng Funtrip khám phá những điểm đến thân thương.</p></div>
-        <div className={styles.journeyGrid}>{JOURNEY_PHOTOS.map(photo=><figure key={photo.name} className={styles.journeyCard}><Image src={photo.image} alt={photo.name} width={600} height={800} sizes="(max-width: 600px) 50vw, 25vw"/><figcaption><span>{photo.caption}</span><h3>{photo.name}</h3></figcaption></figure>)}</div>
+        <div className={styles.journeyGrid}>{JOURNEY_PHOTOS.map(photo=><figure key={photo.name} className={styles.journeyCard}><Image fetchPriority="low" src={photo.image} alt={photo.name} width={600} height={800} sizes="(max-width: 600px) 50vw, 25vw"/><figcaption><span>{photo.caption}</span><h3>{photo.name}</h3></figcaption></figure>)}</div>
       </section>
     </div>
   );

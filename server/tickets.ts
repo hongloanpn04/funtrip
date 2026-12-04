@@ -9,7 +9,13 @@ export async function quote(c:PoolClient,tripId:string,seat:string,code='') {
  if(!trip)throw new ApiError('Chuyến không còn mở đặt vé.');
  const perFloor=Math.ceil(trip.so_cho/trip.so_tang);const codes=Array.from({length:trip.so_cho},(_,i)=>(trip.so_tang>1?(i<perFloor?'A':'B'):'')+String(i%perFloor+1).padStart(2,'0'));
  if(!codes.includes(seat))throw new ApiError('Ghế không thuộc phương tiện của chuyến.');
- const base=(await c.query("SELECT so_tien FROM public.gia_co_so WHERE ma_tuyen=$1 AND loai_xe=$2 AND pham_vi_ghe IN ($3,'Tất cả') ORDER BY (pham_vi_ghe=$3) DESC LIMIT 1",[trip.ma_tuyen,trip.loai_xe,seat])).rows[0];
+ const base=(await c.query(`SELECT g.so_tien FROM public.gia_co_so g
+   JOIN public.tuyen_duong priced ON priced.ma_tuyen=g.ma_tuyen
+   JOIN public.tuyen_duong actual ON actual.ma_tuyen=$1
+   WHERE g.loai_xe=$2 AND g.pham_vi_ghe IN ($3,'Tất cả') AND (
+     (lower(btrim(priced.diem_di))=lower(btrim(actual.diem_di)) AND lower(btrim(priced.diem_den))=lower(btrim(actual.diem_den))) OR
+     (lower(btrim(priced.diem_di))=lower(btrim(actual.diem_den)) AND lower(btrim(priced.diem_den))=lower(btrim(actual.diem_di)))
+   ) ORDER BY (g.ma_tuyen=$1) DESC,(g.pham_vi_ghe=$3) DESC,g.ma_gia LIMIT 1`,[trip.ma_tuyen,trip.loai_xe,seat])).rows[0];
  if(!base)throw new ApiError('Chuyến chưa có cấu hình giá cơ sở cho ghế này.');
  const fee=(await c.query("SELECT * FROM public.phu_thu WHERE ($1::timestamptz AT TIME ZONE 'Asia/Ho_Chi_Minh')::date BETWEEN tu_ngay AND den_ngay ORDER BY so_tien DESC,ma_phu_thu LIMIT 1",[trip.gio_xuat_ben])).rows[0];
  const baseAmount=Number(base.so_tien),feeAmount=Number(fee?.so_tien??0),subtotal=baseAmount+feeAmount;

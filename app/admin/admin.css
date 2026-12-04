@@ -312,7 +312,7 @@
   .ft-sidebar nav[data-open="false"] + .ft-sidebar-footer { display: none; }
   .ft-sidebar .ft-profile-actions { position: static; margin-top: 8px; box-shadow: none; }
   .ft-admin-main { min-width: 0; }
-  .ft-inline-form { scroll-margin-top: 92px; }
+  .ft-inline-form, #fare-configurations { scroll-margin-top: 92px; }
 }
 @media (max-width: 600px) {
   .ft-admin-shell { font-size: 15px; }

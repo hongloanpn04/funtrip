@@ -40,3 +40,13 @@ Báo cáo tính doanh thu của vé đã thanh toán/đã lên xe theo ngày đi
 Kiểm tra tích hợp: đặt FUNTRIP_TEST_PASSWORD cho tài khoản admin rồi chạy npm run test:database khi server đang chạy. Bài kiểm tra dùng dữ liệu thử và tự dọn, cần seed CX001 còn mở đặt vé. Không dùng trên hệ thống đang phục vụ khách thật.
 
 QR thanh toán có hiệu lực 10 phút tính từ lần tạo đầu tiên, mở lại không đặt lại đồng hồ. Hết hạn ẩn QR và từ chối tải ảnh; thông báo tiền đến sau hạn được ghi Cần đối soát. Vé chưa thanh toán tự động hủy và trả lại ghế sau hạn. Tác vụ chạy mỗi giây khi Next.js server đang hoạt động, đồng thời kiểm tra lại khi đọc dữ liệu hoặc xử lý vé/thanh toán. Khi server tắt, vé quá hạn được xử lý lúc server chạy lại. Hosting serverless cần tác vụ định kỳ bên ngoài để xử lý cả lúc không có yêu cầu.
+
+## Giá vé cho hai chiều
+
+Mỗi cặp bến và loại xe chỉ tạo một cấu hình giá, áp dụng cho cả hai chiều. Giao diện và API chặn thêm cấu hình trùng, kể cả khi hai tuyến có mã khác nhau hoặc được lưu đồng thời. Chuyến chưa có giá phù hợp chưa xuất hiện ở phía khách hàng.
+
+Các giá riêng theo chiều đã tồn tại từ trước được giữ nguyên; hệ thống ưu tiên giá đúng chiều trước khi dùng giá của chiều ngược lại. Việc sửa giá không đổi giá đã chốt trên vé cũ. Muốn hợp nhất các cấu hình cũ, quản trị viên tự kiểm tra và xóa cấu hình dư.
+
+Kiểm tra quy tắc giá trên máy: chạy server rồi chạy `npm run test:fares` (mặc định cổng 3000, có thể đổi bằng `TEST_BASE_URL`). Bài kiểm tra tự dọn dữ liệu thử và không chạy với kết nối PostgreSQL online.
+
+Sau khi lưu chuyến xe thành công, giao diện mở trang giá vé với bộ lọc tuyến và loại xe của chuyến đó. Bộ lọc hiển thị các giá đã có cho cả hai chiều; không tự tạo cấu hình giá. Khi chưa có giá, nút Thêm giá cơ sở chỉ điền sẵn tuyến và loại xe, còn số tiền do quản trị viên nhập.

@@ -1,5 +1,6 @@
 import React from "react";
 import Link from "next/link";
+import HomeSectionLink from "./HomeSectionLink";
 import styles from "./Footer.module.css";
 
 export default function Footer() {
@@ -40,19 +41,19 @@ export default function Footer() {
           <h4 className={styles.colHeading}>Funtrip Bus Lines</h4>
           <ul className={styles.linkList}>
             <li>
-              <Link href="/">Về chúng tôi</Link>
+              <Link prefetch={false} href="/">Về chúng tôi</Link>
             </li>
             <li>
               <a href="#ket-qua">Lịch trình tuyến xe</a>
             </li>
             <li>
-              <a href="#tuyen-pho-bien">Tuyến phổ biến</a>
+              <HomeSectionLink section="tuyen-pho-bien">Tuyến phổ biến</HomeSectionLink>
             </li>
             <li>
-              <a href="#khuyen-mai">Khuyến mãi nổi bật</a>
+              <HomeSectionLink section="khuyen-mai">Khuyến mãi nổi bật</HomeSectionLink>
             </li>
             <li>
-              <Link href="/login">Đăng nhập / Đăng ký</Link>
+              <Link prefetch={false} href="/login">Đăng nhập / Đăng ký</Link>
             </li>
           </ul>
         </div>
@@ -62,7 +63,7 @@ export default function Footer() {
           <h4 className={styles.colHeading}>Hỗ trợ khách hàng</h4>
           <ul className={styles.linkList}>
             <li>
-              <Link href="/ve-cua-toi">Tra cứu thông tin đặt vé</Link>
+              <Link prefetch={false} href="/ve-cua-toi">Tra cứu thông tin đặt vé</Link>
             </li>
             <li>
               <a href="#">Điều khoản sử dụng</a>

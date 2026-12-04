@@ -1,6 +1,7 @@
 import { adminHandler } from '@/server/auth';
 import { db } from '@/server/db';
 import { randomUUID } from 'node:crypto';
+import { saveBaseFare } from '@/server/fares';
 import { ApiError,amount,text } from '@/server/http';
 const configs={base:{table:'gia_co_so',key:'ma_gia',columns:['ma_tuyen','loai_xe','pham_vi_ghe','so_tien']},surcharge:{table:'phu_thu',key:'ma_phu_thu',columns:['loai_phu_thu','tu_ngay','den_ngay','so_tien']},voucher:{table:'ma_giam_gia',key:'ma_khuyen_mai',columns:['ma_voucher','loai_giam','gia_tri_giam','gioi_han_luot','tu_ngay','den_ngay','dieu_kien','don_toi_thieu']}};
 async function write(request:Request) {
@@ -8,7 +9,7 @@ async function write(request:Request) {
  const section=body.section as keyof typeof configs,cfg=configs[section],v=body.entry;
  const editing=request.method==='PUT',id=editing?text(v.id,30):({base:'G',surcharge:'PT',voucher:'KM'}[section]+'-'+randomUUID().replaceAll('-','').slice(0,24));
  let values:unknown[];
- if(section==='base') {if(!['Limousine','Giường nằm','Ghế ngồi'].includes(v.vehicle))throw new ApiError('Loại xe không hợp lệ.');values=[text(v.route,20),v.vehicle,'Tất cả',amount(v.amount)];}
+ if(section==='base') {if(!['Limousine','Giường nằm','Ghế ngồi'].includes(v.vehicle))throw new ApiError('Loại xe không hợp lệ.');await saveBaseFare(id,text(v.route,20),v.vehicle,amount(v.amount),editing);return Response.json({id},{status:editing?200:201});}
  else {
   const start=text(v.start,10),end=text(v.end,10);if(!/^\d{4}-\d{2}-\d{2}$/.test(start)||!/^\d{4}-\d{2}-\d{2}$/.test(end)||end<start)throw new ApiError('Khoảng ngày không hợp lệ.');
   if(section==='surcharge')values=[text(v.kind),start,end,amount(v.amount)];

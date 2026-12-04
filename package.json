@@ -9,7 +9,8 @@
     "lint": "eslint",
     "db:setup": "node scripts/setup-database.mjs",
     "test:database": "node scripts/test-database.mjs",
-    "test:unified": "node scripts/test-unified.mjs"
+    "test:unified": "node scripts/test-unified.mjs",
+    "test:fares": "node scripts/test-fares.mjs"
   },
   "dependencies": {
     "jsqr": "1.4.0",

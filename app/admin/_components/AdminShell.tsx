@@ -41,7 +41,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
     <AdminProvider>
       <div className="ft-admin-shell" lang="vi">
         <aside className="ft-sidebar">
-          <Link href="/admin" onNavigate={closeMenu} className="ft-brand" aria-label="FunTrip – Tổng quan quản trị">
+          <Link prefetch={false} href="/admin" onNavigate={closeMenu} className="ft-brand" aria-label="FunTrip – Tổng quan quản trị">
             <span className="ft-brand-logo">
               <BrandLogo/>
             </span>
@@ -52,13 +52,13 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
           <nav id="ft-admin-navigation" aria-label="Quản trị viên" data-open={menuOpen}>
             {adminPages.map(({ href, title, icon }) => href === tripsHref ? (
               <div key={href} className="ft-operation-group">
-                <Link href={href} onNavigate={closeMenu} className={`ft-nav-link ${tripSection ? 'is-current-group' : ''}`}>
+                <Link prefetch={false} href={href} onNavigate={closeMenu} className={`ft-nav-link ${tripSection ? 'is-current-group' : ''}`}>
                   <span aria-hidden="true">{icon}</span>{title}
                 </Link>
                 <ul className="ft-operation-links" aria-label={title}>
                   {tripSections.map((section) => (
                     <li key={section.key}>
-                      <Link href={section.href} onNavigate={closeMenu} className={`ft-nav-link ${section === tripSection ? 'is-active' : ''}`} aria-current={section === tripSection ? 'page' : undefined}>
+                      <Link prefetch={false} href={section.href} onNavigate={closeMenu} className={`ft-nav-link ${section === tripSection ? 'is-active' : ''}`} aria-current={section === tripSection ? 'page' : undefined}>
                         <span aria-hidden="true">{section.icon}</span>{section.label}
                       </Link>
                     </li>
@@ -66,7 +66,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
                 </ul>
               </div>
             ) : (
-              <Link key={href} href={href} onNavigate={closeMenu} className={`ft-nav-link ${href === current?.href ? 'is-active' : ''}`} aria-current={href === pathname ? 'page' : undefined}>
+              <Link prefetch={false} key={href} href={href} onNavigate={closeMenu} className={`ft-nav-link ${href === current?.href ? 'is-active' : ''}`} aria-current={href === pathname ? 'page' : undefined}>
                 <span aria-hidden="true">{icon}</span>{title}
               </Link>
             ))}
@@ -78,7 +78,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
               <span className="ft-profile-caret" aria-hidden="true">▴</span>
             </summary>
             <div className="ft-profile-actions">
-              <Link href="/account" className="ft-nav-link">Đổi mật khẩu</Link><LogoutButton />
+              <Link prefetch={false} href="/account" className="ft-nav-link">Đổi mật khẩu</Link><LogoutButton />
             </div>
           </details>
         </aside>

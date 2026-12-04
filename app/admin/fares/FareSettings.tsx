@@ -1,8 +1,10 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter, useSearchParams } from 'next/navigation';
 import EditableSelect from '../_components/EditableSelect';
 import { useState } from 'react';
+import { duplicateBaseFareMessage, farePairKey } from '@/lib/fare-routes';
 import { Heading, InlineForm, Modal, Table } from '../_components/ui';
 import { money, routeName } from '../_lib/data';
 import { useAdmin } from '../_lib/store';
@@ -17,11 +19,16 @@ const fareLinks: Record<Section, string> = {
 const surchargeDefaults: Record<string, string> = { 'Cuối tuần': '20000', 'Ngày lễ / Tết': '40000' };
 
 export default function FareSettings({ section }: { section: Section }) {
-  const { operations, fares: entries, saveFare, deleteFare, busy } = useAdmin();
+  const { operations, fares: entries, saveFare, deleteFare, busy, refresh } = useAdmin();
 
+  const router = useRouter();
+  const params = useSearchParams();
   const [draft, setDraft] = useState<Entry>();
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [duplicateFilter, setDuplicateFilter] = useState<{ route: string; vehicle: string }>();
+  const selectedRoute = duplicateFilter?.route ?? (params.get('route') ?? '');
+  const selectedVehicle = duplicateFilter?.vehicle ?? (params.get('vehicle') ?? '');
   const surchargeKinds = Array.from(new Set([...Object.keys(surchargeDefaults), ...entries.surcharge.map(entry => entry.kind)]));
   const routeOptions = operations.routes.map((route) => [route.id, route.name]);
   const configs = {
@@ -48,13 +55,46 @@ export default function FareSettings({ section }: { section: Section }) {
     ],
   };
   const fields = configs[section];
-  const rows = entries[section];
+  function matchingPrices(routeId: string, vehicle: string) {
+    const route = operations.routes.find(item => item.id === routeId);
+    return entries.base.filter(entry => {
+      if (vehicle && entry.vehicle !== vehicle) return false;
+      if (!routeId) return true;
+      const other = operations.routes.find(item => item.id === entry.route);
+      return route && other && farePairKey(route.from, route.to) === farePairKey(other.from, other.to);
+    });
+  }
+  const filtered = section === 'base' && Boolean(selectedRoute || selectedVehicle);
+  const rows = filtered ? matchingPrices(selectedRoute, selectedVehicle) : entries[section];
+
+  function updateFilter(route: string, vehicle: string) {
+    const query = new URLSearchParams();
+    if (route) query.set('route', route);
+    if (vehicle) query.set('vehicle', vehicle);
+    setDraft(undefined);
+    setDuplicateFilter(undefined);
+    setError('');
+    setNotice('');
+    router.replace('/admin/fares' + (query.size ? '?' + query.toString() : ''), { scroll: false });
+  }
+
+  function revealDuplicates(route: string, vehicle: string) {
+    setDuplicateFilter({ route, vehicle });
+    requestAnimationFrame(() => document.getElementById('fare-configurations')?.scrollIntoView({ block: 'start' }));
+  }
+
+  function closeEditor() {
+    setDraft(undefined);
+    setDuplicateFilter(undefined);
+    setError('');
+  }
 
   function showEditor(entry: Entry) {
     setDraft(!entry.id && section === 'surcharge'
       ? { ...entry, kind: 'Cuối tuần', amount: '20000' }
       : !entry.id && section === 'base' ? { ...entry, seat: 'Tất cả' } : entry);
     setError('');
+    if (!entry.id) setDuplicateFilter(undefined);
   }
 
   function format(entry: Entry, field: string) {
@@ -68,16 +108,17 @@ export default function FareSettings({ section }: { section: Section }) {
 
   return <>
     <Heading title="Giá vé và khuyến mãi" description="Thiết lập giá cơ sở theo tuyến và loại xe, phụ thu và voucher.">
-      <button className="ft-primary-button" aria-expanded={Boolean(draft && !draft.id)} onClick={() => { if (!draft || draft.id) showEditor({ id: '' }); }}>+ Thêm {sections[section].toLowerCase()}</button>
+      <button className="ft-primary-button" aria-expanded={Boolean(draft && !draft.id)} disabled={busy || (section === 'base' && Boolean(selectedRoute && selectedVehicle) && rows.length > 0)} title={section === 'base' && selectedRoute && selectedVehicle && rows.length ? 'Đã có giá cho tuyến và loại xe này. Chọn Sửa ở cấu hình hiện có.' : undefined} onClick={() => { if (!draft || draft.id) showEditor({ id: '', ...(section === 'base' ? { route: selectedRoute, vehicle: selectedVehicle } : {}) }); }}>+ Thêm {sections[section].toLowerCase()}</button>
     </Heading>
     <nav className="ft-tabs ft-operation-tabs" aria-label="Nhóm cấu hình giá vé">
       {(Object.keys(sections) as Section[]).map((key) => (
-        <Link key={key} href={fareLinks[key]} scroll={false} aria-current={section === key ? 'page' : undefined}>
+        <Link prefetch={false} key={key} href={fareLinks[key]} scroll={false} aria-current={section === key ? 'page' : undefined}>
           {sections[key]}
         </Link>
       ))}
     </nav>
-    {draft && <Editor title={`${draft.id ? 'Sửa' : 'Thêm'} ${sections[section].toLowerCase()}`} onClose={() => setDraft(undefined)}>
+    {draft && <Editor title={`${draft.id ? 'Sửa' : 'Thêm'} ${sections[section].toLowerCase()}`} onClose={closeEditor}>
+      {section === 'base' && <p className="ft-secondary">Mỗi cặp bến và loại xe chỉ cần một cấu hình giá, áp dụng cho cả hai chiều.</p>}
       <form onSubmit={async (event) => {
         event.preventDefault();
         const form = new FormData(event.currentTarget);
@@ -88,8 +129,22 @@ export default function FareSettings({ section }: { section: Section }) {
         if (values.kind === 'Phần trăm' && Number(values.amount) > 100) return setError('Mức giảm phần trăm tối đa là 100%.');
         if (values.code && rows.some((entry) => entry.id !== draft.id && entry.code === values.code)) return setError('Mã giảm giá đã tồn tại.');
         if (fields.some(({ key }) => key !== 'terms' && !values[key])) return setError('Vui lòng điền đầy đủ các trường bắt buộc.');
+        if (section === 'base' && (!draft.id || draft.route !== values.route || draft.vehicle !== values.vehicle)) {
+          if (matchingPrices(values.route, values.vehicle).some(entry => entry.id !== draft.id)) {
+            revealDuplicates(values.route, values.vehicle);
+            return setError(duplicateBaseFareMessage);
+          }
+        }
         try { await saveFare(section, { ...values, id: draft.id }); }
-        catch (e) { setError((e as Error).message); return; }
+        catch (e) {
+          const message = (e as Error).message;
+          if (section === 'base' && message === duplicateBaseFareMessage) {
+            try { await refresh(); } catch { /* Keep the validation message if refresh fails. */ }
+            revealDuplicates(values.route, values.vehicle);
+          }
+          setError(message);
+          return;
+        }
         setNotice('Đã lưu cấu hình.');
         setDraft(undefined);
       }}>
@@ -101,17 +156,30 @@ export default function FareSettings({ section }: { section: Section }) {
           : <input name={key} type={type ?? 'text'} min={type === 'number' ? (key === 'quota' || (section === 'voucher' && key === 'amount') ? 1 : 0) : undefined} required={key !== 'terms'} defaultValue={draft[key] ?? (key === 'minimum' ? '0' : undefined)} />}
         </label>)}</div>
         {error && <p className="ft-notice is-error" role="alert">{error}</p>}
-        <div className="ft-modal-actions"><button type="button" className="ft-outline-button" onClick={() => setDraft(undefined)}>Hủy</button><button disabled={busy} className="ft-primary-button">{busy ? 'Đang lưu...' : 'Lưu cấu hình'}</button></div>
+        <div className="ft-modal-actions"><button type="button" className="ft-outline-button" onClick={closeEditor}>Hủy</button><button disabled={busy} className="ft-primary-button">{busy ? 'Đang lưu...' : 'Lưu cấu hình'}</button></div>
       </form>
     </Editor>}
-    <section className="ft-data-panel" aria-label={sections[section]}>
+    <section id="fare-configurations" className="ft-data-panel" aria-label={sections[section]}>
+      {section === 'base' && <div className="ft-form-grid" role="group" aria-label="Bộ lọc giá cơ sở">
+        <label className="ft-form-field"><span>Tuyến đường</span><select aria-label="Lọc theo tuyến đường" value={selectedRoute} onChange={event => updateFilter(event.target.value, selectedVehicle)}>
+          <option value="">Tất cả tuyến đường</option>{routeOptions.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+        </select></label>
+        <label className="ft-form-field"><span>Loại xe</span><select aria-label="Lọc theo loại xe" value={selectedVehicle} onChange={event => updateFilter(selectedRoute, event.target.value)}>
+          <option value="">Tất cả loại xe</option>{['Limousine', 'Giường nằm', 'Ghế ngồi'].map(value => <option key={value} value={value}>{value}</option>)}
+        </select></label>
+      </div>}
+      {filtered && <div className="ft-notice" role="status">
+        <span>{rows.length ? 'Đang hiện ' + rows.length + ' cấu hình giá đã có cho bộ lọc này. Chọn Sửa hoặc Xóa ở dòng cần xử lý.' : 'Chưa có cấu hình giá phù hợp. Bạn có thể chọn Thêm giá cơ sở để tự nhập giá.'}</span>
+        <button type="button" onClick={() => updateFilter('', '')}>Hiện tất cả</button>
+      </div>}
       {notice && <p className="ft-notice" role="status">{notice}</p>}
       <Table paginate headers={[...fields.map(({ label }) => label), 'Thao tác']} empty={!rows.length}>
-        {rows.map((entry) => <tr key={entry.id}>{fields.map(({ key }) => <td key={key}>{format(entry, key)}</td>)}<td>
+        {rows.map((entry) => <tr key={entry.id}>{fields.map(({ key }) => <td key={key}>{format(entry, key)}{section === 'base' && key === 'route' && <span className="ft-secondary">Mã giá: {entry.id}</span>}</td>)}<td>
           <div className="ft-row-actions"><button disabled={busy} onClick={() => showEditor(entry)}>Sửa</button>
           <button disabled={busy} className="danger" onClick={async () => {
             if (!window.confirm('Xóa cấu hình này?')) return;
             try { await deleteFare(section, entry.id); } catch(e) { setNotice((e as Error).message); return; }
+            setError('');
             setNotice('Đã xóa cấu hình.');
           }}>Xóa</button></div>
         </td></tr>)}

@@ -12,7 +12,14 @@ export async function GET() {
       const routes = (await c.query(`SELECT ${routeSelect} FROM public.tuyen_duong WHERE trang_thai='Đang hoạt động' ORDER BY ma_tuyen`)).rows;
       const vehicles = (await c.query(`SELECT ${vehicleSelect} FROM public.phuong_tien WHERE trang_thai='Sẵn sàng'`)).rows;
       const trips = (await c.query(`SELECT ${tripSelect},
-        (SELECT min(g.so_tien)::float8 FROM public.gia_co_so g JOIN public.phuong_tien x ON x.loai_xe=g.loai_xe WHERE x.ma_xe=chuyen_xe.ma_xe AND g.ma_tuyen=chuyen_xe.ma_tuyen) AS base,
+        (SELECT g.so_tien::float8 FROM public.gia_co_so g
+          JOIN public.phuong_tien x ON x.loai_xe=g.loai_xe
+          JOIN public.tuyen_duong priced ON priced.ma_tuyen=g.ma_tuyen
+          JOIN public.tuyen_duong actual ON actual.ma_tuyen=chuyen_xe.ma_tuyen
+          WHERE x.ma_xe=chuyen_xe.ma_xe AND (
+            (lower(btrim(priced.diem_di))=lower(btrim(actual.diem_di)) AND lower(btrim(priced.diem_den))=lower(btrim(actual.diem_den))) OR
+            (lower(btrim(priced.diem_di))=lower(btrim(actual.diem_den)) AND lower(btrim(priced.diem_den))=lower(btrim(actual.diem_di)))
+          ) ORDER BY (g.ma_tuyen=chuyen_xe.ma_tuyen) DESC,g.so_tien,g.ma_gia LIMIT 1) AS base,
         coalesce((SELECT max(p.so_tien)::float8 FROM public.phu_thu p WHERE (gio_xuat_ben AT TIME ZONE 'Asia/Ho_Chi_Minh')::date BETWEEN p.tu_ngay AND p.den_ngay),0) AS fee
         FROM public.chuyen_xe WHERE trang_thai='Đã lên lịch' AND gio_xuat_ben>now()
         AND ma_tuyen IN(SELECT ma_tuyen FROM public.tuyen_duong WHERE trang_thai='Đang hoạt động')
