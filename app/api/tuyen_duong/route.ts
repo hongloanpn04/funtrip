@@ -3,6 +3,7 @@ import { db } from "@/server/db";
 import type { PoolClient } from 'pg';
 import { nextCode } from '@/server/codes';
 import { duplicateRouteMessage, farePairKey as routePairKey } from '@/lib/fare-routes';
+import { deleteOperation } from '@/server/operation-delete';
 
 async function findDuplicate(client: PoolClient, from: string, to: string, excludingId = '') {
   const { rows } = await client.query(
@@ -202,40 +203,7 @@ async function handlePUT(request: Request) {
 }
 
 async function handleDELETE(request: Request) {
-  const id = new URL(request.url).searchParams.get("id")?.trim();
-  if (!id || id.length > 20) {
-    return Response.json({ message: "Mã tuyến không hợp lệ." }, { status: 400 });
-  }
-  let client: PoolClient | undefined;
-  try {
-    client = await db.connect();
-    await client.query('BEGIN');
-    await client.query('LOCK TABLE public.tuyen_duong IN SHARE ROW EXCLUSIVE MODE');
-    const route = await client.query('SELECT ma_tuyen FROM public.tuyen_duong WHERE ma_tuyen=$1 FOR UPDATE', [id]);
-    if (!route.rowCount) {
-      await client.query('ROLLBACK');
-      return Response.json({ message: "Tuyến đường không còn tồn tại." }, { status: 404 });
-    }
-    const used = await client.query('SELECT ma_chuyen FROM public.chuyen_xe WHERE ma_tuyen=$1 ORDER BY ma_chuyen LIMIT 1', [id]);
-    if (used.rowCount) {
-      await client.query('ROLLBACK');
-      return Response.json({ message: `Tuyến ${id} đã có chuyến xe ${used.rows[0].ma_chuyen}. Không thể xóa.` }, { status: 409 });
-    }
-    const fares = await client.query('DELETE FROM public.gia_co_so WHERE ma_tuyen=$1', [id]);
-    await client.query('DELETE FROM public.tuyen_duong WHERE ma_tuyen=$1', [id]);
-    await client.query('COMMIT');
-    return Response.json({ id, deletedFares: fares.rowCount ?? 0 });
-  } catch (error) {
-    if (client) await client.query('ROLLBACK');
-    if ((error as { code?: string }).code === "23503") {
-      return Response.json(
-        { message: "Tuyến đang được dữ liệu khác sử dụng. Không thể xóa." },
-        { status: 409 }
-      );
-    }
-    console.error("Không thể xóa tuyến đường:", error);
-    return Response.json({ message: "Không thể xóa tuyến đường." }, { status: 500 });
-  } finally { client?.release(); }
+  return Response.json(await deleteOperation('routes', new URL(request.url).searchParams.get('id')?.trim() ?? ''));
 }
 
 export const GET=adminHandler(handleGET);

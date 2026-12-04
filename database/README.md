@@ -57,9 +57,11 @@ Sau khi lưu chuyến xe thành công, giao diện mở trang giá vé với b�
 
 Không thêm tuyến có cùng cặp điểm đi và điểm đến với tuyến đã có, kể cả chiều ngược lại hoặc tuyến đang tạm ngưng. Giao diện và API đều kiểm tra; máy chủ tuần tự hóa việc lưu để chặn cả hai yêu cầu đồng thời. Khi đổi điểm đi/đến cũng không được trùng tuyến khác. Các tuyến cũ vẫn được giữ nguyên và có thể sửa thông tin mà không tạo thêm bản ghi.
 
+Khi thêm tuyến, chỉ cần chọn điểm đi và điểm đến là giao diện báo trùng ngay và lọc danh sách tuyến đã có để sửa/xóa. Không cần nhập khoảng cách hoặc thời gian mới thấy tuyến trùng. Cặp bến chưa có tuyến vẫn cần đầy đủ thông tin để lưu tuyến mới.
+
 Chạy `npm run test:routes` khi server đang chạy để kiểm tra trên máy; có thể đặt `TEST_BASE_URL` nếu dùng cổng khác 3000. Dữ liệu thử được dọn sau kiểm tra.
 
-Tuyến chưa có chuyến xe được phép xóa, kể cả khi đã có giá cơ sở. Xác nhận xóa có nêu rõ các giá cơ sở gắn với tuyến cũng bị xóa; máy chủ xóa cả hai trong một giao dịch. Tuyến có chuyến xe (kể cả chuyến đã hủy) bị chặn và thông báo mã chuyến đang dùng tuyến. Chuyến đã có vé, kể cả vé đã hủy, không được xóa để giữ lịch sử. Kiểm tra bằng `npm run test:route-delete` trên máy.
+Khi xóa tuyến, xe hoặc tài xế, máy chủ kiểm tra tất cả chuyến liên quan: chỉ cần có một đơn đặt vé (kể cả vé đã hủy) thì chặn toàn bộ thao tác và báo mã vé/chuyến đang sử dụng. Nếu chưa có đơn, được xóa các chuyến liên quan rồi xóa bản ghi cha; xóa tuyến sẽ xóa cả các giá cơ sở gắn với tuyến. Xóa xe hoặc tài xế giữ nguyên tuyến và bảng giá dùng chung. Xóa chuyến cũng chỉ được khi chưa có đơn. Mọi bước nằm trong một giao dịch, khóa ngoại vẫn được giữ nguyên. Xác nhận trên giao diện nêu rõ dữ liệu bị xóa. Kiểm tra bằng `npm run test:route-delete` trên máy.
 
 ## Thông tin cá nhân khách hàng
 

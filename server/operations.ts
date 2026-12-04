@@ -1,6 +1,8 @@
 import { db } from './db';
 import type { PoolClient } from 'pg';
 import { nextCode } from './codes';
+import { deleteOperation } from './operation-delete';
+import { errorResponse } from './http';
 
 type Kind = 'drivers' | 'vehicles' | 'trips';
 class InputError extends Error { constructor(message: string, public status = 400) { super(message); } }
@@ -81,13 +83,8 @@ export function operationsApi(kind: Kind) {
    } catch(e) { if(c) await c.query('ROLLBACK'); return fail(e); } finally { c?.release(); }
   },
   async DELETE(request: Request) {
-   const id=new URL(request.url).searchParams.get('id')?.trim();
-   if(!id||id.length>20) return Response.json({message:'Mã không hợp lệ.'},{status:400});
-   try { const result=await db.query('DELETE FROM public.'+cfg.table+' WHERE '+cfg.key+'=$1 RETURNING '+cfg.key,[id]); if(!result.rowCount) throw new InputError('Bản ghi không còn tồn tại.',404); return Response.json({id}); }
-   catch(e) {
-    if(kind==='trips'&&(e as {code?:string}).code==='23503') return Response.json({message:`Chuyến ${id} đã có vé (kể cả vé đã hủy). Không thể xóa để giữ lịch sử đặt vé.`},{status:409});
-    return fail(e);
-   }
+   try { return Response.json(await deleteOperation(kind,new URL(request.url).searchParams.get('id')?.trim()??'')); }
+   catch(e) { return errorResponse(e); }
   },
  };
 }

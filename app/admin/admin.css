@@ -243,7 +243,8 @@
 .ft-status { white-space: nowrap; }
 .ft-status.warn { background: #fff1d6; color: #8b4b0a; }
 .ft-notice.is-error, .ex-errors { background: #fff1f2; border-color: #fecdd3; color: #9f1239; }
-.ex-errors { border: 1px solid #fecdd3; border-radius: 8px; margin: 0 0 16px; padding: 10px 28px; list-style: disc; }
+.ex-errors { border: 1px solid #fecdd3; border-radius: 8px; margin: 0 0 16px; padding: 10px 14px; list-style: none; }
+.ft-table th.ft-number-center, .ft-table td.ft-number-center { text-align: center; }
 .ft-details { display: grid; grid-template-columns: max-content 1fr; gap: 8px 18px; margin-top: 16px; }
 .ft-details dt { color: var(--ft-muted); }
 .ft-details dd { font-weight: 600; }

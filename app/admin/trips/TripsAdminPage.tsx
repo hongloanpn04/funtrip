@@ -22,7 +22,7 @@ type Field = {
   placeholder?: string;
   options?: (form: Record<string, string>, data: Data) => Option[];
 };
-type Column = { key: string; label: string; render?: (row: Row, data: Data) => string };
+type Column = { key: string; label: string; align?: 'center'; render?: (row: Row, data: Data) => string };
 type TabConfig = {
   title: string; description: string;
   columns: Column[]; fields: Field[];
@@ -115,7 +115,7 @@ const tabs: Record<TabKey, TabConfig> = {
     description: "Quản lý biển số, loại xe, số ghế, số tầng và trạng thái hoạt động.",
     columns: [
       { key: "id", label: "Mã xe" }, { key: "plate", label: "Biển số" }, { key: "type", label: "Loại xe" },
-      { key: "capacity", label: "Số ghế" }, { key: "floors", label: "Số tầng" }, { key: "status", label: "Trạng thái" },
+      { key: "capacity", label: "Số ghế", align: 'center' }, { key: "floors", label: "Số tầng", align: 'center' }, { key: "status", label: "Trạng thái" },
     ],
     fields: [
       { key: "id", label: "Mã xe", placeholder: "X005" },
@@ -206,7 +206,13 @@ export default function TripsAdminPage({ activeTab }: { activeTab: TabKey }) {
   const formFields = config.fields.filter(field => field.key !== 'id' || editingId);
   const label = tripSections.find((section) => section.key === activeTab)!.label;
   const rows = data[activeTab];
+  const previousRoute = data.routes.find(route => route.id === editingId);
+  const duplicateRoutes = activeTab === 'routes' && modalOpen && form.from?.trim() && form.to?.trim()
+    && (!previousRoute || routePairKey(previousRoute.from, previousRoute.to) !== routePairKey(form.from, form.to))
+    ? data.routes.filter(route => route.id !== editingId && routePairKey(route.from, route.to) === routePairKey(form.from, form.to))
+    : [];
   const filteredRows = (() => {
+    if (duplicateRoutes.length) return duplicateRoutes;
     const kw = search.trim().toLocaleLowerCase("vi");
     if (!kw) return rows;
     return rows.filter((row) =>
@@ -230,6 +236,7 @@ export default function TripsAdminPage({ activeTab }: { activeTab: TabKey }) {
     setErrors([]); setModalOpen(true);
   }
   function setField(key: string, value: string) {
+    if (activeTab === 'routes' && (key === 'from' || key === 'to')) setErrors([]);
     if (activeTab === 'vehicles' && key === 'capacity' && value !== '') {
       const seats = Number(value);
       if (!Number.isFinite(seats)) return;
@@ -272,7 +279,7 @@ export default function TripsAdminPage({ activeTab }: { activeTab: TabKey }) {
         body: JSON.stringify({ ...next, ...(activeTab === 'trips' ? { depart: new Date(next.depart+':00+07:00').toISOString(), arrive: new Date(next.arrive+':00+07:00').toISOString() } : {}), originalId: editingId }),
       });
       const result = await response.json();
-      if (!response.ok) { setErrors([result.message ?? 'Không thể lưu dữ liệu.']); return; }
+      if (!response.ok) { setErrors([result.message ?? 'Không thể lưu dữ liệu.']); if (activeTab === 'routes' && response.status === 409) await refresh(); return; }
       await refresh();
       setSearch(''); setModalOpen(false);
       setNotice(null);
@@ -287,9 +294,12 @@ export default function TripsAdminPage({ activeTab }: { activeTab: TabKey }) {
   }
   async function remove(row: Row) {
     if (pending.current) return;
-    const confirmation = activeTab === 'routes'
-      ? `Bạn có chắc muốn xóa tuyến ${row.id}?\nCác cấu hình giá cơ sở gắn với tuyến cũng sẽ bị xóa. Tuyến đã có chuyến xe sẽ không được xóa.`
-      : 'Bạn có chắc muốn xóa ' + row.id + '?';
+    const related = activeTab === 'routes'
+      ? 'Các chuyến xe và cấu hình giá cơ sở gắn với tuyến cũng sẽ bị xóa.'
+      : activeTab === 'drivers' || activeTab === 'vehicles'
+        ? 'Các chuyến xe gắn với bản ghi này cũng sẽ bị xóa.'
+        : 'Chuyến xe sẽ bị xóa.';
+    const confirmation = `Bạn có chắc muốn xóa ${row.id}?\n${related}\nChỉ được xóa khi các chuyến liên quan chưa có đơn đặt vé. Đơn đã hủy vẫn được giữ lịch sử.`;
     if (!window.confirm(confirmation)) return;
     pending.current = true; setSaving(true);
     try {
@@ -359,10 +369,13 @@ export default function TripsAdminPage({ activeTab }: { activeTab: TabKey }) {
                     </label>
                   ))}
                 </div>
+                {duplicateRoutes.length > 0 && <div className="ft-notice is-error" role="alert">
+                  <div>{duplicateRouteMessage(duplicateRoutes.map(route => route.id).join(', '))} <a href="#operation-list">Xem tuyến đã có</a></div>
+                </div>}
                 {errors.length > 0 && <ul className="ex-errors" role="alert">{errors.map((m) => <li key={m}>{m}</li>)}</ul>}
                 <div className="ft-modal-actions">
                   <button type="button" className="ft-outline-button" disabled={saving} onClick={() => setModalOpen(false)}>Hủy</button>
-                  <button type="submit" className="ft-primary-button" disabled={saving}>{saving ? "Đang lưu..." : editingId ? "Lưu thay đổi" : "Lưu"}</button>
+                  <button type="submit" className="ft-primary-button" disabled={saving || duplicateRoutes.length > 0}>{saving ? "Đang lưu..." : editingId ? "Lưu thay đổi" : "Lưu"}</button>
                 </div>
               </form>
           </Editor>
@@ -372,7 +385,7 @@ export default function TripsAdminPage({ activeTab }: { activeTab: TabKey }) {
           <article className="ft-summary-card"><div className="ft-summary-icon blue">✓</div><div><span>Đang khai thác</span><strong>{rows.filter((r) => isUsable(r.status)).length}</strong></div></article>
         </section>
 
-        <section className="ft-data-panel">
+        <section id="operation-list" className="ft-data-panel">
           <div className="ft-panel-head">
             <h2>Danh sách {label.toLocaleLowerCase("vi")}</h2>
             <div className="ft-panel-actions">
@@ -380,6 +393,8 @@ export default function TripsAdminPage({ activeTab }: { activeTab: TabKey }) {
               <button className="ft-outline-button" onClick={() => setSearch("")}>Làm mới bộ lọc</button>
             </div>
           </div>
+
+          {duplicateRoutes.length > 0 && <p className="ft-notice" role="status">Đang hiển thị tuyến đã có cho cặp điểm đi – điểm đến bạn vừa chọn. Bạn có thể sửa hoặc xóa ở đây.</p>}
 
           {notice && (
             <div className={`ft-notice ${notice.ok ? "" : "is-error"}`} role="status">
@@ -391,12 +406,12 @@ export default function TripsAdminPage({ activeTab }: { activeTab: TabKey }) {
           <div className="ft-table-wrap">
             <table className="ft-table ft-responsive-table">
               <thead>
-                <tr>{config.columns.map((c) => <th key={c.key}>{c.label}</th>)}<th className="ft-actions-heading">Thao tác</th></tr>
+                <tr>{config.columns.map((c) => <th key={c.key} className={c.align === 'center' ? 'ft-number-center' : undefined}>{c.label}</th>)}<th className="ft-actions-heading">Thao tác</th></tr>
               </thead>
               <tbody>
                 {pagination.visible.map((row) => (
                   <tr key={row.id}>
-                    {config.columns.map((c) => <td key={c.key} data-label={c.label}>{cell(row, c)}</td>)}
+                    {config.columns.map((c) => <td key={c.key} data-label={c.label} className={c.align === 'center' ? 'ft-number-center' : undefined}>{cell(row, c)}</td>)}
                     <td data-label="Thao tác">
                       <div className="ft-row-actions">
                         <button disabled={saving} onClick={() => openEdit(row)}>Sửa</button>
