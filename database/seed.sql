@@ -209,4 +209,25 @@ FROM public.ve v
 WHERE v.ma_ve IN ('VE003','VE004','VE005','VE006','VE007','VE008','VE009','VE010','VE011','VE012','VE013','VE014','VE015','VE016','VE017','VE018','VE019','VE020','VE021','VE022','VE023','VE024','VE025','VE026','VE027','VE028','VE029','VE030','VE031','VE032','VE033','VE034','VE035','VE036','VE037','VE038','VE039','VE040','VE041','VE042','VE043','VE044','VE045','VE046','VE047','VE048','VE049','VE050')
 AND NOT EXISTS (SELECT 1 FROM public.nhat_ky_ve n WHERE n.ma_ve=v.ma_ve AND n.hanh_dong='Tạo vé' AND n.ma_nguoi_thao_tac='TK013');
 
+-- BEGIN DEMO ACCOUNT EMAILS
+-- Chỉ bổ sung email mẫu cho đúng tài khoản mẫu đang thiếu; không thay email người dùng đã cập nhật.
+WITH samples(id, name, phone, email) AS (VALUES
+  ('TK001', 'Nguyễn Minh Anh', '0901234560', 'nguyenminhanh@example.com'),
+  ('TK004', 'Trần Thanh Duy', '0987654321', 'tranthanhduy@example.com'),
+  ('TK005', 'Nguyễn Ngọc Mai', '0881000001', 'nguyenngocmai@example.com'),
+  ('TK006', 'Trần Minh Khang', '0881000002', 'tranminhkhang@example.com'),
+  ('TK007', 'Lê Thu Hà', '0881000003', 'lethuha@example.com'),
+  ('TK008', 'Phạm Quốc Huy', '0881000004', 'phamquochuy@example.com'),
+  ('TK009', 'Võ Bảo Ngọc', '0881000005', 'vobaongoc@example.com'),
+  ('TK010', 'Đặng Thanh Tâm', '0881000006', 'dangthanhtam@example.com'),
+  ('TK011', 'Bùi Anh Thư', '0881000007', 'buianhthu@example.com'),
+  ('TK012', 'Đỗ Gia Bảo', '0881000008', 'dogiabao@example.com'),
+  ('TK013', 'Lê Quản Trị', '0881000099', 'lequantri@example.com')
+)
+UPDATE public.tai_khoan AS a SET email=s.email FROM samples s
+WHERE a.ma_tai_khoan=s.id AND a.ho_ten=s.name AND a.so_dien_thoai=s.phone
+  AND nullif(btrim(a.email),'') IS NULL
+RETURNING a.ma_tai_khoan;
+-- END DEMO ACCOUNT EMAILS
+
 COMMIT;

@@ -17,6 +17,8 @@ Nếu chạy bằng pgAdmin: chạy `schema.sql` trước, rồi `seed.sql`. Dat
 
 Với database đã có: npm run db:setup chỉ thêm cấu trúc còn thiếu, không đặt lại mật khẩu đã có. Dữ liệu mẫu dùng ON CONFLICT DO NOTHING, không ghi đè bản ghi trùng.
 
+`seed.sql` bổ sung email mẫu `@example.com` cho 11 tài khoản mặc định còn thiếu email khi mã, tên và số điện thoại vẫn khớp dữ liệu mẫu. Email đã có được giữ nguyên. Các địa chỉ này dùng để thử giao diện; người dùng thay bằng email thật trong Thông tin cá nhân khi cần.
+
 Các API quản trị yêu cầu phiên đăng nhập quản trị viên. Khách hàng chỉ được đọc và hủy vé chưa thanh toán của chính mình. Phiên lưu trong cookie HttpOnly; thay mật khẩu hoặc khóa tài khoản sẽ thu hồi các phiên của tài khoản đó.
 
 Giá đặt vé khách hàng được tính tại máy chủ: giá cơ sở theo tuyến/loại xe/ghế + phụ thu cao nhất theo ngày đi - giảm giá. Giảm phần trăm tính trên giá cơ sở cộng phụ thu. Điều kiện số tiền tối thiểu sử dụng trường Giá trị đơn tối thiểu, không suy diễn từ phần mô tả. Số lượt mã giảm giá tính trên vé chưa hủy. Vé lưu các giá trị đã chốt để cấu hình mới không đổi vé cũ.
@@ -56,6 +58,8 @@ Sau khi lưu chuyến xe thành công, giao diện mở trang giá vé với b�
 Không thêm tuyến có cùng cặp điểm đi và điểm đến với tuyến đã có, kể cả chiều ngược lại hoặc tuyến đang tạm ngưng. Giao diện và API đều kiểm tra; máy chủ tuần tự hóa việc lưu để chặn cả hai yêu cầu đồng thời. Khi đổi điểm đi/đến cũng không được trùng tuyến khác. Các tuyến cũ vẫn được giữ nguyên và có thể sửa thông tin mà không tạo thêm bản ghi.
 
 Chạy `npm run test:routes` khi server đang chạy để kiểm tra trên máy; có thể đặt `TEST_BASE_URL` nếu dùng cổng khác 3000. Dữ liệu thử được dọn sau kiểm tra.
+
+Tuyến chưa có chuyến xe được phép xóa, kể cả khi đã có giá cơ sở. Xác nhận xóa có nêu rõ các giá cơ sở gắn với tuyến cũng bị xóa; máy chủ xóa cả hai trong một giao dịch. Tuyến có chuyến xe (kể cả chuyến đã hủy) bị chặn và thông báo mã chuyến đang dùng tuyến. Chuyến đã có vé, kể cả vé đã hủy, không được xóa để giữ lịch sử. Kiểm tra bằng `npm run test:route-delete` trên máy.
 
 ## Thông tin cá nhân khách hàng
 

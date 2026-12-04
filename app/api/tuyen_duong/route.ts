@@ -206,25 +206,36 @@ async function handleDELETE(request: Request) {
   if (!id || id.length > 20) {
     return Response.json({ message: "Mã tuyến không hợp lệ." }, { status: 400 });
   }
+  let client: PoolClient | undefined;
   try {
-    const result = await db.query(
-      "DELETE FROM public.tuyen_duong WHERE ma_tuyen = $1 RETURNING ma_tuyen",
-      [id]
-    );
-    if (!result.rowCount) {
+    client = await db.connect();
+    await client.query('BEGIN');
+    await client.query('LOCK TABLE public.tuyen_duong IN SHARE ROW EXCLUSIVE MODE');
+    const route = await client.query('SELECT ma_tuyen FROM public.tuyen_duong WHERE ma_tuyen=$1 FOR UPDATE', [id]);
+    if (!route.rowCount) {
+      await client.query('ROLLBACK');
       return Response.json({ message: "Tuyến đường không còn tồn tại." }, { status: 404 });
     }
-    return Response.json({ id });
+    const used = await client.query('SELECT ma_chuyen FROM public.chuyen_xe WHERE ma_tuyen=$1 ORDER BY ma_chuyen LIMIT 1', [id]);
+    if (used.rowCount) {
+      await client.query('ROLLBACK');
+      return Response.json({ message: `Tuyến ${id} đã có chuyến xe ${used.rows[0].ma_chuyen}. Không thể xóa.` }, { status: 409 });
+    }
+    const fares = await client.query('DELETE FROM public.gia_co_so WHERE ma_tuyen=$1', [id]);
+    await client.query('DELETE FROM public.tuyen_duong WHERE ma_tuyen=$1', [id]);
+    await client.query('COMMIT');
+    return Response.json({ id, deletedFares: fares.rowCount ?? 0 });
   } catch (error) {
+    if (client) await client.query('ROLLBACK');
     if ((error as { code?: string }).code === "23503") {
       return Response.json(
-        { message: "Tuyến đang được sử dụng trong chuyến xe hoặc giá cơ sở. Không thể xóa." },
+        { message: "Tuyến đang được dữ liệu khác sử dụng. Không thể xóa." },
         { status: 409 }
       );
     }
     console.error("Không thể xóa tuyến đường:", error);
     return Response.json({ message: "Không thể xóa tuyến đường." }, { status: 500 });
-  }
+  } finally { client?.release(); }
 }
 
 export const GET=adminHandler(handleGET);

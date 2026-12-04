@@ -287,7 +287,10 @@ export default function TripsAdminPage({ activeTab }: { activeTab: TabKey }) {
   }
   async function remove(row: Row) {
     if (pending.current) return;
-    if (!window.confirm('Bạn có chắc muốn xóa ' + row.id + '?')) return;
+    const confirmation = activeTab === 'routes'
+      ? `Bạn có chắc muốn xóa tuyến ${row.id}?\nCác cấu hình giá cơ sở gắn với tuyến cũng sẽ bị xóa. Tuyến đã có chuyến xe sẽ không được xóa.`
+      : 'Bạn có chắc muốn xóa ' + row.id + '?';
+    if (!window.confirm(confirmation)) return;
     pending.current = true; setSaving(true);
     try {
       const response = await fetch(endpoints[activeTab] + '?id=' + encodeURIComponent(row.id), { method: 'DELETE' });
