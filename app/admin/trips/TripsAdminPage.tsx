@@ -9,6 +9,7 @@ import { tripSections } from '../_lib/trip-navigation';
 import { useAdmin } from '../_lib/store';
 import CityCombobox from '../_components/CityCombobox';
 import DateTime24 from '../_components/DateTime24';
+import { duplicateRouteMessage, farePairKey as routePairKey } from '@/lib/fare-routes';
 
 const endpoints: Record<TabKey, string> = {
   routes: '/api/tuyen_duong', drivers: '/api/tai_xe', vehicles: '/api/phuong_tien', trips: '/api/chuyen_xe',
@@ -145,6 +146,14 @@ function validate(tab: TabKey, form: Record<string, string>, editingId: string |
 
   if (tab === "routes") {
     if (v("from") && v("to") && v("from").toLowerCase() === v("to").toLowerCase()) errs.push("Điểm đi và điểm đến không được trùng nhau.");
+    if (v("from") && v("to")) {
+      const previous = data.routes.find(route => route.id === editingId);
+      const pair = routePairKey(v("from"), v("to"));
+      if (!previous || routePairKey(previous.from, previous.to) !== pair) {
+        const duplicate = data.routes.find(route => route.id !== editingId && routePairKey(route.from, route.to) === pair);
+        if (duplicate) errs.push(duplicateRouteMessage(duplicate.id));
+      }
+    }
     if (v("distance") && !(Number(v("distance")) > 0)) errs.push("Khoảng cách phải là số lớn hơn 0.");
     if (v("duration") && (!Number.isFinite(Number(v("duration"))) || Math.round(Number(v("duration")) * 60) < 1)) errs.push("Thời gian dự kiến phải là số giờ dương hợp lệ.");
   }

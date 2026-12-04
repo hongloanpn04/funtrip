@@ -10,7 +10,9 @@
     "db:setup": "node scripts/setup-database.mjs",
     "test:database": "node scripts/test-database.mjs",
     "test:unified": "node scripts/test-unified.mjs",
-    "test:fares": "node scripts/test-fares.mjs"
+    "test:fares": "node scripts/test-fares.mjs",
+    "test:routes": "node scripts/test-routes.mjs",
+    "test:profile": "node scripts/test-profile.mjs"
   },
   "dependencies": {
     "jsqr": "1.4.0",

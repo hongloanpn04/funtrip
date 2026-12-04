@@ -1,0 +1,79 @@
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { randomInt, randomUUID } from 'node:crypto';
+
+const require = createRequire(import.meta.url);
+require('@next/env').loadEnvConfig(process.cwd());
+const base = process.env.TEST_BASE_URL ?? 'http://localhost:3000';
+const local = host => ['localhost', '127.0.0.1', '::1', '[::1]'].includes(host);
+assert.ok(local(new URL(base).hostname), 'Use a local test server.');
+assert.ok(!process.env.DATABASE_URL?.trim() && local(process.env.PGHOST ?? 'localhost'), 'Use local PostgreSQL only.');
+const { Pool } = require('pg'), db = new Pool(), accounts = [], cookies = [];
+const tag = randomUUID().slice(0, 8), phone = () => '09' + String(randomInt(0, 100000000)).padStart(8, '0');
+async function api(path, body, cookie = '', expected = 200, method = 'POST', extraHeaders = {}) {
+  const response = await fetch(base + path, { method, headers: { 'Content-Type': 'application/json', ...(cookie ? { cookie } : {}), ...extraHeaders }, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) });
+  const data = await response.json();
+  assert.equal(response.status, expected, path + ': ' + JSON.stringify(data));
+  return { data, cookie: response.headers.get('set-cookie')?.split(';')[0] };
+}
+try {
+  for (let i = 0; i < 2; i++) {
+    const username = 'profile-' + tag + i;
+    const result = await api('/api/auth/register', { username, name: 'Khách kiểm tra ' + i, phone: phone(), email: username + '@example.test', password: 'ProfileTest123!' }, '', 201);
+    const account = (await db.query('SELECT * FROM public.tai_khoan WHERE ten_dang_nhap=$1', [username])).rows[0];
+    accounts.push(account); cookies.push(result.cookie);
+  }
+  const profile = { name: 'Tên đã cập nhật', phone: phone(), email: 'updated-' + tag + '@example.test' };
+  await api('/api/customer/profile', profile, '', 401, 'PUT');
+  await api('/api/customer/profile', profile, cookies[0], 403, 'PUT', { origin: 'https://other.example.test' });
+  for (const invalid of [{ ...profile, name: ' ' }, { ...profile, phone: '12345' }, { ...profile, email: 'not-an-email' }, null]) await api('/api/customer/profile', invalid, cookies[0], 400, 'PUT');
+  let result = (await api('/api/customer/profile', { ...profile, phone: accounts[1].so_dien_thoai }, cookies[0], 409, 'PUT')).data;
+  assert.match(result.message, /Số điện thoại/);
+  result = (await api('/api/customer/profile', { ...profile, email: accounts[1].email.toUpperCase() }, cookies[0], 409, 'PUT')).data;
+  assert.match(result.message, /Email/);
+  const updated = (await api('/api/customer/profile', { ...profile, name: '  ' + profile.name + '  ', email: profile.email.toUpperCase(), id: accounts[1].ma_tai_khoan, role: 'Quản trị viên', username: 'changed', password: 'Changed123!' }, cookies[0], 200, 'PUT')).data.user;
+  assert.equal(updated.id, accounts[0].ma_tai_khoan);
+  for (const field of ['name', 'phone', 'email']) assert.equal(updated[field], profile[field]);
+  const saved = (await db.query('SELECT * FROM public.tai_khoan WHERE ma_tai_khoan=$1', [accounts[0].ma_tai_khoan])).rows[0];
+  for (const field of ['vai_tro', 'ten_dang_nhap', 'mat_khau_hash', 'da_khoa']) assert.equal(saved[field], accounts[0][field]);
+  assert.deepEqual((await db.query('SELECT * FROM public.tai_khoan WHERE ma_tai_khoan=$1', [accounts[1].ma_tai_khoan])).rows[0], accounts[1]);
+  const me = (await api('/api/auth/me', undefined, cookies[0], 200, 'GET')).data.user;
+  assert.equal(me.name, profile.name);
+  for (const username of [profile.phone, profile.email]) await api('/api/auth/login', { username, password: 'ProfileTest123!' });
+  const catalogue = (await api('/api/catalogue', undefined, '', 200, 'GET')).data;
+  let trip, seats;
+  for (const candidate of catalogue.trips) {
+    const vehicle = catalogue.vehicles.find(v => v.id === candidate.vehicle), floor = Math.ceil(Number(vehicle.capacity) / Number(vehicle.floors));
+    const available = Array.from({ length: Number(vehicle.capacity) }, (_, i) => (Number(vehicle.floors) > 1 ? (i < floor ? 'A' : 'B') : '') + String(i % floor + 1).padStart(2, '0')).filter(seat => !catalogue.occupied.some(o => o.trip === candidate.id && o.seat === seat));
+    if (available.length > 1) { trip = candidate; seats = available.slice(0, 2); break; }
+  }
+  assert.ok(trip, 'Need a future priced local trip with two seats.');
+  const quote = (await api('/api/bookings', { action: 'quote', trip: trip.id, seats: [seats[0]] }, cookies[0])).data;
+  const payload = { action: 'book', trip: trip.id, seats: [seats[0]], expectedTotal: quote.total, name: 'Tên giả mạo', phone: '0901234567', email: 'fake@example.test' };
+  const booked = (await api('/api/bookings', payload, cookies[0], 201)).data.tickets[0];
+  const first = (await db.query('SELECT ten_hanh_khach,so_dien_thoai,ghi_chu FROM public.ve WHERE ma_ve=$1', [booked.id])).rows[0];
+  assert.deepEqual(first, { ten_hanh_khach: profile.name, so_dien_thoai: profile.phone, ghi_chu: 'Email liên hệ: ' + profile.email });
+  const next = { name: 'Tên cập nhật lần hai', phone: phone(), email: 'next-' + tag + '@example.test' };
+  await api('/api/customer/profile', next, cookies[0], 200, 'PUT');
+  assert.deepEqual((await db.query('SELECT ten_hanh_khach,so_dien_thoai,ghi_chu FROM public.ve WHERE ma_ve=$1', [booked.id])).rows[0], first, 'Existing tickets keep their booking details.');
+  const second = (await api('/api/customer', { action: 'create', ticket: { trip: trip.id, seat: seats[1], name: 'Tên giả', phone: '0901234567' } }, cookies[0], 201)).data;
+  const newTicket = (await db.query('SELECT ten_hanh_khach,so_dien_thoai FROM public.ve WHERE ma_ve=$1', [second.id])).rows[0];
+  assert.deepEqual(newTicket, { ten_hanh_khach: next.name, so_dien_thoai: next.phone });
+  await db.query("UPDATE public.tai_khoan SET vai_tro='Quản trị viên' WHERE ma_tai_khoan=$1", [accounts[0].ma_tai_khoan]);
+  await api('/api/customer/profile', profile, cookies[0], 403, 'PUT');
+  console.log('PASS: own profile editable; validation and duplicate email/phone errors; auth/origin protection; other account, role, username and password preserved; booking uses stored profile despite forged fields; existing tickets preserved.');
+} finally {
+  const ids = accounts.map(a => a.ma_tai_khoan);
+  try {
+    if (ids.length) {
+      const tickets = (await db.query('SELECT ma_ve FROM public.ve WHERE ma_khach_hang=ANY($1::text[])', [ids])).rows.map(t => t.ma_ve);
+      if (tickets.length) {
+        await db.query('DELETE FROM public.thanh_toan WHERE ma_ve=ANY($1::text[])', [tickets]);
+        await db.query('DELETE FROM public.nhat_ky_ve WHERE ma_ve=ANY($1::text[])', [tickets]);
+        await db.query('DELETE FROM public.ve WHERE ma_ve=ANY($1::text[])', [tickets]);
+      }
+      await db.query('DELETE FROM public.phien_dang_nhap WHERE ma_tai_khoan=ANY($1::text[])', [ids]);
+      await db.query('DELETE FROM public.tai_khoan WHERE ma_tai_khoan=ANY($1::text[])', [ids]);
+    }
+  } finally { await db.end(); }
+}

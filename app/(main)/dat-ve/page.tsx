@@ -8,6 +8,7 @@ import { useSearchParams, useRouter } from "next/navigation";
 import { useCatalogue, today } from '../useCatalogue';
 import { seatCodesByFloor } from '../../admin/_lib/operations';
 import styles from "./datVe.module.css";
+import type { User } from '@/server/auth';
 
 
 interface SeatItem {
@@ -49,9 +50,24 @@ function SeatBookingContent() {
   const [seatWarning, setSeatWarning] = useState("");
 
   // Thông tin hành khách
-  const [fullName, setFullName] = useState("");
-  const [phone, setPhone] = useState("");
-  const [email, setEmail] = useState("");
+  const [account, setAccount] = useState<User | null>(null);
+  const [accountError, setAccountError] = useState('');
+  const fullName = account?.name ?? '', phone = account?.phone ?? '', email = account?.email ?? '';
+  useEffect(() => {
+    const controller = new AbortController();
+    async function loadAccount() {
+      try {
+        const response = await fetch('/api/auth/me', { cache: 'no-store', signal: controller.signal });
+        const result = await response.json();
+        if (!response.ok) throw Error(result.message ?? 'Không thể tải thông tin tài khoản.');
+        if (!result.user) { router.replace('/login?next=' + encodeURIComponent('/dat-ve?tripId=' + tripId)); return; }
+        setAccount(result.user); setAccountError('');
+      } catch (e) { if (!controller.signal.aborted) setAccountError(e instanceof Error ? e.message : 'Không thể tải thông tin tài khoản.'); }
+    }
+    void loadAccount();
+    window.addEventListener('focus', loadAccount);
+    return () => { controller.abort(); window.removeEventListener('focus', loadAccount); };
+  }, [router, tripId]);
   const [agreedTerms, setAgreedTerms] = useState(true);
   const [formError, setFormError] = useState("");
   const [pricingError, setPricingError] = useState("");
@@ -105,15 +121,15 @@ function SeatBookingContent() {
       return;
     }
     if (!fullName.trim()) {
-      setFormError("Vui lòng nhập họ và tên hành khách.");
+      setFormError("Vui lòng cập nhật họ và tên trong Thông tin cá nhân.");
       return;
     }
     if (!/^0\d{9}$/.test(phone.trim())) {
-      setFormError("Vui lòng nhập số điện thoại hợp lệ gồm 10 chữ số.");
+      setFormError("Vui lòng cập nhật số điện thoại hợp lệ trong Thông tin cá nhân.");
       return;
     }
     if (!email.trim() || !email.includes("@")) {
-      setFormError("Vui lòng nhập địa chỉ email liên hệ.");
+      setFormError("Vui lòng cập nhật email trong Thông tin cá nhân.");
       return;
     }
     if (!agreedTerms) {
@@ -124,7 +140,7 @@ function SeatBookingContent() {
     if(!price){setFormError('Vui lòng đợi tính giá vé.');return;}
     pending.current=true;setSaving(true);
     try {
-      const response=await fetch('/api/bookings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'book',trip:tripId,seats:selectedSeats,name:fullName.trim(),phone:phone.trim(),email:email.trim(),voucher:appliedVoucher,expectedTotal:price.total})});
+      const response=await fetch('/api/bookings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'book',trip:tripId,seats:selectedSeats,voucher:appliedVoucher,expectedTotal:price.total})});
       const result=await response.json();
       if(response.status===401){router.push('/login?next='+encodeURIComponent('/dat-ve?tripId='+tripId));return;}
       if(!response.ok)throw Error(result.message);
@@ -275,34 +291,37 @@ function SeatBookingContent() {
                 </button>
               </div>
 
-              {(formError || pricingError) && (
-                <div className={styles.errorAlert} role="alert">{formError || pricingError}</div>
+              <p className={styles.accountNote}>Thông tin lấy từ tài khoản. <Link href="/thong-tin-ca-nhan" prefetch={false}>Chỉnh sửa thông tin cá nhân</Link></p>
+              {(formError || pricingError || accountError) && (
+                <div className={styles.errorAlert} role="alert">{formError || pricingError || accountError}</div>
               )}
 
               <form onSubmit={handleConfirmBooking} className={styles.customerForm}>
                 <div className={styles.formRowTwoCols}>
                   <div className={styles.fieldGroup}>
-                    <label className={styles.fieldLabel}>
+                    <label htmlFor="booking-name" className={styles.fieldLabel}>
                       Họ và tên <span className={styles.requiredStar}>*</span>
                     </label>
                     <input
+                      id="booking-name"
                       type="text"
-                      placeholder="Nhập họ và tên người đi"
+                      readOnly
+                      placeholder={account ? "Chưa cập nhật" : "Đang tải thông tin…"}
                       value={fullName}
-                      onChange={(e) => { setFullName(e.target.value); setFormError(""); }}
                       className={styles.textInput}
                     />
                   </div>
 
                   <div className={styles.fieldGroup}>
-                    <label className={styles.fieldLabel}>
+                    <label htmlFor="booking-phone" className={styles.fieldLabel}>
                       Số điện thoại <span className={styles.requiredStar}>*</span>
                     </label>
                     <input
+                      id="booking-phone"
                       type="tel"
-                      placeholder="Nhập số điện thoại nhận mã vé"
+                      readOnly
+                      placeholder={account ? "Chưa cập nhật" : "Đang tải thông tin…"}
                       value={phone}
-                      onChange={(e) => { setPhone(e.target.value); setFormError(""); }}
                       className={styles.textInput}
                     />
                   </div>
@@ -310,14 +329,15 @@ function SeatBookingContent() {
 
                 <div className={styles.formRowTwoCols}>
                   <div className={styles.fieldGroup}>
-                    <label className={styles.fieldLabel}>
+                    <label htmlFor="booking-email" className={styles.fieldLabel}>
                       Email liên hệ <span className={styles.requiredStar}>*</span>
                     </label>
                     <input
+                      id="booking-email"
                       type="email"
-                      placeholder="Nhập email liên hệ"
+                      readOnly
+                      placeholder={account ? "Chưa cập nhật" : "Đang tải thông tin…"}
                       value={email}
-                      onChange={(e) => { setEmail(e.target.value); setFormError(""); }}
                       className={styles.textInput}
                     />
                   </div>
@@ -359,7 +379,7 @@ function SeatBookingContent() {
                     <strong>{grandTotal.toLocaleString("vi-VN")}đ</strong>
                   </div>
 
-                  <button type="submit" disabled={saving || !price || !selectedSeats.length} className={styles.paySubmitBtn}>
+                  <button type="submit" disabled={saving || !account || !!accountError || !price || !selectedSeats.length} className={styles.paySubmitBtn}>
                     {saving ? 'Đang đặt vé...' : 'Thanh toán'}
                   </button>
                 </div>

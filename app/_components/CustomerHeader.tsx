@@ -22,7 +22,7 @@ const navigation = [
   {href:'/#khuyen-mai',label:'KHUYẾN MÃI',id:'promotions'},
   {href:'/ve-cua-toi',label:'VÉ CỦA TÔI',id:'tickets'},
 ];
-export function CustomerNav({active}:{active:'home'|'schedule'|'tickets'}) {
+export function CustomerNav({active}:{active:'home'|'schedule'|'tickets'|'profile'}) {
   return <nav className={styles.navMenu} aria-label="Điều hướng chính">
     {navigation.map(item => {
       const className = styles.navItem + (item.id === active ? ' ' + styles.navItemActive : '');

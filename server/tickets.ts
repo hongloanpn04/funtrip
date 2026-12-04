@@ -45,7 +45,7 @@ export async function mutateTicket(user:User,body:Record<string,unknown>,custome
    const next=(await c.query("SELECT coalesce(max(substring(ma_ve from '^VE([0-9]+)$')::numeric),0)+1 AS next FROM public.ve")).rows[0].next;
    id='VE'+String(next).padStart(3,'0');
   } else id=text(v.id,30).toUpperCase();
-  const name=text(v.name),phone=text(v.phone,10),trip=text(v.trip,20),seat=text(v.seat,10);
+  const name=text(customer?user.name:v.name),phone=text(customer?user.phone:v.phone,10),trip=text(v.trip,20),seat=text(v.seat,10);
   if(!/^0[0-9]{9}$/.test(phone))throw new ApiError('Số điện thoại không hợp lệ.');
   // Both manual issuance and customer booking validate the actual trip and seat.
   const q=await quote(c,trip,seat,automatic?String(body.voucher??'').trim():'');

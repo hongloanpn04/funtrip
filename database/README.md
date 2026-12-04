@@ -50,3 +50,15 @@ Các giá riêng theo chiều đã tồn tại từ trước được giữ nguy
 Kiểm tra quy tắc giá trên máy: chạy server rồi chạy `npm run test:fares` (mặc định cổng 3000, có thể đổi bằng `TEST_BASE_URL`). Bài kiểm tra tự dọn dữ liệu thử và không chạy với kết nối PostgreSQL online.
 
 Sau khi lưu chuyến xe thành công, giao diện mở trang giá vé với bộ lọc tuyến và loại xe của chuyến đó. Bộ lọc hiển thị các giá đã có cho cả hai chiều; không tự tạo cấu hình giá. Khi chưa có giá, nút Thêm giá cơ sở chỉ điền sẵn tuyến và loại xe, còn số tiền do quản trị viên nhập.
+
+## Chặn tuyến đường trùng
+
+Không thêm tuyến có cùng cặp điểm đi và điểm đến với tuyến đã có, kể cả chiều ngược lại hoặc tuyến đang tạm ngưng. Giao diện và API đều kiểm tra; máy chủ tuần tự hóa việc lưu để chặn cả hai yêu cầu đồng thời. Khi đổi điểm đi/đến cũng không được trùng tuyến khác. Các tuyến cũ vẫn được giữ nguyên và có thể sửa thông tin mà không tạo thêm bản ghi.
+
+Chạy `npm run test:routes` khi server đang chạy để kiểm tra trên máy; có thể đặt `TEST_BASE_URL` nếu dùng cổng khác 3000. Dữ liệu thử được dọn sau kiểm tra.
+
+## Thông tin cá nhân khách hàng
+
+Khách hàng sửa tên, số điện thoại và email tại `/thong-tin-ca-nhan`. API chỉ sửa tài khoản đang đăng nhập; ràng buộc hiện có chặn số điện thoại hoặc email trùng. Không thêm bảng hay cột.
+
+Trang đặt vé hiển thị thông tin tài khoản ở chế độ chỉ đọc. Máy chủ lấy thông tin từ tài khoản khi tạo vé; thay đổi hồ sơ không sửa lại vé đã đặt. Chạy `npm run test:profile` với máy chủ và PostgreSQL cục bộ để kiểm tra.

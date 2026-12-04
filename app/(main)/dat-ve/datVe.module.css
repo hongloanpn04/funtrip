@@ -337,6 +337,10 @@
   box-shadow: 0 0 0 3px rgba(29, 86, 184, 0.12);
 }
 
+.textInput[readonly] { color: #304669; background: #f2f6fc; }
+.accountNote { margin: 0 0 16px; color: #617693; font-size: 14px; }
+.accountNote a { color: #2454a3; text-decoration: underline; }
+
 .termsCheckboxRow {
   display: flex;
   align-items: center;

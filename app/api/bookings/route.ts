@@ -31,12 +31,12 @@ export async function POST(request: Request) {
       }
       if (body.action !== 'book') throw new ApiError('Thao tác không hợp lệ.');
       if (Number(body.expectedTotal) !== total) throw new ApiError('Giá vé đã thay đổi. Vui lòng kiểm tra lại.', 409);
-      const email = String(body.email ?? '').trim();
-      if(email && !/^\S+@\S+\.\S+$/.test(email)) throw new ApiError('Email không hợp lệ.');
+      const email = String(user.email ?? '').trim();
+      if(!/^\S+@\S+\.\S+$/.test(email)) throw new ApiError('Vui lòng cập nhật email trong Thông tin cá nhân trước khi đặt vé.');
       const config = paymentConfig();
       const tickets = [];
       for (let i=0; i<seats.length; i++) {
-        const ticket = await mutateTicket(user, { action: 'create', voucher, expectedTotal: prices[i].total, ticket: { trip, seat: seats[i], name: body.name, phone: body.phone } }, true, c);
+        const ticket = await mutateTicket(user, { action: 'create', voucher, expectedTotal: prices[i].total, ticket: { trip, seat: seats[i] } }, true, c);
         if(email) await c.query('UPDATE public.ve SET ghi_chu=$2 WHERE ma_ve=$1',[ticket.id,'Email liên hệ: '+email.slice(0,200)]);
         if (Number(ticket.price) <= 0) throw new ApiError('Vé không có số tiền cần thanh toán QR.');
         await c.query('INSERT INTO public.thanh_toan(ma_ve,ma_thanh_toan,so_tien,ngan_hang,so_tai_khoan,ten_chu_tai_khoan) VALUES($1,$2,$3,$4,$5,$6)', [ticket.id,'FT'+String(randomInt(100000000000,1000000000000)),ticket.price,config.bank,config.account,config.name]);

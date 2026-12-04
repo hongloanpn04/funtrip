@@ -1,0 +1,17 @@
+.main { max-width: 720px; margin: 0 auto; padding: 28px 16px 48px; }
+.card { padding: 28px; background: #fff; border: 1px solid #d8e4f5; border-radius: 20px; box-shadow: 0 8px 28px #14376d08; }
+.card h1 { margin: 0; color: #102a56; font-size: clamp(24px, 4vw, 30px); }
+.description { margin: 8px 0 24px; color: #617693; }
+.form, .fields { display: grid; gap: 20px; }
+.fields { padding: 0; margin: 0; border: 0; min-width: 0; }
+.fields label { display: grid; gap: 8px; color: #14376d; font-weight: 700; }
+.fields input { width: 100%; box-sizing: border-box; min-height: 46px; padding: 10px 14px; border: 1px solid #bfcee6; border-radius: 10px; font: inherit; font-weight: 400; font-size: 16px; color: #152943; background: #f8fbff; }
+.fields input:focus-visible { outline: 3px solid #bfdbfe; border-color: #2563eb; }
+.actions { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
+.actions a { color: #2454a3; text-decoration: underline; }
+.actions button { min-height: 46px; padding: 10px 22px; border: 0; border-radius: 10px; font: inherit; font-weight: 700; background: #214cce; color: #fff; cursor: pointer; }
+.actions button:disabled { opacity: .65; cursor: wait; }
+.error, .success { margin: 0; padding: 12px 14px; border-radius: 10px; overflow-wrap: anywhere; }
+.error { color: #b91c1c; background: #fff1f2; }
+.success { color: #166534; background: #ecfdf3; }
+@media (max-width: 600px) { .main { padding: 20px 12px 32px; } .card { padding: 20px 18px; } }

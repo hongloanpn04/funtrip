@@ -1,6 +1,5 @@
 "use client";
 import {CustomerTopbar, CustomerNav} from "../_components/CustomerHeader";
-import CustomerTickets from '../_components/CustomerTickets';
 
 import React, { useState, useEffect } from "react";
 import Image from "next/image";
@@ -303,7 +302,6 @@ export default function HomePage() {
       <main className={styles.mainContainer}>
         {catalogueError && <p className="ft-public-alert" role="alert">{catalogueError}</p>}
         {loading && <p role="status">Đang tải lịch trình...</p>}
-        <CustomerTickets compact/>
         <div className={styles.promoBanner}>
           {BANNER_IMAGE ? (
             <Image width={1672} height={941} sizes="(max-width: 1160px) 100vw, 1120px" loading="eager" fetchPriority="high"

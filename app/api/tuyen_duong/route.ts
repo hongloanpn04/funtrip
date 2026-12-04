@@ -2,6 +2,19 @@ import { adminHandler } from '@/server/auth';
 import { db } from "@/server/db";
 import type { PoolClient } from 'pg';
 import { nextCode } from '@/server/codes';
+import { duplicateRouteMessage, farePairKey as routePairKey } from '@/lib/fare-routes';
+
+async function findDuplicate(client: PoolClient, from: string, to: string, excludingId = '') {
+  const { rows } = await client.query(
+    `SELECT ma_tuyen FROM public.tuyen_duong
+     WHERE ma_tuyen<>$3 AND (
+       (lower(btrim(diem_di))=lower(btrim($1)) AND lower(btrim(diem_den))=lower(btrim($2))) OR
+       (lower(btrim(diem_di))=lower(btrim($2)) AND lower(btrim(diem_den))=lower(btrim($1)))
+     ) ORDER BY ma_tuyen LIMIT 1`,
+    [from, to, excludingId],
+  );
+  return rows[0] as { ma_tuyen: string } | undefined;
+}
 
 async function handleGET() {
   try {
@@ -42,7 +55,7 @@ async function handlePOST(request: Request) {
     const status = String(body.status ?? "Đang hoạt động");
 
     if (
-      !name || !from || !to ||
+      !name || !from || !to || from.toLowerCase() === to.toLowerCase() ||
       !Number.isFinite(distance) || distance <= 0 ||
       !Number.isInteger(duration) || duration <= 0 ||
       !["Đang hoạt động", "Tạm ngưng"].includes(status)
@@ -56,6 +69,11 @@ async function handlePOST(request: Request) {
     client = await db.connect();
     await client.query('BEGIN');
     await client.query('LOCK TABLE public.tuyen_duong IN SHARE ROW EXCLUSIVE MODE');
+    const duplicate = await findDuplicate(client, from, to);
+    if (duplicate) {
+      await client.query('ROLLBACK');
+      return Response.json({ message: duplicateRouteMessage(duplicate.ma_tuyen) }, { status: 409 });
+    }
     const id = await nextCode(client, 'routes');
     const { rows } = await client.query(
       `INSERT INTO public.tuyen_duong (
@@ -97,6 +115,7 @@ async function handlePOST(request: Request) {
 }
 
 async function handlePUT(request: Request) {
+  let client: PoolClient | undefined;
   try {
     const body = await request.json();
 
@@ -111,7 +130,7 @@ async function handlePUT(request: Request) {
 
     if (
       !originalId || id !== originalId ||
-      !name || !from || !to ||
+      !name || !from || !to || from.toLowerCase() === to.toLowerCase() ||
       !Number.isFinite(distance) || distance <= 0 ||
       !Number.isInteger(duration) || duration <= 0 ||
       !["Đang hoạt động", "Tạm ngưng"].includes(status)
@@ -125,7 +144,23 @@ async function handlePUT(request: Request) {
       );
     }
 
-    const { rows } = await db.query(
+    client = await db.connect();
+    await client.query('BEGIN');
+    await client.query('LOCK TABLE public.tuyen_duong IN SHARE ROW EXCLUSIVE MODE');
+    const current = (await client.query('SELECT diem_di,diem_den FROM public.tuyen_duong WHERE ma_tuyen=$1', [originalId])).rows[0];
+    if (!current) {
+      await client.query('ROLLBACK');
+      return Response.json({ message: 'Tuyến đường không còn tồn tại.' }, { status: 404 });
+    }
+    // Preserve edits to existing routes, including legacy reverse-direction records.
+    if (routePairKey(current.diem_di, current.diem_den) !== routePairKey(from, to)) {
+      const duplicate = await findDuplicate(client, from, to, originalId);
+      if (duplicate) {
+        await client.query('ROLLBACK');
+        return Response.json({ message: duplicateRouteMessage(duplicate.ma_tuyen) }, { status: 409 });
+      }
+    }
+    const { rows } = await client.query(
       `UPDATE public.tuyen_duong
        SET ten_tuyen = $1,
            diem_di = $2,
@@ -139,14 +174,17 @@ async function handlePUT(request: Request) {
     );
 
     if (rows.length === 0) {
+      await client.query('ROLLBACK');
       return Response.json(
         { message: "Tuyến đường không còn tồn tại." },
         { status: 404 }
       );
     }
 
+    await client.query('COMMIT');
     return Response.json(rows[0]);
   } catch (error) {
+    if (client) await client.query('ROLLBACK');
     if (error instanceof SyntaxError) {
       return Response.json(
         { message: "Dữ liệu JSON không hợp lệ." },
@@ -160,7 +198,7 @@ async function handlePUT(request: Request) {
       { message: "Không thể cập nhật tuyến đường." },
       { status: 500 }
     );
-  }
+  } finally { client?.release(); }
 }
 
 async function handleDELETE(request: Request) {
