@@ -46,7 +46,7 @@ export default function UsersPage() {
           setFormError('Cần giữ ít nhất một quản trị viên đang hoạt động.');
           return;
         }
-        try { await saveAccount({ id: account?.id, name, phone, role: accountRole, locked: account?.locked ?? false,
+        try { await saveAccount({ id: account?.id, originalPhone: account?.phone, name, phone, role: accountRole, locked: account?.locked ?? false,
           username: String(fields.get('username')??'').trim(), email: String(fields.get('email')??'').trim(), password: String(fields.get('password')??'') }); }
         catch(e) { setFormError((e as Error).message); return; }
         setQuery('');

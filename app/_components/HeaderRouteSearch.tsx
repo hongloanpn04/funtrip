@@ -8,6 +8,7 @@ type FrequentRoute = { from: string; to: string; count: number };
 
 export default function HeaderRouteSearch() {
   const router = useRouter(), root = useRef<HTMLDivElement>(null), request = useRef<AbortController | null>(null);
+  const destinationInput = useRef<HTMLInputElement>(null);
   const [from, setFrom] = useState(''), [to, setTo] = useState(''), [open, setOpen] = useState(false);
   const [routes, setRoutes] = useState<FrequentRoute[]>([]), [loading, setLoading] = useState(false), [error, setError] = useState('');
   function close() { setOpen(false); setRoutes([]); request.current?.abort(); }
@@ -31,7 +32,7 @@ export default function HeaderRouteSearch() {
   }, [open]);
   function search(event?: FormEvent, route?: FrequentRoute) {
     event?.preventDefault(); const origin = (route?.from ?? from).trim(), destination = (route?.to ?? to).trim();
-    if (!origin && !destination) return;
+    if (!origin && !destination) { destinationInput.current?.focus(); return; }
     if (route) { setFrom(origin); setTo(destination); }
     close(); router.push('/lich-trinh?' + new URLSearchParams({ from: origin, to: destination }));
   }
@@ -41,8 +42,8 @@ export default function HeaderRouteSearch() {
     <form role="search" aria-label="Tìm tuyến xe" className={styles.form} onSubmit={event => search(event)}>
       <input aria-label="Điểm đi tìm tuyến" placeholder="Điểm đi" maxLength={150} value={from} onChange={event => setFrom(event.target.value)} onFocus={() => void load()} onClick={() => { if (!open) void load(); }} />
       <button type="button" className={styles.swap} aria-label="Đảo điểm đi và điểm đến" onClick={() => { setFrom(to); setTo(from); }}>⇄</button>
-      <input aria-label="Điểm đến tìm tuyến" placeholder="Điểm đến" maxLength={150} value={to} onChange={event => setTo(event.target.value)} onFocus={() => void load()} onClick={() => { if (!open) void load(); }} />
-      <button type="submit" className={styles.submit} aria-label="Tìm tuyến xe" disabled={!from.trim()&&!to.trim()}><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></svg></button>
+      <input ref={destinationInput} aria-label="Điểm đến tìm tuyến" placeholder="Điểm đến" maxLength={150} value={to} onChange={event => setTo(event.target.value)} onFocus={() => void load()} onClick={() => { if (!open) void load(); }} />
+      <button type="submit" className={styles.submit} aria-label="Tìm tuyến xe"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></svg></button>
     </form>
     {open && <section className={styles.suggestions} aria-label="Tuyến thường đặt của bạn">
       <strong>Tuyến bạn đi nhiều nhất</strong>

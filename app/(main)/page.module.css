@@ -571,7 +571,7 @@
   font-size: 12.5px;
   font-weight: 500;
   color: #1d56b8;
-  text-decoration: underline;
+  text-decoration: none;
   cursor: pointer;
 }
 
@@ -611,32 +611,10 @@
   padding-top: 12px;
   border-top: 1px solid #eff6ff;
   display: flex;
-  justify-content: space-between;
+  justify-content: flex-end;
   align-items: center;
   flex-wrap: wrap;
   gap: 12px;
-}
-
-.cardTabs {
-  display: flex;
-  align-items: center;
-  gap: 22px;
-  flex-wrap: wrap;
-}
-
-.cardTabBtn {
-  background: transparent;
-  border: none;
-  padding: 4px 0;
-  font-size: 13.5px;
-  font-weight: 600;
-  color: #475569;
-  cursor: pointer;
-  transition: color 0.15s ease;
-}
-
-.cardTabBtn:hover, .cardTabBtnActive {
-  color: #1d56b8;
 }
 
 .chooseTripBtn {

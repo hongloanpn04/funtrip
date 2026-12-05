@@ -8,7 +8,7 @@ const base = process.env.TEST_BASE_URL ?? 'http://localhost:3000';
 const local = host => ['localhost', '127.0.0.1', '::1', '[::1]'].includes(host);
 assert.ok(local(new URL(base).hostname), 'Use a local test server.');
 assert.ok(!process.env.DATABASE_URL?.trim() && local(process.env.PGHOST ?? 'localhost'), 'Use local PostgreSQL only.');
-const { Pool } = require('pg'), db = new Pool(), accounts = [], cookies = [];
+const { Pool } = require('pg'), db = new Pool(), accounts = [], cookies = [], extraTicketIds = [];
 const tag = randomUUID().slice(0, 8), phone = () => '09' + String(randomInt(0, 100000000)).padStart(8, '0');
 async function api(path, body, cookie = '', expected = 200, method = 'POST', extraHeaders = {}) {
   const response = await fetch(base + path, { method, headers: { 'Content-Type': 'application/json', ...(cookie ? { cookie } : {}), ...extraHeaders }, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) });
@@ -59,20 +59,38 @@ try {
   const booked = (await api('/api/bookings', payload, cookies[0], 201)).data.tickets[0];
   const first = (await db.query('SELECT ten_hanh_khach,so_dien_thoai,ghi_chu FROM public.ve WHERE ma_ve=$1', [booked.id])).rows[0];
   assert.deepEqual(first, { ten_hanh_khach: profile.name, so_dien_thoai: profile.phone, ghi_chu: 'Email liên hệ: ' + profile.email });
+  const originalTicket=(await db.query('SELECT * FROM public.ve WHERE ma_ve=$1',[booked.id])).rows[0];
+  const fixtures=[
+    {id:'PM'+tag,name:profile.name,phone:profile.phone,owner:null},
+    {id:'PL'+tag,name:profile.name,phone:phone(),owner:accounts[0].ma_tai_khoan},
+    {id:'PG'+tag,name:'Người được đặt giùm',phone:phone(),owner:accounts[0].ma_tai_khoan},
+    {id:'PO'+tag,name:accounts[1].ho_ten,phone:accounts[1].so_dien_thoai,owner:accounts[1].ma_tai_khoan},
+  ];
+  for(const item of fixtures){extraTicketIds.push(item.id);await db.query("INSERT INTO public.ve(ma_ve,ma_chuyen,ten_hanh_khach,so_dien_thoai,ma_ghe,gia_co_so_chot,trang_thai,ma_khach_hang) VALUES($1,$2,$3,$4,$5,1000,'Đã hủy',$6)",[item.id,trip.id,item.name,item.phone,seats[0],item.owner]);}
   const next = { name: 'Tên cập nhật lần hai', phone: phone(), email: 'next-' + tag + '@example.test' };
   await api('/api/customer/profile', next, cookies[0], 200, 'PUT');
-  assert.deepEqual((await db.query('SELECT ten_hanh_khach,so_dien_thoai,ghi_chu FROM public.ve WHERE ma_ve=$1', [booked.id])).rows[0], first, 'Existing tickets keep their booking details.');
+  assert.deepEqual((await db.query('SELECT ten_hanh_khach,so_dien_thoai,ghi_chu FROM public.ve WHERE ma_ve=$1', [booked.id])).rows[0], {...first,so_dien_thoai:next.phone}, 'Existing tickets use the new contact phone while preserving passenger and booking information.');
+  for(const item of fixtures){const row=(await db.query('SELECT so_dien_thoai,ma_khach_hang FROM public.ve WHERE ma_ve=$1',[item.id])).rows[0];assert.equal(row.so_dien_thoai,[fixtures[0].id,fixtures[1].id].includes(item.id)?next.phone:item.phone);assert.equal(row.ma_khach_hang,item.owner,'Phone synchronization never changes booking ownership.');}
   const second = (await api('/api/customer', { action: 'create', ticket: { trip: trip.id, seat: seats[1], name: 'Tên giả', phone: '0901234567' } }, cookies[0], 201)).data;
   const newTicket = (await db.query('SELECT ten_hanh_khach,so_dien_thoai FROM public.ve WHERE ma_ve=$1', [second.id])).rows[0];
   assert.deepEqual(newTicket, { ten_hanh_khach: next.name, so_dien_thoai: next.phone });
   await db.query("UPDATE public.tai_khoan SET vai_tro='Quản trị viên' WHERE ma_tai_khoan=$1", [accounts[0].ma_tai_khoan]);
   await api('/api/customer/profile', profile, cookies[0], 403, 'PUT');
-  console.log('PASS: own profile editable; validation and duplicate email/phone errors; auth/origin protection; other account, role, username and password preserved; booking uses stored profile despite forged fields; existing tickets preserved.');
+  const adminPhone=phone(),edit={id:accounts[0].ma_tai_khoan,name:next.name,phone:adminPhone,role:'Quản trị viên',locked:false,username:accounts[0].ten_dang_nhap,email:next.email,originalPhone:next.phone};
+  await api('/api/admin/accounts',edit,cookies[0],200,'PUT');
+  await api('/api/admin/accounts',{...edit,phone:phone()},cookies[0],409,'PUT');
+  await api('/api/admin/accounts',{...edit,originalPhone:adminPhone,phone:phone(),email:accounts[1].email},cookies[0],409,'PUT');
+  const state=(await api('/api/admin/state',undefined,cookies[0],200,'GET')).data;
+  assert.equal(state.accounts.find(item=>item.id===accounts[0].ma_tai_khoan).phone,adminPhone);
+  for(const id of [booked.id,second.id,fixtures[0].id,fixtures[1].id])assert.equal(state.tickets.find(item=>item.id===id).phone,adminPhone,'All admin views read the same new contact phone.');
+  for(const item of fixtures.slice(2))assert.equal(state.tickets.find(ticket=>ticket.id===item.id).phone,item.phone,'Do not overwrite another passenger contact or another account.');
+  assert.deepEqual((await db.query('SELECT * FROM public.ve WHERE ma_ve=$1',[booked.id])).rows[0],{...originalTicket,so_dien_thoai:adminPhone},'Contact synchronization changes only the phone, preserving price snapshots, payment state and trip/seat/owner details.');
+  console.log('PASS: profile and admin phone changes propagate atomically to owned/legacy/manual contact records; account/ticket admin views agree; other passengers and ownership preserved; stale admin edits rejected; duplicate-email rollback preserves synchronized numbers; auth and booking profile protections pass.');
 } finally {
   const ids = accounts.map(a => a.ma_tai_khoan);
   try {
     if (ids.length) {
-      const tickets = (await db.query('SELECT ma_ve FROM public.ve WHERE ma_khach_hang=ANY($1::text[])', [ids])).rows.map(t => t.ma_ve);
+      const tickets = [...new Set([...extraTicketIds,...(await db.query('SELECT ma_ve FROM public.ve WHERE ma_khach_hang=ANY($1::text[])', [ids])).rows.map(t => t.ma_ve)])];
       if (tickets.length) {
         await db.query('DELETE FROM public.thanh_toan WHERE ma_ve=ANY($1::text[])', [tickets]);
         await db.query('DELETE FROM public.nhat_ky_ve WHERE ma_ve=ANY($1::text[])', [tickets]);

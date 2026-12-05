@@ -135,7 +135,7 @@ function HomeContent({ initialFrom, initialTo }: { initialFrom: string; initialT
   // Tab mở rộng bên dưới từng thẻ chuyến xe
   const [expandedCardTab, setExpandedCardTab] = useState<{
     tripId: string;
-    tab: "seats" | "schedule" | "transfer" | "policy";
+    tab: "policy";
   } | null>(null);
 
   const [recentSearches, setRecentSearches] = useState<{from:string;to:string;date:string;labelDate:string}[]>([]);
@@ -280,7 +280,7 @@ function HomeContent({ initialFrom, initialTo }: { initialFrom: string; initialT
 
   const toggleCardDetailTab = (
     tripId: string,
-    tab: "seats" | "schedule" | "transfer" | "policy"
+    tab: "policy"
   ) => {
     setExpandedCardTab((prev) =>
       prev && prev.tripId === tripId && prev.tab === tab
@@ -801,63 +801,8 @@ function HomeContent({ initialFrom, initialTo }: { initialFrom: string; initialT
                         </div>
                       </div>
 
-                      {/* Phần đáy thẻ: 4 tab thông tin + nút Chọn chuyến */}
+                      {/* Chọn chuyến để đặt vé */}
                       <div className={styles.cardBottomBar}>
-                        <div className={styles.cardTabs}>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              toggleCardDetailTab(trip.id, "seats")
-                            }
-                            className={`${styles.cardTabBtn} ${
-                              isExpanded && expandedCardTab?.tab === "seats"
-                                ? styles.cardTabBtnActive
-                                : ""
-                            }`}
-                          >
-                            Chọn ghế
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              toggleCardDetailTab(trip.id, "schedule")
-                            }
-                            className={`${styles.cardTabBtn} ${
-                              isExpanded && expandedCardTab?.tab === "schedule"
-                                ? styles.cardTabBtnActive
-                                : ""
-                            }`}
-                          >
-                            Lịch trình
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              toggleCardDetailTab(trip.id, "transfer")
-                            }
-                            className={`${styles.cardTabBtn} ${
-                              isExpanded && expandedCardTab?.tab === "transfer"
-                                ? styles.cardTabBtnActive
-                                : ""
-                            }`}
-                          >
-                            Trung chuyển
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              toggleCardDetailTab(trip.id, "policy")
-                            }
-                            className={`${styles.cardTabBtn} ${
-                              isExpanded && expandedCardTab?.tab === "policy"
-                                ? styles.cardTabBtnActive
-                                : ""
-                            }`}
-                          >
-                            Chính sách
-                          </button>
-                        </div>
-
                         <button
                           type="button"
                           onClick={() => {
@@ -881,41 +826,14 @@ function HomeContent({ initialFrom, initialTo }: { initialFrom: string; initialT
                         </button>
                       </div>
 
-                      {/* Khung mở rộng khi bấm vào 1 trong 4 tab bên dưới */}
+                      {/* Chi tiết khi bấm lưu ý */}
                       {isExpanded && (
                         <div className={styles.tabDrawer}>
-                          {expandedCardTab?.tab === "seats" && (
-                            <p>
-                              <strong>Tình trạng chỗ trống:</strong> Còn{" "}
-                              {trip.availableSeats} vị trí ({trip.decks.join(", ")} –{" "}
-                              {trip.rowPositions.join(", ")}). Bấm{" "}
-                              <strong>Chọn chuyến</strong> để tiến hành chọn vị
-                              trí ghế trên sơ đồ xe.
-                            </p>
-                          )}
-                          {expandedCardTab?.tab === "schedule" && (
-                            <p>
-                              <strong>Lộ trình dự kiến:</strong> Xuất bến{" "}
-                              {trip.fromStation} lúc {trip.departTime} → Trạm
-                              dừng nghỉ giữa tuyến → Trả khách tại{" "}
-                              {trip.toStation} lúc {trip.arriveTime} (Tổng{" "}
-                              {trip.durationShort} – {trip.distance}).
-                            </p>
-                          )}
-                          {expandedCardTab?.tab === "transfer" && (
-                            <p>
-                              <strong>Dịch vụ trung chuyển:</strong> Funtrip hỗ
-                              trợ xe trung chuyển đón/trả miễn phí trong bán
-                              kính 7km từ {trip.fromStation} và {trip.toStation}.
-                            </p>
-                          )}
-                          {expandedCardTab?.tab === "policy" && (
-                            <p>
-                              <strong>Lưu ý &amp; Chính sách vé:</strong>{" "}
-                              {trip.note} Hỗ trợ đổi/hủy vé miễn phí trước giờ
-                              khởi hành tối thiểu {REFUND_NOTICE_HOURS} tiếng.
-                            </p>
-                          )}
+                          <p>
+                            <strong>Lưu ý &amp; Chính sách vé:</strong>{" "}
+                            {trip.note} Hỗ trợ đổi/hủy vé miễn phí trước giờ
+                            khởi hành tối thiểu {REFUND_NOTICE_HOURS} tiếng.
+                          </p>
                         </div>
                       )}
                     </div>

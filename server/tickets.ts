@@ -57,14 +57,16 @@ export async function mutateTicket(user:User,body:Record<string,unknown>,custome
  if(!transaction){await c.query('BEGIN');await c.query('LOCK TABLE public.tuyen_duong,public.tai_xe,public.phuong_tien,public.chuyen_xe,public.ve,public.ma_giam_gia IN SHARE ROW EXCLUSIVE MODE');}
  let id:string,log:string;
  if(action==='create'||action==='book') {
-  if(customer&&!/^\S+@\S+\.\S+$/.test(user.email??''))throw new ApiError('Vui lòng cập nhật email trong Thông tin cá nhân trước khi đặt vé.');
+  const buyer=customer?(await c.query('SELECT ho_ten AS name,so_dien_thoai AS phone,email FROM public.tai_khoan WHERE ma_tai_khoan=$1 AND NOT da_khoa',[user.id])).rows[0]:user;
+  if(!buyer)throw new ApiError('Tài khoản không còn hoạt động. Vui lòng đăng nhập lại.',401);
+  if(customer&&!/^\S+@\S+\.\S+$/.test(buyer.email??''))throw new ApiError('Vui lòng cập nhật email trong Thông tin cá nhân trước khi đặt vé.');
   const automatic=customer||action==='book';
   if(action==='book'&&user.role!=='Quản trị viên')throw new ApiError('Bạn không có quyền đặt vé quản trị.',403);
   if(action==='book'||customer) {
    const next=(await c.query("SELECT coalesce(max(substring(ma_ve from '^VE([0-9]+)$')::numeric),0)+1 AS next FROM public.ve")).rows[0].next;
    id='VE'+String(next).padStart(3,'0');
   } else id=text(v.id,30).toUpperCase();
-  const submittedName=text(customer?user.name:v.name),phone=text(customer?user.phone:v.phone,10),trip=text(v.trip,20),seat=text(v.seat,10);
+  const submittedName=text(customer?buyer.name:v.name),phone=text(customer?buyer.phone:v.phone,10),trip=text(v.trip,20),seat=text(v.seat,10);
   if(!/^0[0-9]{9}$/.test(phone))throw new ApiError('Số điện thoại không hợp lệ.');
   const name=await ticketContactName(c,phone,submittedName);
   // Both manual issuance and customer booking validate the actual trip and seat.

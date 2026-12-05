@@ -1,7 +1,7 @@
 import { requireUser } from '@/server/auth';
 import { db } from '@/server/db';
 import { ApiError, errorResponse, text } from '@/server/http';
-import { assertAccountPhone, lockContactPhone } from '@/server/customer-contact';
+import { assertAccountPhone, lockContactPhone, syncAccountPhone } from '@/server/customer-contact';
 
 export async function PUT(request: Request) {
   try {
@@ -16,6 +16,8 @@ export async function PUT(request: Request) {
     try {
     await client.query('BEGIN');
     await lockContactPhone(client, phone);
+    const previous = (await client.query("SELECT ho_ten AS name,so_dien_thoai AS phone FROM public.tai_khoan WHERE ma_tai_khoan=$1 AND vai_tro='Khách hàng' AND NOT da_khoa FOR UPDATE", [user.id])).rows[0];
+    if (!previous) throw new ApiError('Tài khoản không còn hoạt động. Vui lòng đăng nhập lại.', 401);
     await assertAccountPhone(client, phone, name, user.id);
     const { rows } = await client.query(
       `UPDATE public.tai_khoan SET ho_ten=$2,so_dien_thoai=$3,email=$4
@@ -24,6 +26,7 @@ export async function PUT(request: Request) {
       [user.id, name, phone, email],
     );
     if (!rows.length) throw new ApiError('Tài khoản không còn hoạt động. Vui lòng đăng nhập lại.', 401);
+    await syncAccountPhone(client, user.id, previous, phone);
     await client.query('COMMIT');
     return Response.json({ user: rows[0], message: 'Đã lưu thông tin cá nhân.' });
     } catch (error) { await client.query('ROLLBACK'); throw error; }

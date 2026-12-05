@@ -5,7 +5,7 @@ import type { Ticket } from './data';
 import type { Data } from './operations';
 import type { Account,FareEntry,FareSection } from './settings';
 type State={operations:Data;fares:Record<FareSection,FareEntry[]>;accounts:Account[];tickets:Ticket[];logs:{time:string;ticket:string;action:string;actorId?:string}[];actorId:string|null;resetRequests:{id:number;name:string;phone:string;time:string;accountId:string}[]};
-type AdminState=State & {busy:boolean;refresh:()=>Promise<void>;saveFare:(section:FareSection,entry:FareEntry)=>Promise<void>;deleteFare:(section:FareSection,id:string)=>Promise<void>;saveAccount:(account:Partial<Account>&{password?:string})=>Promise<void>;saveTicket:(ticket:Ticket,action:string)=>Promise<void>;activeActorId:string|null};
+type AdminState=State & {busy:boolean;refresh:()=>Promise<void>;saveFare:(section:FareSection,entry:FareEntry)=>Promise<void>;deleteFare:(section:FareSection,id:string)=>Promise<void>;saveAccount:(account:Partial<Account>&{password?:string;originalPhone?:string})=>Promise<void>;saveTicket:(ticket:Ticket,action:string)=>Promise<void>;activeActorId:string|null};
 const empty:State={operations:{routes:[],drivers:[],vehicles:[],trips:[]},fares:{base:[],surcharge:[],voucher:[]},accounts:[],tickets:[],logs:[],actorId:null,resetRequests:[]};
 const AdminContext=createContext<AdminState|null>(null);
 export function AdminProvider({children}:{children:ReactNode}) {

@@ -38,7 +38,7 @@ export default function OrdersPage() {
     [ticket.id, ticket.phone, ticket.trip].some((value) => value.includes(query.trim().toUpperCase())) &&
     (!status || ticket.status === status) && (!day || tripOf(ticket)?.depart.startsWith(day)) &&
     (!route || tripOf(ticket)?.route === route));
-  const selected = modal?.ticket;
+  const selected = tickets.find(ticket => ticket.id === modal?.ticket?.id) ?? modal?.ticket;
   const issue = modal?.action === 'Xuất vé thủ công';
   const exchange = modal?.action === 'Đổi chuyến / ghế';
   const [openedAt, setOpenedAt] = useState(0);
@@ -68,8 +68,8 @@ export default function OrdersPage() {
       setBookingOpen(false); setQuery(ticket.id); setStatus(''); setDay(''); setRoute(''); setMessage('');
       setPaymentTicket(ticket);
     }} />}
-    {paymentTicket && <PaymentDialog ticket={paymentTicket} onClose={() => setPaymentTicket(undefined)} />}
-    {refundTicket && <RefundDialog ticket={refundTicket} onClose={() => setRefundTicket(undefined)} />}
+    {paymentTicket && <PaymentDialog ticket={tickets.find(ticket => ticket.id === paymentTicket.id) ?? paymentTicket} onClose={() => setPaymentTicket(undefined)} />}
+    {refundTicket && <RefundDialog ticket={tickets.find(ticket => ticket.id === refundTicket.id) ?? refundTicket} onClose={() => setRefundTicket(undefined)} />}
     {modal && <Editor title={modal.action} onClose={() => setModal(undefined)}>
       <form onSubmit={async (event) => {
         event.preventDefault();
