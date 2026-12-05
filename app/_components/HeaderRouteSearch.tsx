@@ -45,10 +45,10 @@ export default function HeaderRouteSearch() {
       <button type="submit" className={styles.submit} aria-label="Tìm tuyến xe" disabled={!from.trim()&&!to.trim()}><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></svg></button>
     </form>
     {open && <section className={styles.suggestions} aria-label="Tuyến thường đặt của bạn">
-      <strong>Tuyến bạn đặt nhiều nhất</strong>
+      <strong>Tuyến bạn đi nhiều nhất</strong>
       {loading ? <p role="status">Đang tải gợi ý…</p> : error ? <p role="status">{error}</p> : matches.length ? <ol>{matches.map(route => <li key={JSON.stringify([route.from,route.to])}><button type="button" onClick={() => search(undefined,route)}>
         <span>{route.from} <span aria-hidden="true">→</span> {route.to}</span>
-      </button></li>)}</ol> : <p>{routes.length ? 'Chưa có tuyến thường đặt khớp nội dung tìm kiếm.' : 'Bạn chưa có lịch sử đặt vé phù hợp để gợi ý.'}</p>}
+      </button></li>)}</ol> : <p>{routes.length ? 'Chưa có tuyến đã đi khớp nội dung tìm kiếm.' : 'Bạn chưa có chuyến đã đi để gợi ý.'}</p>}
     </section>}
   </div>;
 }

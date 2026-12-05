@@ -9,6 +9,7 @@ import { matchesRouteSearch } from '@/lib/route-search';
 import { useCatalogue, today } from './useCatalogue';
 import styles from "./page.module.css";
 import bannerImage from '../../public/images/funtrip/banner-4.png';
+import daNangImage from '../../public/images/funtrip/da-nang.png';
 
 const BANNER_IMAGE: string = bannerImage.src;
 
@@ -107,7 +108,7 @@ function HomeContent({ initialFrom, initialTo }: { initialFrom: string; initialT
       note: 'Vui lòng có mặt trước giờ khởi hành để làm thủ tục.' };
   });
   const POPULAR_ROUTES = Array.from(new Set(data.routes.map(r => r.from))).slice(0,3).map(origin => ({origin,
-    image: origin.includes('Miền Đông') ? '/images/funtrip/tp-hcm.jpg' : origin.includes('Miền Tây') ? '/images/funtrip/tp-hcm-2.jpg' : origin.includes('Đà Nẵng') ? '/images/funtrip/banner-1.png' : '/images/funtrip/ha-noi-city.jpg',
+    image: origin.includes('Miền Đông') ? '/images/funtrip/tp-hcm.jpg' : origin.includes('Miền Tây') ? '/images/funtrip/tp-hcm-2.jpg' : origin.includes('Đà Nẵng') ? daNangImage.src : '/images/funtrip/ha-noi-city.jpg',
     destinations: data.routes.filter(r => r.from === origin).slice(0,3).map(r => {const t = liveTrips.find(t => t.from === r.from && t.to === r.to);return {to:r.to,info:`${r.distance} km - ${Number(r.duration)/60} giờ`,price:t ? `${t.price.toLocaleString('vi-VN')}đ` : 'Xem lịch trình'};})}));
 
   const [tripType, setTripType] = useState<"oneway" | "roundtrip">("oneway");

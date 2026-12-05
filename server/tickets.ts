@@ -6,6 +6,7 @@ import type { User } from './auth';
 import { ticketSelect } from './state';
 import { voucherDiscount, type BookingVoucher } from '@/lib/booking-vouchers';
 import { surchargeAppliesSql } from './surcharges';
+import { ticketContactName } from './customer-contact';
 
 export async function eligibleBookingVouchers(c: PoolClient, prices: { base: number; fee: number }[]): Promise<BookingVoucher[]> {
  const subtotals=prices.map(price=>price.base+price.fee);
@@ -63,8 +64,9 @@ export async function mutateTicket(user:User,body:Record<string,unknown>,custome
    const next=(await c.query("SELECT coalesce(max(substring(ma_ve from '^VE([0-9]+)$')::numeric),0)+1 AS next FROM public.ve")).rows[0].next;
    id='VE'+String(next).padStart(3,'0');
   } else id=text(v.id,30).toUpperCase();
-  const name=text(customer?user.name:v.name),phone=text(customer?user.phone:v.phone,10),trip=text(v.trip,20),seat=text(v.seat,10);
+  const submittedName=text(customer?user.name:v.name),phone=text(customer?user.phone:v.phone,10),trip=text(v.trip,20),seat=text(v.seat,10);
   if(!/^0[0-9]{9}$/.test(phone))throw new ApiError('Số điện thoại không hợp lệ.');
+  const name=await ticketContactName(c,phone,submittedName);
   // Both manual issuance and customer booking validate the actual trip and seat.
   const q=await quote(c,trip,seat,automatic?String(body.voucher??'').trim():'');
   if(automatic && body.expectedTotal!==undefined && Number(body.expectedTotal)!==q.total)throw new ApiError('Giá đã thay đổi. Vui lòng tính lại giá trước khi đặt vé.',409);

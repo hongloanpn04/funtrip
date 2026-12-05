@@ -14,6 +14,7 @@
     "test:frequent-routes": "node scripts/test-frequent-routes.mjs",
     "test:routes": "node scripts/test-routes.mjs",
     "test:profile": "node scripts/test-profile.mjs",
+    "test:contact-phone": "node scripts/test-contact-phone.mjs",
     "test:booking-warning": "node scripts/test-booking-warning.mjs",
     "test:route-delete": "node scripts/test-route-delete.mjs",
     "test:refunds": "node scripts/test-refunds.mjs",

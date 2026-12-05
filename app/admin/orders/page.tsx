@@ -9,6 +9,7 @@ import { useAdmin } from '../_lib/store';
 import AdminBookingForm from './AdminBookingForm';
 import PaymentDialog from './PaymentDialog';
 import RefundDialog from './RefundDialog';
+import CustomerContactFields from './CustomerContactFields';
 
 const bookingCalendar = new Intl.DateTimeFormat('sv-SE', {
   dateStyle: 'short',
@@ -112,8 +113,11 @@ export default function OrdersPage() {
         } catch(e) { setFormError((e as Error).message); }
       }}>
         {issue || exchange ? <div className="ft-form-grid">
-          {issue && [['id', 'Mã vé'], ['name', 'Họ tên'], ['phone', 'Số điện thoại'], ['price', 'Tổng tiền (đồng)']].map(([key, label]) =>
-            <label className="ft-form-field" key={key}><span>{label}</span><input required name={key} pattern={key === 'phone' ? '0[0-9]{9}' : undefined} type={key === 'price' ? 'number' : 'text'} min={key === 'price' ? 0 : undefined} /></label>)}
+          {issue && <>
+            <label className="ft-form-field"><span>Mã vé</span><input required name="id" /></label>
+            <CustomerContactFields nameLabel="Họ tên" />
+            <label className="ft-form-field"><span>Tổng tiền (đồng)</span><input required name="price" type="number" min={0} /></label>
+          </>}
           <label className="ft-form-field"><span>Chuyến xe</span><select name="trip" required value={formTrip} onChange={(event) => setFormTrip(event.target.value)}><option value="">Chọn chuyến</option>{openTrips.map((trip) => <option key={trip.id} value={trip.id}>{trip.id} · {routeName(operations, trip.route)}</option>)}</select></label>
           <label className="ft-form-field"><span>Vị trí ghế</span><select key={formTrip} name="seat" required defaultValue="" disabled={!formTrip}>
             <option value="">{formTrip ? 'Chọn ghế còn trống' : 'Chọn chuyến trước'}</option>

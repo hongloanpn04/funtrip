@@ -5,6 +5,7 @@ import { InlineForm } from '../_components/ui';
 import { useAdmin } from '../_lib/store';
 import { seatsForTrip } from '../_lib/operations';
 import { dateTime, money, routeName, type Ticket } from '../_lib/data';
+import CustomerContactFields from './CustomerContactFields';
 
 type Price = { base: number; fee: number; discount: number; total: number };
 
@@ -76,8 +77,7 @@ export default function AdminBookingForm({ onClose, onSaved }: {
     }}>
       <fieldset disabled={saving} className="ft-booking-fields">
         <div className="ft-form-grid">
-          <label className="ft-form-field"><span>Họ tên hành khách</span><input name="name" required maxLength={200} autoComplete="name" /></label>
-          <label className="ft-form-field"><span>Số điện thoại</span><input name="phone" type="tel" required pattern="0[0-9]{9}" maxLength={10} autoComplete="tel" /></label>
+          <CustomerContactFields />
           <label className="ft-form-field"><span>Chuyến xe</span>
             <select value={tripId} required onChange={event => { setTripId(event.target.value); setSeat(''); setError(''); }}>
               <option value="">Chọn chuyến</option>

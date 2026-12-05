@@ -6,7 +6,7 @@
 .swap,.submit{display:grid;place-items:center;flex:none;border:0;cursor:pointer}
 .swap{width:28px;height:36px;border-radius:50%;background:#eff5ff;color:#2456ad;font-size:21px}
 .submit{width:36px;height:36px;border-radius:50%;background:#2152b5;color:#fff}
-.submit:disabled{opacity:.45;cursor:not-allowed}
+.submit:disabled{opacity:1;cursor:not-allowed}
 .swap:focus-visible,.submit:focus-visible,.suggestions button:focus-visible{outline:3px solid #60a5fa;outline-offset:2px}
 .suggestions{position:absolute;top:calc(100% + 10px);left:0;right:0;padding:14px;background:#fff;border:1px solid #d6e2f5;border-radius:14px;box-shadow:0 12px 30px #071c4038;font-size:13px;line-height:1.5}
 .suggestions>strong{display:block;font-size:13px;color:#526a8c;padding:0 5px 8px}
