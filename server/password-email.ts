@@ -76,14 +76,14 @@ export async function verifyRecoveryCode(body: Record<string, unknown>, ip: stri
     await client.query('BEGIN');
     const account = (await client.query('SELECT ma_tai_khoan,mat_khau_hash FROM public.tai_khoan WHERE lower(email)=$1 AND NOT da_khoa FOR UPDATE', [email])).rows[0];
     const token = account?.mat_khau_hash ? codeHash(email, code, account.mat_khau_hash) : '';
-    const saved = account ? (await client.query('SELECT het_han FROM public.phien_dang_nhap WHERE token_hash=$1 AND ma_tai_khoan=$2 AND het_han>clock_timestamp()', [token, account.ma_tai_khoan])).rows[0] : undefined;
+    const saved = account ? (await client.query('SELECT 1 FROM public.phien_dang_nhap WHERE token_hash=$1 AND ma_tai_khoan=$2 AND het_han>clock_timestamp()', [token, account.ma_tai_khoan])).rowCount : 0;
     if (!saved) throw new ApiError('Mã xác nhận không đúng hoặc đã hết hạn. Vui lòng kiểm tra email hoặc gửi lại mã.');
     const resetToken = randomBytes(32).toString('hex');
     await client.query('DELETE FROM public.phien_dang_nhap WHERE token_hash=$1', [token]);
-    // Exchange the one-use code for a reset-only proof; keep its original expiry.
-    await client.query('INSERT INTO public.phien_dang_nhap(token_hash,ma_tai_khoan,het_han) VALUES($1,$2,$3)', [proofHash(email, resetToken, account.mat_khau_hash), account.ma_tai_khoan, saved.het_han]);
+    // The email code expires, but the verified, one-use reset proof has no deadline.
+    await client.query("INSERT INTO public.phien_dang_nhap(token_hash,ma_tai_khoan,het_han) VALUES($1,$2,'infinity'::timestamptz)", [proofHash(email, resetToken, account.mat_khau_hash), account.ma_tai_khoan]);
     await client.query('COMMIT');
-    return { resetToken, expiresAt: saved.het_han };
+    return { resetToken, expiresAt: null };
   } catch (error) { await client.query('ROLLBACK'); throw error; }
   finally { client.release(); }
 }
@@ -102,7 +102,7 @@ export async function confirmRecoveryCode(body: Record<string, unknown>, ip: str
     await client.query('BEGIN');
     const account = (await client.query('SELECT ma_tai_khoan,mat_khau_hash FROM public.tai_khoan WHERE lower(email)=$1 AND NOT da_khoa FOR UPDATE', [email])).rows[0];
     const token = account?.mat_khau_hash ? (usingProof ? proofHash(email, proof, account.mat_khau_hash) : codeHash(email, code, account.mat_khau_hash)) : '';
-    if (!account || !(await client.query('SELECT 1 FROM public.phien_dang_nhap WHERE token_hash=$1 AND ma_tai_khoan=$2 AND het_han>clock_timestamp()', [token, account.ma_tai_khoan])).rowCount) throw new ApiError(usingProof ? 'Phiên đặt lại mật khẩu đã hết hạn. Vui lòng nhận mã mới.' : 'Mã xác nhận không đúng hoặc đã hết hạn. Vui lòng kiểm tra email hoặc gửi lại mã.', usingProof ? 410 : 400);
+    if (!account || !(await client.query('SELECT 1 FROM public.phien_dang_nhap WHERE token_hash=$1 AND ma_tai_khoan=$2 AND ($3::boolean OR het_han>clock_timestamp())', [token, account.ma_tai_khoan, usingProof])).rowCount) throw new ApiError(usingProof ? 'Phiên đặt lại mật khẩu không còn hợp lệ. Vui lòng nhận mã mới.' : 'Mã xác nhận không đúng hoặc đã hết hạn. Vui lòng kiểm tra email hoặc gửi lại mã.', usingProof ? 410 : 400);
     await client.query('UPDATE public.tai_khoan SET mat_khau_hash=$1 WHERE ma_tai_khoan=$2', [password, account.ma_tai_khoan]);
     await client.query('DELETE FROM public.phien_dang_nhap WHERE ma_tai_khoan=$1', [account.ma_tai_khoan]);
     await client.query('UPDATE public.yeu_cau_mat_khau SET da_xu_ly=true WHERE ma_tai_khoan=$1 AND NOT da_xu_ly', [account.ma_tai_khoan]);

@@ -2,7 +2,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import BrandLogo from './BrandLogo';
-import { PASSWORD_CODE_MINUTES } from '@/lib/password-recovery';
 import styles from './PasswordRecovery.module.css';
 
 type Step = 'email' | 'code' | 'password' | 'done';
@@ -53,9 +52,10 @@ export default function PasswordRecovery() {
     {step === 'done' && <span className={styles.completed} aria-hidden="true">✓</span>}
     <h1>{titles[step]}</h1>
     {step !== 'done' && <>
-      {step !== 'email' && <p className={styles.description}>{step === 'code' ? 'Nhập mã gồm 8 chữ số trong email để tiếp tục.' : 'Tạo mật khẩu mới có từ 8 đến 128 ký tự.'}</p>}
-      {step !== 'email' && <div className={styles.email}><span>{email}</span><button type="button" disabled={busy} onClick={changeEmail}>Đổi email</button></div>}
-      {step === 'password' && <p className={styles.hint}>Hoàn tất trong thời hạn {PASSWORD_CODE_MINUTES} phút của mã đã nhận.</p>}
+      {step === 'code' && <>
+        <p className={styles.description}>Nhập mã gồm 8 chữ số trong email để tiếp tục.</p>
+        <div className={styles.email}><span>{email}</span><button type="button" disabled={busy} onClick={changeEmail}>Đổi email</button></div>
+      </>}
       <form ref={formRef} key={step} onSubmit={event => void submit(event)}>
         {step === 'email' && <label>Email<input type="email" autoComplete="email" maxLength={200} required value={email} disabled={busy} placeholder="Nhập email đã đăng ký" onChange={event => { setEmail(event.target.value); setError(''); setMessage(''); }}/></label>}
         {step === 'code' && <label>Mã xác nhận<input className={styles.code} name="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{8}" minLength={8} maxLength={8} required disabled={busy} placeholder="Nhập mã 8 chữ số" onChange={() => setError('')}/></label>}

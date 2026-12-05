@@ -47,9 +47,9 @@ try {
   assert.equal((await db.query('SELECT count(*)::int n FROM public.phien_dang_nhap WHERE token_hash=$1',[row.token_hash])).rows[0].n,0);
   // Separate screens: a valid code is exchanged for an opaque reset-only proof.
   await resetLimits(e.email);await send(e.email);const stepCode=await latestCode(e.email);
-  const originalExpiry=(await db.query("SELECT het_han FROM public.phien_dang_nhap WHERE ma_tai_khoan=$1 AND token_hash LIKE 'reset:%'",[e.id])).rows[0].het_han;
   const proof=(await api('/api/auth/recovery',{action:'verify',email:e.email,code:stepCode})).data;
-  assert.match(proof.resetToken,/^[a-f0-9]{64}$/);assert.equal(new Date(proof.expiresAt).getTime(),new Date(originalExpiry).getTime());
+  assert.match(proof.resetToken,/^[a-f0-9]{64}$/);assert.equal(proof.expiresAt,null);
+  assert.equal((await db.query("SELECT het_han='infinity'::timestamptz AS no_deadline FROM public.phien_dang_nhap WHERE ma_tai_khoan=$1 AND token_hash LIKE 'reset-proof:%'",[e.id])).rows[0].no_deadline,true);
   assert.equal((await db.query('SELECT mat_khau_hash FROM public.tai_khoan WHERE ma_tai_khoan=$1',[e.id])).rows[0].mat_khau_hash,e.hash,'Verifying a code does not change the password.');
   await api('/api/auth/recovery',{action:'verify',email:e.email,code:stepCode},400);
   assert.equal((await api('/api/auth/me',undefined,200,{cookie:'funtrip_session='+proof.resetToken})).data.user,null);
@@ -58,12 +58,15 @@ try {
   const completed=await Promise.all([confirm(e.email,'',{resetToken:proof.resetToken},null),confirm(e.email,'',{resetToken:proof.resetToken},null)]);
   assert.deepEqual(completed.map(result=>result.status).sort(),[200,410]);
   assert.equal((await api('/api/auth/me',undefined,200,{cookie:e.cookie})).data.user,null);
-  await resetLimits(e.email);await send(e.email);const expiring=(await api('/api/auth/recovery',{action:'verify',email:e.email,code:await latestCode(e.email)})).data;
-  await db.query("UPDATE public.phien_dang_nhap SET het_han=clock_timestamp()-interval '1 minute' WHERE ma_tai_khoan=$1 AND token_hash LIKE 'reset-proof:%'",[e.id]);await confirm(e.email,'',{resetToken:expiring.resetToken},410);
+  await resetLimits(e.email);await send(e.email);const verified=(await api('/api/auth/recovery',{action:'verify',email:e.email,code:await latestCode(e.email)})).data;
+  // A proof from the preceding deployment still works after its former deadline.
+  await db.query("UPDATE public.phien_dang_nhap SET het_han=clock_timestamp()-interval '1 day' WHERE ma_tai_khoan=$1 AND token_hash LIKE 'reset-proof:%'",[e.id]);await confirm(e.email,'',{resetToken:verified.resetToken});
+  await confirm(e.email,'',{resetToken:verified.resetToken},410);
   await resetLimits(e.email);await send(e.email);const replacedProof=(await api('/api/auth/recovery',{action:'verify',email:e.email,code:await latestCode(e.email)})).data;
   await resetLimits(e.email);await send(e.email);await confirm(e.email,'',{resetToken:replacedProof.resetToken},410);
   await resetLimits(b.email);await send(b.email);const oldCode=await latestCode(b.email);await send(b.email);const replacement=await latestCode(b.email);assert.notEqual(replacement,oldCode);await confirm(b.email,oldCode,{},400);
   await db.query("UPDATE public.phien_dang_nhap SET het_han=clock_timestamp()-interval '1 minute' WHERE ma_tai_khoan=$1 AND token_hash LIKE 'reset:%'",[b.id]);await confirm(b.email,replacement,{},400);
+  await api('/api/auth/recovery',{action:'verify',email:b.email,code:replacement},400);
   await resetLimits(b.email);await send(b.email);const rateCode=await latestCode(b.email),wrong=rateCode==='00000000'?'11111111':'00000000';
   for(let i=0;i<5;i++)await confirm(b.email,wrong,{},400);await confirm(b.email,rateCode,{},429);
   await resetLimits(c.email);await send(c.email);const invalidated=await latestCode(c.email);await api('/api/auth/password',{currentPassword:c.password,password:'ChangedPassword123!'},200,{cookie:c.cookie});await confirm(c.email,invalidated,{},400);
@@ -71,7 +74,7 @@ try {
   const unknown='unknown-'+tag+'@example.test';await resetLimits(unknown);const before=(await messages()).length;assert.equal((await send(unknown)).data.message,result.data.message);assert.equal((await messages()).length,before);
   for(let i=0;i<5;i++)await send(unknown);assert.equal((await db.query('SELECT count(*)::int n FROM public.thu_dang_nhap WHERE ip=ANY($1::text[])',[rateKeys(unknown).filter(key=>key.includes(':send:'))])).rows[0].n,0,'Sending codes has no app cooldown or send counter.');
   await db.query('UPDATE public.tai_khoan SET email=$1 WHERE ma_tai_khoan=$2',['fail-'+tag+'@example.test',c.id]);const fail='fail-'+tag+'@example.test';await resetLimits(fail);await api('/api/auth/recovery',{action:'send',email:fail},502);assert.equal((await db.query("SELECT count(*)::int n FROM public.phien_dang_nhap WHERE ma_tai_khoan=$1 AND token_hash LIKE 'reset:%'",[c.id])).rows[0].n,0);
-  console.log('PASS: separate code verification/password reset; immediate unrestricted sending in the app; one-use opaque proof, original 2-minute expiry, email binding, replay/resend protection; no ERD changes; mocked Brevo delivery; legacy reset supported; code-guess protection; session revocation; provider failure rollback. No real email sent.');
+  console.log('PASS: separate code verification/password reset; immediate unrestricted sending in the app; email code expires after 2 minutes, verified one-use proof has no deadline, email binding, replay/resend protection; no ERD changes; mocked Brevo delivery; legacy reset supported; code-guess protection; session revocation; provider failure rollback. No real email sent.');
 } finally {
   if(server?.pid){if(process.platform==='win32')await new Promise(resolve=>spawn('taskkill',['/PID',String(server.pid),'/T','/F'],{windowsHide:true,stdio:'ignore'}).on('exit',resolve));else server.kill('SIGTERM');}
   if(ids.length){await db.query('DELETE FROM public.phien_dang_nhap WHERE ma_tai_khoan=ANY($1::text[])',[ids]);await db.query('DELETE FROM public.yeu_cau_mat_khau WHERE ma_tai_khoan=ANY($1::text[])',[ids]);await db.query('DELETE FROM public.tai_khoan WHERE ma_tai_khoan=ANY($1::text[])',[ids]);}
