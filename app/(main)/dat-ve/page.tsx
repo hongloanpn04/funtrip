@@ -576,7 +576,7 @@ function SeatBookingContent() {
                 <ul className={styles.modalList}>
                   <li>
                     Quý khách vui lòng có mặt tại bến xuất phát trước giờ xe chạy ít
-                    nhất <strong>15 phút</strong> để làm thủ tục lên xe.
+                    nhất <strong>15 phút</strong>.
                   </li>
                   <li>
                     Hành lý xách tay miễn cước tối đa <strong>20kg</strong>; không

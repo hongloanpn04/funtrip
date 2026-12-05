@@ -105,7 +105,7 @@ function HomeContent({ initialFrom, initialTo }: { initialFrom: string; initialT
       busCategory: v?.type === 'Giường nằm' ? 'Giường' : v?.type === 'Ghế ngồi' ? 'Ghế' : 'Limousine', busLabel: v?.type ?? '',
       rowPositions: ['Hàng đầu','Hàng giữa','Hàng cuối'], decks: Number(v?.floors) > 1 ? ['Tầng trên','Tầng dưới'] : ['Tầng dưới'],
       price: Number(t.base) + Number(t.fee), availableSeats: Math.max(0,Number(v?.capacity ?? 0) - data.occupied.filter(o => o.trip === t.id).length),
-      note: 'Vui lòng có mặt trước giờ khởi hành 15 phút để làm thủ tục.' };
+      note: 'Vui lòng có mặt trước giờ khởi hành 15 phút.' };
   });
   const POPULAR_ROUTES = Array.from(new Set(data.routes.map(r => r.from))).slice(0,3).map(origin => ({origin,
     image: origin.includes('Miền Đông') ? '/images/funtrip/tp-hcm.jpg' : origin.includes('Miền Tây') ? '/images/funtrip/tp-hcm-2.jpg' : origin.includes('Đà Nẵng') ? daNangImage.src : '/images/funtrip/ha-noi-city.jpg',
