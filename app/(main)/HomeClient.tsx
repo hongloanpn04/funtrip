@@ -768,15 +768,6 @@ function HomeContent({ initialFrom, initialTo }: { initialFrom: string; initialT
                               <div className={styles.stationName}>
                                 {trip.fromStation}
                               </div>
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  toggleCardDetailTab(trip.id, "policy")
-                                }
-                                className={styles.noteTrigger}
-                              >
-                                Lưu ý: {trip.note}
-                              </button>
                             </div>
 
                             <div className={styles.destStationName}>
@@ -803,6 +794,13 @@ function HomeContent({ initialFrom, initialTo }: { initialFrom: string; initialT
 
                       {/* Chọn chuyến để đặt vé */}
                       <div className={styles.cardBottomBar}>
+                        <button
+                          type="button"
+                          onClick={() => toggleCardDetailTab(trip.id, "policy")}
+                          className={styles.noteTrigger}
+                        >
+                          Lưu ý: {trip.note}
+                        </button>
                         <button
                           type="button"
                           onClick={() => {

@@ -562,9 +562,11 @@
 }
 
 .noteTrigger {
+  flex: 1 1 280px;
+  min-width: 0;
   text-align: left;
   line-height: 1.5;
-  margin-top: 6px;
+  margin: 0;
   background: transparent;
   border: none;
   padding: 0;
@@ -605,19 +607,21 @@
   color: #1d56b8;
 }
 
-/* Thanh đáy thẻ: 4 tab & nút Chọn chuyến */
+/* Lưu ý và nút Chọn chuyến ở cuối thẻ */
 .cardBottomBar {
   margin-top: 16px;
   padding-top: 12px;
   border-top: 1px solid #eff6ff;
   display: flex;
-  justify-content: flex-end;
+  justify-content: space-between;
   align-items: center;
   flex-wrap: wrap;
   gap: 12px;
 }
 
 .chooseTripBtn {
+  margin-left: auto;
+  flex-shrink: 0;
   background-color: #eff6ff;
   color: #1d56b8;
   border: 1px solid #bfdbfe;
