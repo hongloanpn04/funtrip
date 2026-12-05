@@ -40,6 +40,8 @@ try{
  const payment=(await api('/api/payments/'+first)).data;
  assert.deepEqual(payment.ticketIds,pair);assert.equal(payment.amount,booked.reduce((sum,t)=>sum+Number(t.price),0));
  const second=(await api('/api/payments/'+pair[1])).data;assert.equal(second.reference,payment.reference);assert.equal(second.amount,payment.amount);
+ const reopened=await Promise.all(Array.from({length:12},()=>api('/api/payments/'+first,{})));
+ assert.ok(reopened.every(result=>result.data.reference===payment.reference),'Concurrent QR reopen preserves the group without exhausting database connections.');
  assert.equal((await api('/api/payments/group',{tickets:pair})).data.reference,payment.reference);
  await api('/api/payments/group',{tickets:pair},cookies[1],403);
  await api('/api/payments/'+first,undefined,cookies[1],403);

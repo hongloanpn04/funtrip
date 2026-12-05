@@ -37,7 +37,7 @@ export async function openPayment(ticketId:string) {
  let payment=(await client.query('SELECT * FROM public.thanh_toan WHERE ma_ve=$1',[ticketId])).rows[0];
  if(!payment){const reference='FT'+String(randomInt(100000000000,1000000000000));payment=(await client.query('INSERT INTO public.thanh_toan(ma_ve,ma_thanh_toan,so_tien,ngan_hang,so_tai_khoan,ten_chu_tai_khoan) VALUES($1,$2,$3,$4,$5,$6) RETURNING *',[ticketId,reference,amount,config.bank,config.account,config.name])).rows[0];}
  if(Number(payment.so_tien)!==amount)throw new ApiError('Số tiền vé đã thay đổi. Cần đối soát trước khi tạo QR.',409);
- await client.query('COMMIT');return await paymentStatus(ticketId);
+ await client.query('COMMIT');return paymentStatus(ticketId);
  }catch(e){await client.query('ROLLBACK');throw e;}finally{client.release();}
 }
 export async function paymentStatus(ticketId:string) {
