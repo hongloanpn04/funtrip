@@ -34,6 +34,10 @@
   margin-left: auto;
 }
 
+.withSearch{display:grid;grid-template-columns:minmax(200px,1fr) minmax(0,520px) minmax(200px,1fr)}
+.searchSlot{flex:1;min-width:0;max-width:520px;width:100%}
+@media(max-width:900px){.withSearch{display:flex;flex-wrap:wrap}.withSearch .searchSlot{order:3;flex:1 0 100%;max-width:none}}
+
 .loginBtn {
   background-color: #ffffff;
   color: #0f2964;

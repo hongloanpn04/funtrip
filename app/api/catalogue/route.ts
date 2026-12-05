@@ -2,6 +2,7 @@ import { db } from '@/server/db';
 import { errorResponse } from '@/server/http';
 import { routeSelect, vehicleSelect, tripSelect } from '@/server/state';
 import { expireUnpaidTickets } from '@/server/payment-expiry';
+import { surchargeAppliesSql } from '@/server/surcharges';
 
 export async function GET() {
   try {
@@ -20,7 +21,7 @@ export async function GET() {
             (lower(btrim(priced.diem_di))=lower(btrim(actual.diem_di)) AND lower(btrim(priced.diem_den))=lower(btrim(actual.diem_den))) OR
             (lower(btrim(priced.diem_di))=lower(btrim(actual.diem_den)) AND lower(btrim(priced.diem_den))=lower(btrim(actual.diem_di)))
           ) ORDER BY (g.ma_tuyen=chuyen_xe.ma_tuyen) DESC,g.so_tien,g.ma_gia LIMIT 1) AS base,
-        coalesce((SELECT max(p.so_tien)::float8 FROM public.phu_thu p WHERE (gio_xuat_ben AT TIME ZONE 'Asia/Ho_Chi_Minh')::date BETWEEN p.tu_ngay AND p.den_ngay),0) AS fee
+        coalesce((SELECT max(p.so_tien)::float8 FROM public.phu_thu p WHERE ${surchargeAppliesSql('chuyen_xe.gio_xuat_ben')}),0) AS fee
         FROM public.chuyen_xe WHERE trang_thai='Đã lên lịch' AND gio_xuat_ben>now()
         AND ma_tuyen IN(SELECT ma_tuyen FROM public.tuyen_duong WHERE trang_thai='Đang hoạt động')
         AND ma_xe IN(SELECT ma_xe FROM public.phuong_tien WHERE trang_thai='Sẵn sàng') ORDER BY gio_xuat_ben`)).rows;

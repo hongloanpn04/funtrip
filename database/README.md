@@ -81,6 +81,10 @@ Sau khi lưu chuyến xe thành công, giao diện mở trang giá vé với b�
 
 Trang đặt vé hiển thị các mã giảm giá phù hợp sau khi chọn ghế. Khách tích một mã, có thể bỏ tích hoặc đổi mã; máy chủ tính lại giảm giá và tổng thanh toán. Danh sách chỉ gồm mã đang hiệu lực, đủ lượt cho số vé đã chọn, đạt mức giá tối thiểu theo từng vé và còn số tiền dương để thanh toán QR. Máy chủ kiểm tra lại mã lúc đặt vé. Nút Thanh toán được làm mờ và khóa khi chưa chọn ghế hoặc chưa có báo giá hợp lệ.
 
+Chi tiết giá hiển thị tên phụ thu thực tế từ báo giá, ví dụ Phụ thu (Cuối tuần) hoặc Phụ thu (Ngày lễ / Tết). Khi không có phụ thu thì ẩn dòng này; cách tính tiền và quy tắc chọn phụ thu không đổi.
+
+Loại Cuối tuần tự áp dụng vào thứ Sáu, thứ Bảy, Chủ nhật mỗi tuần, xét theo ngày xuất bến ở múi giờ Việt Nam và nằm trong khoảng ngày hiệu lực đã cấu hình. Từ thứ Hai đến thứ Năm không áp dụng loại phụ thu này. Danh sách chuyến và báo giá dùng cùng quy tắc.
+
 ## Chặn tuyến đường trùng
 
 Tuyến A → B và B → A được tạo riêng, mỗi tuyến có chuyến xe theo đúng chiều đã chọn. Chỉ chặn tuyến trùng cùng điểm đi và điểm đến theo cùng chiều, kể cả tuyến đang tạm ngưng. Giao diện và API đều kiểm tra; máy chủ tuần tự hóa việc lưu để chặn hai yêu cầu tạo cùng chiều đồng thời. Khi đổi điểm đi/đến cũng không được trùng chiều của tuyến khác. Các tuyến cũ vẫn được giữ nguyên và có thể sửa thông tin mà không tạo thêm bản ghi. Giá cơ sở vẫn dùng chung hai chiều theo loại xe; không được đổi một tuyến đã có giá sang cặp bến khác nếu làm trùng cấu hình giá hiện có.
@@ -92,6 +96,8 @@ Chạy `npm run test:routes` khi server đang chạy để kiểm tra trên máy
 Khi xóa tuyến, xe hoặc tài xế, máy chủ kiểm tra tất cả chuyến liên quan: chỉ cần có một đơn đặt vé (kể cả vé đã hủy) thì chặn toàn bộ thao tác và báo mã vé/chuyến đang sử dụng. Nếu chưa có đơn, được xóa các chuyến liên quan rồi xóa bản ghi cha; xóa tuyến sẽ xóa cả các giá cơ sở gắn với tuyến. Xóa xe hoặc tài xế giữ nguyên tuyến và bảng giá dùng chung. Xóa chuyến cũng chỉ được khi chưa có đơn. Mọi bước nằm trong một giao dịch, khóa ngoại vẫn được giữ nguyên. Xác nhận trên giao diện nêu rõ dữ liệu bị xóa. Kiểm tra bằng `npm run test:route-delete` trên máy.
 
 ## Thông tin cá nhân khách hàng
+
+Thanh tìm tuyến ở đầu trang chủ có điểm đi, điểm đến và nút đảo chiều như trang Lịch trình. Khi mở tìm kiếm, máy chủ gợi ý 5 tuyến chính tài khoản đang đăng nhập đã đặt nhiều nhất, ưu tiên lần đặt gần nhất khi bằng số lượt. Một giao dịch đặt nhiều ghế trên cùng chuyến chỉ tính một lượt; hai chiều được xếp riêng. Vé đã hủy và giữ chỗ quá hạn không tính. Chọn gợi ý hoặc bấm tìm sẽ mở Lịch trình đã lọc; hỗ trợ tìm không dấu. Gợi ý chỉ tải khi mở thanh tìm kiếm, không lưu lịch sử vào trình duyệt. Kiểm tra bằng `npm run test:frequent-routes` trên máy.
 
 Khách hàng sửa tên, số điện thoại và email tại `/thong-tin-ca-nhan`. API chỉ sửa tài khoản đang đăng nhập; ràng buộc hiện có chặn số điện thoại hoặc email trùng. Không thêm bảng hay cột.
 

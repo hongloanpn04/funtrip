@@ -11,6 +11,7 @@
     "test:database": "node scripts/test-database.mjs",
     "test:unified": "node scripts/test-unified.mjs",
     "test:fares": "node scripts/test-fares.mjs",
+    "test:frequent-routes": "node scripts/test-frequent-routes.mjs",
     "test:routes": "node scripts/test-routes.mjs",
     "test:profile": "node scripts/test-profile.mjs",
     "test:booking-warning": "node scripts/test-booking-warning.mjs",

@@ -295,7 +295,7 @@ export default function HomePage() {
     <div className={styles.pageWrapper}>
       {/* 1. HEADER XANH NAVY & MENU ĐIỀU HƯỚNG */}
       <header className={styles.heroHeader}>
-        <CustomerTopbar />
+        <CustomerTopbar search />
 
         <CustomerNav active="home" />
       </header>

@@ -2,7 +2,8 @@
 import {CustomerTopbar, CustomerNav} from "../../_components/CustomerHeader";
 
 import React, { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
+import { normalizeRouteSearch as normalizeText } from '@/lib/route-search';
 import { useCatalogue } from '../useCatalogue';
 import styles from "./lichTrinh.module.css";
 
@@ -22,23 +23,18 @@ interface RouteGroup {
   routes: ScheduleRoute[];
 }
 
-// Hàm chuẩn hóa chuỗi tiếng Việt để tìm kiếm không phân biệt dấu và hoa/thường
-function normalizeText(str: string): string {
-  return str
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/đ/g, "d")
-    .replace(/Đ/g, "D")
-    .toLowerCase()
-    .trim();
+// Keep schedule filters in sync with searches from the home header.
+export default function SchedulePage() {
+  const params = useSearchParams(), from = params.get('from') ?? '', to = params.get('to') ?? '';
+  return <ScheduleContent key={JSON.stringify([from,to])} initialFrom={from} initialTo={to} />;
 }
 
-export default function SchedulePage() {
+function ScheduleContent({initialFrom,initialTo}:{initialFrom:string;initialTo:string}) {
   const router = useRouter();
   const { data, error } = useCatalogue();
   const SCHEDULE_GROUPS: RouteGroup[] = Array.from(new Set(data.routes.map(r=>r.from))).map(origin=>({groupId:origin,originTitle:`Tuyến từ ${origin}`,routes:data.routes.filter(r=>r.from===origin).map(r=>{const t=data.trips.find(t=>t.route===r.id);const v=data.vehicles.find(v=>v.id===t?.vehicle);return{id:r.id,from:r.from,to:r.to,busType:v?.type??'Xem chuyến',distance:`${r.distance} km`,duration:`${Number(r.duration)/60} giờ`,price:t?Number(t.base)+Number(t.fee):0};})}));
-  const [fromInput, setFromInput] = useState("");
-  const [toInput, setToInput] = useState("");
+  const [fromInput, setFromInput] = useState(initialFrom);
+  const [toInput, setToInput] = useState(initialTo);
 
   const handleSwap = () => {
     setFromInput(toInput);

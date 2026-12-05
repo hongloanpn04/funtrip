@@ -5,6 +5,7 @@ import { ApiError,amount,text } from './http';
 import type { User } from './auth';
 import { ticketSelect } from './state';
 import { voucherDiscount, type BookingVoucher } from '@/lib/booking-vouchers';
+import { surchargeAppliesSql } from './surcharges';
 
 export async function eligibleBookingVouchers(c: PoolClient, prices: { base: number; fee: number }[]): Promise<BookingVoucher[]> {
  const subtotals=prices.map(price=>price.base+price.fee);
@@ -33,7 +34,7 @@ export async function quote(c:PoolClient,tripId:string,seat:string,code='') {
      (lower(btrim(priced.diem_di))=lower(btrim(actual.diem_den)) AND lower(btrim(priced.diem_den))=lower(btrim(actual.diem_di)))
    ) ORDER BY (g.ma_tuyen=$1) DESC,(g.pham_vi_ghe=$3) DESC,g.ma_gia LIMIT 1`,[trip.ma_tuyen,trip.loai_xe,seat])).rows[0];
  if(!base)throw new ApiError('Chuyến chưa có cấu hình giá cơ sở cho ghế này.');
- const fee=(await c.query("SELECT * FROM public.phu_thu WHERE ($1::timestamptz AT TIME ZONE 'Asia/Ho_Chi_Minh')::date BETWEEN tu_ngay AND den_ngay ORDER BY so_tien DESC,ma_phu_thu LIMIT 1",[trip.gio_xuat_ben])).rows[0];
+ const fee=(await c.query(`SELECT p.* FROM public.phu_thu p WHERE ${surchargeAppliesSql('$1::timestamptz')} ORDER BY p.so_tien DESC,p.ma_phu_thu LIMIT 1`,[trip.gio_xuat_ben])).rows[0];
  const baseAmount=Number(base.so_tien),feeAmount=Number(fee?.so_tien??0),subtotal=baseAmount+feeAmount;
  let voucher,discount=0;
  if(code) {
@@ -44,7 +45,7 @@ export async function quote(c:PoolClient,tripId:string,seat:string,code='') {
   if(used>=voucher.gioi_han_luot)throw new ApiError('Mã giảm giá đã hết lượt sử dụng.');
   discount=voucherDiscount(subtotal,voucher.loai_giam,Number(voucher.gia_tri_giam));
  }
- return {base:baseAmount,fee:feeAmount,feeId:fee?.ma_phu_thu??null,voucherId:voucher?.ma_khuyen_mai??null,discount,total:subtotal-discount};
+ return {base:baseAmount,fee:feeAmount,feeId:fee?.ma_phu_thu??null,feeLabel:feeAmount>0?fee.loai_phu_thu:null,voucherId:voucher?.ma_khuyen_mai??null,discount,total:subtotal-discount};
 }
 export async function mutateTicket(user:User,body:Record<string,unknown>,customer=false, transaction?:PoolClient) {
  if(!transaction)await expireUnpaidTickets();

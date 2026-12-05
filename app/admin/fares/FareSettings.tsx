@@ -119,6 +119,7 @@ export default function FareSettings({ section }: { section: Section }) {
     </nav>
     {draft && <Editor title={`${draft.id ? 'Sửa' : 'Thêm'} ${sections[section].toLowerCase()}`} onClose={closeEditor}>
       {section === 'base' && <p className="ft-secondary">Mỗi cặp bến và loại xe chỉ cần một cấu hình giá, áp dụng cho cả hai chiều.</p>}
+      {section === 'surcharge' && <p className="ft-secondary">Phụ thu Cuối tuần tự áp dụng vào thứ Sáu, thứ Bảy và Chủ nhật theo ngày xuất bến tại Việt Nam, trong khoảng ngày cấu hình.</p>}
       <form onSubmit={async (event) => {
         event.preventDefault();
         const form = new FormData(event.currentTarget);

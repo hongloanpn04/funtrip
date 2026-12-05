@@ -47,7 +47,7 @@ function SeatBookingContent() {
   const date = trip?.depart.slice(0,10) ?? today();
   const busLabel = vehicle?.type ?? '';
   const unitPrice = Number(trip?.base ?? 0) + Number(trip?.fee ?? 0);
-  const [pricing, setPricing] = useState<{key:string;selectionKey:string;value:{total:number;base:number;fee:number;discount:number;vouchers:BookingVoucher[]}}>();
+  const [pricing, setPricing] = useState<{key:string;selectionKey:string;value:{total:number;base:number;fee:number;feeLabel:string|null;discount:number;vouchers:BookingVoucher[]}}>();
   const [appliedVoucher, setAppliedVoucher] = useState('');
 
   const [saving,setSaving] = useState(false);
@@ -496,12 +496,12 @@ function SeatBookingContent() {
                   </span>
                 </div>
 
-                <div className={styles.summaryRow}>
-                  <span className={styles.summaryLabel}>Phụ thu</span>
+                {paymentFee>0 && <div className={styles.summaryRow}>
+                  <span className={styles.summaryLabel}>Phụ thu{price?.feeLabel && ` (${price.feeLabel})`}</span>
                   <span className={styles.summaryValue}>
                     {paymentFee.toLocaleString("vi-VN")}đ
                   </span>
-                </div>
+                </div>}
 
                 <div className={styles.priceDivider} />
 
