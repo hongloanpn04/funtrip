@@ -41,7 +41,7 @@ Quên mật khẩu hỗ trợ gửi mã xác nhận qua Brevo khi đã cấu hì
 
 Trên Brevo, tạo và xác minh địa chỉ gửi trong Senders, Domains & Dedicated IPs; lấy **API key** trong SMTP & API → API Keys. Trên Render → funtrip → Environment, thêm `BREVO_API_KEY`, `BREVO_SENDER_EMAIL` (địa chỉ đã xác minh) và tùy chọn `BREVO_SENDER_NAME=Funtrip`, rồi lưu và triển khai lại. Không dùng SMTP key hoặc mật khẩu tài khoản Gmail. Tham khảo [API gửi email của Brevo](https://developers.brevo.com/docs/send-a-transactional-email).
 
-Người dùng chọn Quên mật khẩu, nhận mã 8 chữ số và tự đặt mật khẩu mới. Mã có hiệu lực 10 phút, chỉ dùng một lần; gửi lại làm mã cũ mất hiệu lực. Máy chủ giới hạn gửi tối đa 3 lần và thử mã tối đa 5 lần trong 15 phút theo email và IP; mỗi lần gửi cách nhau ít nhất 60 giây. Đổi thành công sẽ thu hồi mọi phiên đăng nhập cũ. Không gửi mật khẩu qua email, không ghi mã vào log hay trả mã trong API.
+Người dùng chọn Quên mật khẩu, nhận mã 8 chữ số và tự đặt mật khẩu mới. Mã có hiệu lực 2 phút, chỉ dùng một lần; gửi lại làm mã cũ mất hiệu lực. Máy chủ giới hạn gửi tối đa 3 lần và thử mã tối đa 5 lần trong 15 phút theo email và IP; mỗi lần gửi cách nhau ít nhất 60 giây. Đổi thành công sẽ thu hồi mọi phiên đăng nhập cũ. Không gửi mật khẩu qua email, không ghi mã vào log hay trả mã trong API.
 
 Không thêm bảng/cột hoặc sửa ERD cho chức năng này: mã được băm HMAC theo mật khẩu hiện tại và lưu trong `phien_dang_nhap` với tiền tố `reset:`; các hàng này không thể dùng để đăng nhập. Giới hạn gửi/thử mã dùng `thu_dang_nhap`, hỗ trợ thủ công dùng `yeu_cau_mat_khau` hiện có. Khi tài khoản bị khóa, đổi email hoặc đổi mật khẩu, mã cũ không còn dùng được. API không thông báo email có tồn tại hay không.
 

@@ -2,6 +2,7 @@ import { randomInt, createHash, createHmac } from 'node:crypto';
 import { db } from './db';
 import { hashPassword } from './auth';
 import { ApiError, text } from './http';
+import { PASSWORD_CODE_MINUTES } from '@/lib/password-recovery';
 
 export const emailRecoveryConfigured = () => !!(process.env.BREVO_API_KEY?.trim() && process.env.BREVO_SENDER_EMAIL?.trim());
 const digest = (value: string) => createHash('sha256').update(value).digest('hex');
@@ -35,7 +36,7 @@ async function sendCode(email: string, code: string) {
     response = await fetch('https://api.brevo.com/v3/smtp/email', {
       method: 'POST', headers: { 'api-key': process.env.BREVO_API_KEY!.trim(), 'Content-Type': 'application/json', accept: 'application/json' },
       body: JSON.stringify({ sender: { email: process.env.BREVO_SENDER_EMAIL!.trim(), name: process.env.BREVO_SENDER_NAME?.trim() || 'Funtrip' }, to: [{ email }],
-        subject: 'Mã đặt lại mật khẩu Funtrip', textContent: `Mã xác nhận đặt lại mật khẩu Funtrip của bạn: ${code}\nMã có hiệu lực 10 phút và chỉ dùng một lần. Không chia sẻ mã với người khác. Nếu không yêu cầu đặt lại mật khẩu, bạn có thể bỏ qua email này.` }),
+        subject: 'Mã đặt lại mật khẩu Funtrip', textContent: `Mã xác nhận đặt lại mật khẩu Funtrip của bạn: ${code}\nMã có hiệu lực ${PASSWORD_CODE_MINUTES} phút và chỉ dùng một lần. Không chia sẻ mã với người khác. Nếu không yêu cầu đặt lại mật khẩu, bạn có thể bỏ qua email này.` }),
       signal: AbortSignal.timeout(10000),
     });
   } catch { throw new ApiError('Chưa gửi được email. Vui lòng thử lại sau hoặc yêu cầu quản trị viên hỗ trợ.', 502); }
@@ -55,11 +56,11 @@ export async function sendRecoveryCode(body: Record<string, unknown>, ip: string
       const code = String(randomInt(0, 100000000)).padStart(8, '0');
       // These rows cannot authenticate as sessions: normal session hashes have no prefix.
       await client.query("DELETE FROM public.phien_dang_nhap WHERE ma_tai_khoan=$1 AND token_hash LIKE 'reset:%'", [account.ma_tai_khoan]);
-      await client.query("INSERT INTO public.phien_dang_nhap(token_hash,ma_tai_khoan,het_han) VALUES($1,$2,clock_timestamp()+interval '10 minutes')", [codeHash(email, code, account.mat_khau_hash), account.ma_tai_khoan]);
+      await client.query("INSERT INTO public.phien_dang_nhap(token_hash,ma_tai_khoan,het_han) VALUES($1,$2,clock_timestamp()+$3::int*interval '1 minute')", [codeHash(email, code, account.mat_khau_hash), account.ma_tai_khoan, PASSWORD_CODE_MINUTES]);
       await sendCode(email, code);
     }
     await client.query('COMMIT');
-    return { message: 'Nếu email đã đăng ký và tài khoản đang hoạt động, mã xác nhận sẽ được gửi đến email đó. Mã có hiệu lực 10 phút.' };
+    return { message: `Nếu email đã đăng ký và tài khoản đang hoạt động, mã xác nhận sẽ được gửi đến email đó. Mã có hiệu lực ${PASSWORD_CODE_MINUTES} phút.` };
   } catch (error) { await client.query('ROLLBACK'); throw error; }
   finally { client.release(); }
 }

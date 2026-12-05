@@ -32,13 +32,14 @@ try {
   let ready = false; for(let i=0;i<60;i++){try{const r=await fetch(base+'/api/auth/recovery');if(r.ok){ready=true;break;}}catch{}if(server.exitCode!==null)break;await delay(500);}
   assert.ok(ready,'Local email test server did not start: '+logs);
   assert.equal((await api('/api/auth/recovery')).data.configured,true);
+  assert.equal((await api('/api/auth/recovery')).data.expiresInSeconds,120);
   const accounts=[];for(let i=0;i<4;i++){const input=credentials(i);const result=await api('/api/auth/register',input,201);const account=(await db.query('SELECT * FROM public.tai_khoan WHERE ten_dang_nhap=$1',[input.username])).rows[0];ids.push(account.ma_tai_khoan);accounts.push({...input,id:account.ma_tai_khoan,cookie:result.cookie,hash:account.mat_khau_hash});}
   const a=accounts[0],b=accounts[1],c=accounts[2],d=accounts[3];
   await api('/api/auth/recovery',{action:'send',email:a.email},403,{origin:'https://other.example.test'});
   await api('/api/auth/recovery',{action:'send',email:'bad-email'},400);
   await resetLimits(a.email); const result=await send(a.email),code=await latestCode(a.email);
   assert.match(code,/^\d{8}$/);assert.ok(!JSON.stringify(result).includes(code));
-  const row=(await db.query("SELECT * FROM public.phien_dang_nhap WHERE ma_tai_khoan=$1 AND token_hash LIKE 'reset:%'",[a.id])).rows[0];assert.ok(row);assert.ok(!row.token_hash.includes(code));assert.ok(Date.parse(row.het_han)-Date.now()>590000);
+  const row=(await db.query("SELECT * FROM public.phien_dang_nhap WHERE ma_tai_khoan=$1 AND token_hash LIKE 'reset:%'",[a.id])).rows[0];assert.ok(row);assert.ok(!row.token_hash.includes(code));const lifetime=Date.parse(row.het_han)-Date.now();assert.ok(lifetime>110000&&lifetime<=120000,'Recovery code expires in 2 minutes.');assert.match((await messages()).find(mail=>mail.to[0].email===a.email).textContent,/2 phút/);assert.match(result.data.message,/2 phút/);
   assert.equal((await api('/api/auth/me',undefined,200,{cookie:'funtrip_session='+code})).data.user,null);
   await api('/api/auth/recovery',{action:'send',email:a.email},429);
   await confirm(b.email,code,{},400);await confirm(a.email,code,{confirmation:'different'},400);
@@ -54,7 +55,7 @@ try {
   const unknown='unknown-'+tag+'@example.test';await resetLimits(unknown);const before=(await messages()).length;assert.equal((await send(unknown)).data.message,result.data.message);assert.equal((await messages()).length,before);
   for(let i=0;i<2;i++){await db.query("UPDATE public.thu_dang_nhap SET thoi_diem=clock_timestamp()-interval '61 seconds' WHERE ip=ANY($1::text[])",[rateKeys(unknown)]);await send(unknown);}await db.query("UPDATE public.thu_dang_nhap SET thoi_diem=clock_timestamp()-interval '61 seconds' WHERE ip=ANY($1::text[])",[rateKeys(unknown)]);await api('/api/auth/recovery',{action:'send',email:unknown},429);
   await db.query('UPDATE public.tai_khoan SET email=$1 WHERE ma_tai_khoan=$2',['fail-'+tag+'@example.test',c.id]);const fail='fail-'+tag+'@example.test';await resetLimits(fail);await api('/api/auth/recovery',{action:'send',email:fail},502);assert.equal((await db.query("SELECT count(*)::int n FROM public.phien_dang_nhap WHERE ma_tai_khoan=$1 AND token_hash LIKE 'reset:%'",[c.id])).rows[0].n,0);
-  console.log('PASS: mocked Brevo delivery; no ERD changes; code never returned/plaintext stored; 10-minute expiry; single use; old-code replacement; send/guess limits; wrong email/locked account/password change rejected; existing sessions revoked; provider failure rolls back. No real email sent.');
+  console.log('PASS: mocked Brevo delivery; no ERD changes; code never returned/plaintext stored; 2-minute expiry; single use; old-code replacement; send/guess limits; wrong email/locked account/password change rejected; existing sessions revoked; provider failure rolls back. No real email sent.');
 } finally {
   if(server?.pid){if(process.platform==='win32')await new Promise(resolve=>spawn('taskkill',['/PID',String(server.pid),'/T','/F'],{windowsHide:true,stdio:'ignore'}).on('exit',resolve));else server.kill('SIGTERM');}
   if(ids.length){await db.query('DELETE FROM public.phien_dang_nhap WHERE ma_tai_khoan=ANY($1::text[])',[ids]);await db.query('DELETE FROM public.yeu_cau_mat_khau WHERE ma_tai_khoan=ANY($1::text[])',[ids]);await db.query('DELETE FROM public.tai_khoan WHERE ma_tai_khoan=ANY($1::text[])',[ids]);}

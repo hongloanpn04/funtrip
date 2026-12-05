@@ -1,9 +1,10 @@
 import { checkOrigin } from '@/server/auth';
 import { ApiError, errorResponse } from '@/server/http';
 import { emailRecoveryConfigured, sendRecoveryCode, confirmRecoveryCode } from '@/server/password-email';
+import { PASSWORD_CODE_MINUTES } from '@/lib/password-recovery';
 
 export async function GET() {
-  return Response.json({ configured: emailRecoveryConfigured() }, { headers: { 'Cache-Control': 'private, no-store' } });
+  return Response.json({ configured: emailRecoveryConfigured(), expiresInSeconds: PASSWORD_CODE_MINUTES * 60 }, { headers: { 'Cache-Control': 'private, no-store' } });
 }
 export async function POST(request: Request) {
   try {
