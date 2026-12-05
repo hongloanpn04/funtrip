@@ -21,6 +21,8 @@ Với database đã có: npm run db:setup chỉ thêm cấu trúc còn thiếu, 
 
 Các API quản trị yêu cầu phiên đăng nhập quản trị viên. Khách hàng chỉ được đọc và hủy vé chưa thanh toán của chính mình. Phiên lưu trong cookie HttpOnly; thay mật khẩu hoặc khóa tài khoản sẽ thu hồi các phiên của tài khoản đó.
 
+Danh sách Đơn đặt vé xếp thời điểm đặt/xuất vé mới nhất trước khi phân trang: vé mới ở đầu trang 1, vé cũ ở các trang sau. Ghi chú, thanh toán và soát vé không làm đổi thứ tự này. Vé cũ thiếu nhật ký tạo dùng thời điểm tạo thanh toán, rồi ngày đặt và số thứ tự mã vé làm dự phòng.
+
 Giá đặt vé khách hàng được tính tại máy chủ: giá cơ sở theo tuyến/loại xe/ghế + phụ thu cao nhất theo ngày đi - giảm giá. Giảm phần trăm tính trên giá cơ sở cộng phụ thu. Điều kiện số tiền tối thiểu sử dụng trường Giá trị đơn tối thiểu, không suy diễn từ phần mô tả. Số lượt mã giảm giá tính trên vé chưa hủy. Vé lưu các giá trị đã chốt để cấu hình mới không đổi vé cũ.
 
 Xuất vé thủ công cho phép quản trị viên nhập tổng tiền đã thỏa thuận. Đổi chuyến/ghế giữ nguyên giá vé, ghi rõ trong nhật ký để đối soát. Xác nhận thanh toán thủ công là ghi nhận sau khi quản trị viên kiểm tra tiền bên ngoài. Hoàn tiền dùng quy trình QR và xác nhận giao dịch tiền ra bên dưới.
@@ -41,9 +43,9 @@ Quên mật khẩu hỗ trợ gửi mã xác nhận qua Brevo khi đã cấu hì
 
 Trên Brevo, tạo và xác minh địa chỉ gửi trong Senders, Domains & Dedicated IPs; lấy **API key** trong SMTP & API → API Keys. Trên Render → funtrip → Environment, thêm `BREVO_API_KEY`, `BREVO_SENDER_EMAIL` (địa chỉ đã xác minh) và tùy chọn `BREVO_SENDER_NAME=Funtrip`, rồi lưu và triển khai lại. Không dùng SMTP key hoặc mật khẩu tài khoản Gmail. Tham khảo [API gửi email của Brevo](https://developers.brevo.com/docs/send-a-transactional-email).
 
-Người dùng chọn Quên mật khẩu, nhận mã 8 chữ số và tự đặt mật khẩu mới. Mã có hiệu lực 2 phút, chỉ dùng một lần; gửi lại làm mã cũ mất hiệu lực. Máy chủ giới hạn gửi tối đa 3 lần và thử mã tối đa 5 lần trong 15 phút theo email và IP; mỗi lần gửi cách nhau ít nhất 60 giây. Đổi thành công sẽ thu hồi mọi phiên đăng nhập cũ. Không gửi mật khẩu qua email, không ghi mã vào log hay trả mã trong API.
+Trang Quên mật khẩu gồm ba màn hình: nhập email → xác nhận mã 8 chữ số → đặt mật khẩu mới. Chỉ mã hợp lệ được chuyển sang bước đặt mật khẩu. Mã có hiệu lực 2 phút, chỉ dùng một lần; gửi lại làm mã và quyền đặt mật khẩu cũ mất hiệu lực. Khách có thể gửi mã mới ngay, không phải chờ 60 giây; ứng dụng không giới hạn số lần gửi mã. Việc gửi thực tế phụ thuộc hạn mức và khả năng tiếp nhận của Brevo. Bước thử mã vẫn được bảo vệ ở mức 5 lần trong 15 phút theo email và IP. Nút Đã có mã cho phép nhập mã đã nhận mà không cần gửi lại. Đổi thành công sẽ thu hồi mọi phiên đăng nhập cũ. Không gửi mật khẩu qua email, không ghi mã vào log hay trả mã trong API.
 
-Không thêm bảng/cột hoặc sửa ERD cho chức năng này: mã được băm HMAC theo mật khẩu hiện tại và lưu trong `phien_dang_nhap` với tiền tố `reset:`; các hàng này không thể dùng để đăng nhập. Giới hạn gửi/thử mã dùng `thu_dang_nhap`, hỗ trợ thủ công dùng `yeu_cau_mat_khau` hiện có. Khi tài khoản bị khóa, đổi email hoặc đổi mật khẩu, mã cũ không còn dùng được. API không thông báo email có tồn tại hay không.
+Không thêm bảng/cột hoặc sửa ERD cho chức năng này: mã được băm HMAC theo mật khẩu hiện tại và lưu trong `phien_dang_nhap` với tiền tố `reset:`. Xác nhận đúng mã sẽ đổi mã lấy một quyền đặt mật khẩu ngẫu nhiên dùng một lần, lưu với tiền tố `reset-proof:` và giữ nguyên hạn hết hiệu lực ban đầu; chuyển màn hình không bắt đầu lại 2 phút. Các hàng này không thể dùng để đăng nhập. Giới hạn thử mã dùng `thu_dang_nhap`, hỗ trợ thủ công dùng `yeu_cau_mat_khau` hiện có. Khi tài khoản bị khóa, đổi email hoặc đổi mật khẩu, mã/quyền cũ không còn dùng được. API không thông báo email có tồn tại hay không.
 
 Chạy `npm run test:password-email` trên máy để thử bằng bộ gửi Brevo giả lập tách biệt; bài kiểm tra không gửi email thật. Cần cấu hình khóa và địa chỉ gửi đã xác minh, sau đó thử hộp thư thực tế để xác nhận kết nối Brevo.
 
@@ -66,6 +68,8 @@ Kiểm tra tích hợp: đặt FUNTRIP_TEST_PASSWORD cho tài khoản admin rồ
 QR thanh toán có hiệu lực 10 phút tính từ lần tạo đầu tiên, mở lại không đặt lại đồng hồ. Hết hạn ẩn QR và từ chối tải ảnh; thông báo tiền đến sau hạn được ghi Cần đối soát. Vé chưa thanh toán tự động hủy và trả lại ghế sau hạn. Tác vụ chạy mỗi giây khi Next.js server đang hoạt động, đồng thời kiểm tra lại khi đọc dữ liệu hoặc xử lý vé/thanh toán. Khi server tắt, vé quá hạn được xử lý lúc server chạy lại. Hosting serverless cần tác vụ định kỳ bên ngoài để xử lý cả lúc không có yêu cầu.
 
 ## Giá vé cho hai chiều
+
+Mã giá cơ sở mới tự tăng theo dạng `G001`, `G002`… và được cấp trong giao dịch để tránh trùng khi lưu đồng thời. Với mã dài tự sinh từ trước, sao lưu bảng giá rồi chạy `database/normalize-base-fare-codes.sql` một lần; tập lệnh có thể chạy lại và chỉ đổi mã, giữ nguyên tuyến, loại xe, phạm vi ghế và số tiền.
 
 Mỗi cặp bến và loại xe chỉ tạo một cấu hình giá, áp dụng cho cả hai chiều. Giao diện và API chặn thêm cấu hình trùng, kể cả khi hai tuyến có mã khác nhau hoặc được lưu đồng thời. Chuyến chưa có giá phù hợp chưa xuất hiện ở phía khách hàng.
 

@@ -7,9 +7,9 @@ const configs={base:{table:'gia_co_so',key:'ma_gia',columns:['ma_tuyen','loai_xe
 async function write(request:Request) {
  const body=await request.json();if(!Object.hasOwn(configs,body.section))throw new ApiError('Nhóm giá không hợp lệ.');
  const section=body.section as keyof typeof configs,cfg=configs[section],v=body.entry;
- const editing=request.method==='PUT',id=editing?text(v.id,30):({base:'G',surcharge:'PT',voucher:'KM'}[section]+'-'+randomUUID().replaceAll('-','').slice(0,24));
+ const editing=request.method==='PUT',id=editing?text(v.id,30):section==='base'?'':({surcharge:'PT',voucher:'KM'}[section]+'-'+randomUUID().replaceAll('-','').slice(0,24));
  let values:unknown[];
- if(section==='base') {if(!['Limousine','Giường nằm','Ghế ngồi'].includes(v.vehicle))throw new ApiError('Loại xe không hợp lệ.');await saveBaseFare(id,text(v.route,20),v.vehicle,amount(v.amount),editing);return Response.json({id},{status:editing?200:201});}
+ if(section==='base') {if(!['Limousine','Giường nằm','Ghế ngồi'].includes(v.vehicle))throw new ApiError('Loại xe không hợp lệ.');const savedId=await saveBaseFare(id,text(v.route,20),v.vehicle,amount(v.amount),editing);return Response.json({id:savedId},{status:editing?200:201});}
  else {
   const start=text(v.start,10),end=text(v.end,10);if(!/^\d{4}-\d{2}-\d{2}$/.test(start)||!/^\d{4}-\d{2}-\d{2}$/.test(end)||end<start)throw new ApiError('Khoảng ngày không hợp lệ.');
   if(section==='surcharge')values=[text(v.kind),start,end,amount(v.amount)];

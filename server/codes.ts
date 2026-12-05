@@ -5,6 +5,7 @@ const codes = {
   drivers: { table: 'tai_xe', column: 'ma_tai_xe', prefix: 'TX' },
   vehicles: { table: 'phuong_tien', column: 'ma_xe', prefix: 'X' },
   trips: { table: 'chuyen_xe', column: 'ma_chuyen', prefix: 'CX' },
+  baseFares: { table: 'gia_co_so', column: 'ma_gia', prefix: 'G' },
 };
 
 // Call only inside a transaction holding a write lock on the corresponding table.

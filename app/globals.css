@@ -1,7 +1,5 @@
 @import "tailwindcss";
 
-.recovery-actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:16px}.recovery-actions button,.recovery-support{padding:6px 0;border:0;background:transparent;color:#1d4ed8;font:inherit;font-size:14px;text-align:left;cursor:pointer}.recovery-actions button:disabled,.recovery-support:disabled{color:#6b7b93;cursor:default}.recovery-support{margin-top:12px}.recovery-error{color:#dc2626;line-height:1.5}.recovery-success{color:#166534;line-height:1.5}.recovery-actions button:focus-visible,.recovery-support:focus-visible{outline:3px solid #93c5fd;outline-offset:3px}
-
 :root {
   --background: #ffffff;
   --foreground: #171717;

@@ -1,11 +1,15 @@
 import { db } from './db';
 import { ApiError } from './http';
 import { duplicateBaseFareMessage, farePairKey } from '@/lib/fare-routes';
+import { nextCode } from './codes';
 
 export async function saveBaseFare(id: string, routeId: string, vehicle: string, price: number, editing: boolean) {
   const client = await db.connect();
   try {
     await client.query('BEGIN');
+    // Match parent-deletion lock order and serialize sequential code allocation.
+    await client.query('LOCK TABLE public.tuyen_duong,public.gia_co_so IN SHARE ROW EXCLUSIVE MODE');
+    if (!editing) id = await nextCode(client, 'baseFares');
     const route = (await client.query('SELECT diem_di,diem_den FROM public.tuyen_duong WHERE ma_tuyen=$1 FOR SHARE', [routeId])).rows[0];
     if (!route) throw new ApiError('Tuyến đường không tồn tại.', 404);
     // Different route IDs and opposite directions must share the same lock.
@@ -30,6 +34,7 @@ export async function saveBaseFare(id: string, routeId: string, vehicle: string,
       await client.query("INSERT INTO public.gia_co_so(ma_gia,ma_tuyen,loai_xe,pham_vi_ghe,so_tien) VALUES($1,$2,$3,'Tất cả',$4)", [id, routeId, vehicle, price]);
     }
     await client.query('COMMIT');
+    return id;
   } catch (error) {
     await client.query('ROLLBACK');
     throw error;

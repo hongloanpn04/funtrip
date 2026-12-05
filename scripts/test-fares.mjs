@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { randomBytes, createHash } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
 
 const require = createRequire(import.meta.url);
 require('@next/env').loadEnvConfig(process.cwd());
@@ -46,6 +47,7 @@ try {
   assert.equal((await catalogue()).trips.some(trip => tripIds.includes(trip.id)), false, 'Unpriced trips stay hidden.');
   await request('/api/admin/fares', fare(routeIds[0]), 'POST', 401, '');
   const first = await save(fare(routeIds[0]));
+  assert.match(first.value.id, /^G[0-9]{3,}$/, 'New base fares have short sequential codes.');
   for (const route of routeIds.slice(0, 3)) {
     const duplicate = await save(fare(route), 409);
     assert.match(duplicate.value.message, /cả hai chiều/);
@@ -63,6 +65,9 @@ try {
   const simultaneous = await Promise.all([save(fare(routeIds[4], 110000), null), save(fare(routeIds[5], 220000), null)]);
   assert.deepEqual(simultaneous.map(result => result.status).sort(), [201, 409]);
   assert.equal((await db.query('SELECT count(*)::int AS n FROM public.gia_co_so WHERE ma_tuyen=ANY($1::text[])', [routeIds.slice(4)])).rows[0].n, 1);
+  const differentPairs = await Promise.all([save(fare(routeIds[0], 99000, 'Ghế ngồi')), save(fare(routeIds[3], 98000, 'Limousine'))]);
+  assert.equal(new Set(differentPairs.map(result => result.value.id)).size, 2);
+  for (const result of differentPairs) assert.match(result.value.id, /^G[0-9]{3,}$/);
   await save({ section: 'base', entry: { id: first.value.id, route: routeIds[0], vehicle: 'Giường nằm', amount: 170000 } }, 200, 'PUT');
   assert.equal((await quote(tripIds[1])).base, 170000);
   const legacyId = 'FL' + tag;
@@ -71,7 +76,23 @@ try {
   assert.equal((await quote(tripIds[0])).base, 175000);
   assert.equal((await quote(tripIds[1])).base, 2000, 'Legacy prices are not silently overwritten.');
   assert.equal((await catalogue()).trips.find(trip => trip.id === tripIds[1]).base, 2000);
-  console.log('PASS: unpriced trips hidden; duplicate/reversed/renamed routes blocked; separate vehicle types allowed; simultaneous writes serialized; edits preserved; shared catalogue and quotes; legacy prices unchanged.');
+  const migration = await readFile('database/normalize-base-fare-codes.sql', 'utf8');
+  const body = migration.slice(migration.indexOf('LOCK TABLE'), migration.lastIndexOf('COMMIT;'));
+  const client = await db.connect();
+  try {
+    await client.query('BEGIN');
+    const longCode = 'G-' + randomBytes(12).toString('hex');
+    await client.query("INSERT INTO public.gia_co_so(ma_gia,ma_tuyen,loai_xe,pham_vi_ghe,so_tien) VALUES($1,$2,'Giường nằm','ZZ99',123456)", [longCode, routeIds[0]]);
+    const fields = 'ma_tuyen,loai_xe,pham_vi_ghe,so_tien::text';
+    const before = (await client.query('SELECT '+fields+' FROM public.gia_co_so ORDER BY ma_tuyen,loai_xe,pham_vi_ghe')).rows;
+    await client.query(body);
+    assert.deepEqual((await client.query('SELECT '+fields+' FROM public.gia_co_so ORDER BY ma_tuyen,loai_xe,pham_vi_ghe')).rows,before,'Renaming codes preserves every route, vehicle, seat scope and amount.');
+    const normalized = (await client.query("SELECT ma_gia FROM public.gia_co_so WHERE ma_tuyen=$1 AND pham_vi_ghe='ZZ99'",[routeIds[0]])).rows[0].ma_gia;
+    assert.match(normalized,/^G[0-9]{3,}$/);
+    await client.query(body);
+    assert.equal((await client.query("SELECT ma_gia FROM public.gia_co_so WHERE ma_tuyen=$1 AND pham_vi_ghe='ZZ99'",[routeIds[0]])).rows[0].ma_gia,normalized,'Code migration is idempotent.');
+  } finally { await client.query('ROLLBACK'); client.release(); }
+  console.log('PASS: short sequential fare codes; concurrent codes unique across route pairs; idempotent UUID-code migration preserves amounts and routes; unpriced trips hidden; duplicate/reversed/renamed routes blocked; separate vehicle types allowed; edits preserved; shared catalogue and quotes; legacy prices unchanged.');
 } finally {
   try {
     await db.query('DELETE FROM public.gia_co_so WHERE ma_tuyen=ANY($1::text[])', [routeIds]);

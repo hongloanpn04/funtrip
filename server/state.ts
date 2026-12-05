@@ -16,7 +16,11 @@ export async function readState(c:PoolClient) {
  surcharge:(await c.query("SELECT ma_phu_thu AS id,loai_phu_thu AS kind,to_char(tu_ngay,'YYYY-MM-DD') AS start,to_char(den_ngay,'YYYY-MM-DD') AS end,so_tien::text AS amount FROM public.phu_thu ORDER BY ma_phu_thu")).rows,
  voucher:(await c.query("SELECT ma_khuyen_mai AS id,ma_voucher AS code,CASE WHEN loai_giam='Số tiền' THEN 'Số tiền cố định' ELSE loai_giam END AS kind,gia_tri_giam::text AS amount,gioi_han_luot::text AS quota,to_char(tu_ngay,'YYYY-MM-DD') AS start,to_char(den_ngay,'YYYY-MM-DD') AS end,coalesce(dieu_kien,'') AS terms,don_toi_thieu::text AS minimum FROM public.ma_giam_gia ORDER BY ma_khuyen_mai")).rows};
  return {operations,fares,accounts:(await c.query('SELECT '+accountSelect+' FROM public.tai_khoan ORDER BY ma_tai_khoan')).rows,
- tickets:(await c.query('SELECT '+ticketSelect+' FROM public.ve ORDER BY ngay_dat,ma_ve')).rows,
+ tickets:(await c.query(`SELECT ${ticketSelect} FROM public.ve ORDER BY coalesce(
+   (SELECT min(n.thoi_diem) FROM public.nhat_ky_ve n WHERE n.ma_ve=ve.ma_ve AND n.hanh_dong IN ('Khách hàng đặt vé','Quản trị viên đặt vé','Xuất vé thủ công')),
+   (SELECT p.tao_luc FROM public.thanh_toan p WHERE p.ma_ve=ve.ma_ve),
+   ve.ngay_dat::timestamp AT TIME ZONE 'Asia/Ho_Chi_Minh'
+ ) DESC,coalesce(substring(ve.ma_ve from '^VE([0-9]+)$')::numeric,-1) DESC,ve.ma_ve DESC`)).rows,
  logs:(await c.query('SELECT thoi_diem AS time,ma_ve AS ticket,hanh_dong AS action,ma_nguoi_thao_tac AS "actorId" FROM public.nhat_ky_ve ORDER BY thoi_diem DESC,ma_nhat_ky DESC')).rows,
  resetRequests:(await c.query('SELECT q.id,a.ho_ten AS name,a.so_dien_thoai AS phone,q.thoi_diem AS time,q.ma_tai_khoan AS "accountId" FROM public.yeu_cau_mat_khau q JOIN public.tai_khoan a USING(ma_tai_khoan) WHERE NOT q.da_xu_ly ORDER BY q.thoi_diem')).rows};
 }

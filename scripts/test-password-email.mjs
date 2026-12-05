@@ -33,29 +33,45 @@ try {
   assert.ok(ready,'Local email test server did not start: '+logs);
   assert.equal((await api('/api/auth/recovery')).data.configured,true);
   assert.equal((await api('/api/auth/recovery')).data.expiresInSeconds,120);
-  const accounts=[];for(let i=0;i<4;i++){const input=credentials(i);const result=await api('/api/auth/register',input,201);const account=(await db.query('SELECT * FROM public.tai_khoan WHERE ten_dang_nhap=$1',[input.username])).rows[0];ids.push(account.ma_tai_khoan);accounts.push({...input,id:account.ma_tai_khoan,cookie:result.cookie,hash:account.mat_khau_hash});}
-  const a=accounts[0],b=accounts[1],c=accounts[2],d=accounts[3];
+  const accounts=[];for(let i=0;i<5;i++){const input=credentials(i);const result=await api('/api/auth/register',input,201);const account=(await db.query('SELECT * FROM public.tai_khoan WHERE ten_dang_nhap=$1',[input.username])).rows[0];ids.push(account.ma_tai_khoan);accounts.push({...input,id:account.ma_tai_khoan,cookie:result.cookie,hash:account.mat_khau_hash});}
+  const a=accounts[0],b=accounts[1],c=accounts[2],d=accounts[3],e=accounts[4];
   await api('/api/auth/recovery',{action:'send',email:a.email},403,{origin:'https://other.example.test'});
   await api('/api/auth/recovery',{action:'send',email:'bad-email'},400);
   await resetLimits(a.email); const result=await send(a.email),code=await latestCode(a.email);
   assert.match(code,/^\d{8}$/);assert.ok(!JSON.stringify(result).includes(code));
   const row=(await db.query("SELECT * FROM public.phien_dang_nhap WHERE ma_tai_khoan=$1 AND token_hash LIKE 'reset:%'",[a.id])).rows[0];assert.ok(row);assert.ok(!row.token_hash.includes(code));const lifetime=Date.parse(row.het_han)-Date.now();assert.ok(lifetime>110000&&lifetime<=120000,'Recovery code expires in 2 minutes.');assert.match((await messages()).find(mail=>mail.to[0].email===a.email).textContent,/2 phút/);assert.match(result.data.message,/2 phút/);
   assert.equal((await api('/api/auth/me',undefined,200,{cookie:'funtrip_session='+code})).data.user,null);
-  await api('/api/auth/recovery',{action:'send',email:a.email},429);
   await confirm(b.email,code,{},400);await confirm(a.email,code,{confirmation:'different'},400);
   await resetLimits(a.email);const simultaneous=await Promise.all([confirm(a.email,code,{},null),confirm(a.email,code,{},null)]);assert.deepEqual(simultaneous.map(result=>result.status).sort(),[200,400]);assert.equal((await api('/api/auth/me',undefined,200,{cookie:a.cookie})).data.user,null);
   await confirm(a.email,code,{},400);await api('/api/auth/login',{username:a.username,password:a.password},401);await api('/api/auth/login',{username:a.username,password:'NewPassword123!'});
   assert.equal((await db.query('SELECT count(*)::int n FROM public.phien_dang_nhap WHERE token_hash=$1',[row.token_hash])).rows[0].n,0);
-  await resetLimits(b.email);await send(b.email);const oldCode=await latestCode(b.email);await resetLimits(b.email);await send(b.email);const replacement=await latestCode(b.email);assert.notEqual(replacement,oldCode);await confirm(b.email,oldCode,{},400);
+  // Separate screens: a valid code is exchanged for an opaque reset-only proof.
+  await resetLimits(e.email);await send(e.email);const stepCode=await latestCode(e.email);
+  const originalExpiry=(await db.query("SELECT het_han FROM public.phien_dang_nhap WHERE ma_tai_khoan=$1 AND token_hash LIKE 'reset:%'",[e.id])).rows[0].het_han;
+  const proof=(await api('/api/auth/recovery',{action:'verify',email:e.email,code:stepCode})).data;
+  assert.match(proof.resetToken,/^[a-f0-9]{64}$/);assert.equal(new Date(proof.expiresAt).getTime(),new Date(originalExpiry).getTime());
+  assert.equal((await db.query('SELECT mat_khau_hash FROM public.tai_khoan WHERE ma_tai_khoan=$1',[e.id])).rows[0].mat_khau_hash,e.hash,'Verifying a code does not change the password.');
+  await api('/api/auth/recovery',{action:'verify',email:e.email,code:stepCode},400);
+  assert.equal((await api('/api/auth/me',undefined,200,{cookie:'funtrip_session='+proof.resetToken})).data.user,null);
+  await confirm(b.email,'',{resetToken:proof.resetToken},410);
+  await confirm(e.email,'',{resetToken:proof.resetToken,confirmation:'different'},400);
+  const completed=await Promise.all([confirm(e.email,'',{resetToken:proof.resetToken},null),confirm(e.email,'',{resetToken:proof.resetToken},null)]);
+  assert.deepEqual(completed.map(result=>result.status).sort(),[200,410]);
+  assert.equal((await api('/api/auth/me',undefined,200,{cookie:e.cookie})).data.user,null);
+  await resetLimits(e.email);await send(e.email);const expiring=(await api('/api/auth/recovery',{action:'verify',email:e.email,code:await latestCode(e.email)})).data;
+  await db.query("UPDATE public.phien_dang_nhap SET het_han=clock_timestamp()-interval '1 minute' WHERE ma_tai_khoan=$1 AND token_hash LIKE 'reset-proof:%'",[e.id]);await confirm(e.email,'',{resetToken:expiring.resetToken},410);
+  await resetLimits(e.email);await send(e.email);const replacedProof=(await api('/api/auth/recovery',{action:'verify',email:e.email,code:await latestCode(e.email)})).data;
+  await resetLimits(e.email);await send(e.email);await confirm(e.email,'',{resetToken:replacedProof.resetToken},410);
+  await resetLimits(b.email);await send(b.email);const oldCode=await latestCode(b.email);await send(b.email);const replacement=await latestCode(b.email);assert.notEqual(replacement,oldCode);await confirm(b.email,oldCode,{},400);
   await db.query("UPDATE public.phien_dang_nhap SET het_han=clock_timestamp()-interval '1 minute' WHERE ma_tai_khoan=$1 AND token_hash LIKE 'reset:%'",[b.id]);await confirm(b.email,replacement,{},400);
   await resetLimits(b.email);await send(b.email);const rateCode=await latestCode(b.email),wrong=rateCode==='00000000'?'11111111':'00000000';
   for(let i=0;i<5;i++)await confirm(b.email,wrong,{},400);await confirm(b.email,rateCode,{},429);
   await resetLimits(c.email);await send(c.email);const invalidated=await latestCode(c.email);await api('/api/auth/password',{currentPassword:c.password,password:'ChangedPassword123!'},200,{cookie:c.cookie});await confirm(c.email,invalidated,{},400);
   await resetLimits(d.email);await send(d.email);const lockedCode=await latestCode(d.email);await db.query('UPDATE public.tai_khoan SET da_khoa=true WHERE ma_tai_khoan=$1',[d.id]);await confirm(d.email,lockedCode,{},400);
   const unknown='unknown-'+tag+'@example.test';await resetLimits(unknown);const before=(await messages()).length;assert.equal((await send(unknown)).data.message,result.data.message);assert.equal((await messages()).length,before);
-  for(let i=0;i<2;i++){await db.query("UPDATE public.thu_dang_nhap SET thoi_diem=clock_timestamp()-interval '61 seconds' WHERE ip=ANY($1::text[])",[rateKeys(unknown)]);await send(unknown);}await db.query("UPDATE public.thu_dang_nhap SET thoi_diem=clock_timestamp()-interval '61 seconds' WHERE ip=ANY($1::text[])",[rateKeys(unknown)]);await api('/api/auth/recovery',{action:'send',email:unknown},429);
+  for(let i=0;i<5;i++)await send(unknown);assert.equal((await db.query('SELECT count(*)::int n FROM public.thu_dang_nhap WHERE ip=ANY($1::text[])',[rateKeys(unknown).filter(key=>key.includes(':send:'))])).rows[0].n,0,'Sending codes has no app cooldown or send counter.');
   await db.query('UPDATE public.tai_khoan SET email=$1 WHERE ma_tai_khoan=$2',['fail-'+tag+'@example.test',c.id]);const fail='fail-'+tag+'@example.test';await resetLimits(fail);await api('/api/auth/recovery',{action:'send',email:fail},502);assert.equal((await db.query("SELECT count(*)::int n FROM public.phien_dang_nhap WHERE ma_tai_khoan=$1 AND token_hash LIKE 'reset:%'",[c.id])).rows[0].n,0);
-  console.log('PASS: mocked Brevo delivery; no ERD changes; code never returned/plaintext stored; 2-minute expiry; single use; old-code replacement; send/guess limits; wrong email/locked account/password change rejected; existing sessions revoked; provider failure rolls back. No real email sent.');
+  console.log('PASS: separate code verification/password reset; immediate unrestricted sending in the app; one-use opaque proof, original 2-minute expiry, email binding, replay/resend protection; no ERD changes; mocked Brevo delivery; legacy reset supported; code-guess protection; session revocation; provider failure rollback. No real email sent.');
 } finally {
   if(server?.pid){if(process.platform==='win32')await new Promise(resolve=>spawn('taskkill',['/PID',String(server.pid),'/T','/F'],{windowsHide:true,stdio:'ignore'}).on('exit',resolve));else server.kill('SIGTERM');}
   if(ids.length){await db.query('DELETE FROM public.phien_dang_nhap WHERE ma_tai_khoan=ANY($1::text[])',[ids]);await db.query('DELETE FROM public.yeu_cau_mat_khau WHERE ma_tai_khoan=ANY($1::text[])',[ids]);await db.query('DELETE FROM public.tai_khoan WHERE ma_tai_khoan=ANY($1::text[])',[ids]);}
