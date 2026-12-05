@@ -67,6 +67,6 @@ export default function PasswordRecovery() {
       {step !== 'email' && configured && <div className={styles.actions}><button type="button" disabled={busy} onClick={() => void submit()}>Gửi mã mới</button></div>}
     </>}
     {message && <p role="status" className={styles.success}>{message}</p>}
-    <nav aria-label="Tài khoản"><Link className={step === 'done' ? 'account-button' : undefined} href={step === 'done' ? '/login' : '/'}>{step === 'done' ? 'Đăng nhập bằng mật khẩu mới' : '← Quay lại trang chủ'}</Link></nav>
+    <nav aria-label="Tài khoản"><Link className={step === 'done' ? 'account-button' : undefined} href={step === 'done' ? '/login' : '/'}>{step === 'done' ? 'Đăng nhập bằng mật khẩu mới' : 'Quay lại trang chủ'}</Link></nav>
   </section></main>;
 }
