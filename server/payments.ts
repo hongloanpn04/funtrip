@@ -2,6 +2,8 @@ import { createHmac, randomInt, timingSafeEqual } from 'node:crypto';
 import { db } from './db';
 import { expireUnpaidTickets } from './payment-expiry';
 import { ApiError } from './http';
+import { boardingPasses } from '@/lib/boarding-pass';
+import { queueTicketEmail,ticketEmailStatus } from './ticket-email';
 
 export function paymentConfig() {
  const bank=process.env.SEPAY_BANK?.trim(), account=process.env.SEPAY_ACCOUNT_NUMBER?.trim(), name=process.env.SEPAY_ACCOUNT_NAME?.trim();
@@ -45,16 +47,17 @@ export async function paymentStatus(ticketId:string) {
  const result=await db.query('SELECT p.*,v.trang_thai AS ticket_status FROM public.thanh_toan p JOIN public.ve v ON v.ma_ve=p.ma_ve WHERE p.ma_ve=$1',[ticketId]);
  if(!result.rowCount)throw new ApiError('Chưa tạo QR thanh toán cho vé.',404);
  const anchor=result.rows[0];
- if(!anchor.ma_nhom)return {...paymentDto(anchor,anchor.ticket_status),ticketIds:[ticketId]};
+ if(!anchor.ma_nhom)return {...paymentDto(anchor,anchor.ticket_status),ticketIds:[ticketId],passes:[[ticketId]],emailStatus:['Đã thanh toán','Đã lên xe'].includes(anchor.ticket_status)?await ticketEmailStatus(ticketId):null};
  const members=(await db.query('SELECT p.*,v.trang_thai AS ticket_status FROM public.thanh_toan p JOIN public.ve v ON v.ma_ve=p.ma_ve WHERE p.ma_nhom=$1 ORDER BY p.ma_ve',[anchor.ma_nhom])).rows;
  const first=members.reduce((a,b)=>new Date(a.tao_luc).getTime()<new Date(b.tao_luc).getTime()?a:b);
  const paid=members.every(p=>['Đã thanh toán','Đã lên xe'].includes(p.ticket_status))||members.every(p=>p.trang_thai==='Đã thanh toán');
  const pending=members.every(p=>p.ticket_status==='Chờ thanh toán');
- return {...paymentDto({...first,ma_thanh_toan:anchor.ma_nhom,so_tien:members.reduce((sum,p)=>sum+Number(p.so_tien),0),trang_thai:members.some(p=>p.trang_thai==='Cần đối soát')?'Cần đối soát':paid?'Đã thanh toán':'Chờ thanh toán'},paid?'Đã thanh toán':pending?'Chờ thanh toán':'Đã hủy'),ticketId,ticketIds:members.map(p=>String(p.ma_ve))};
+ const passes=boardingPasses(members.map(p=>({id:String(p.ma_ve),group:p.ma_nhom,pair:p.ma_ve_luot_di,order:Number(p.id)})));
+ return {...paymentDto({...first,ma_thanh_toan:anchor.ma_nhom,so_tien:members.reduce((sum,p)=>sum+Number(p.so_tien),0),trang_thai:members.some(p=>p.trang_thai==='Cần đối soát')?'Cần đối soát':paid?'Đã thanh toán':'Chờ thanh toán'},paid?'Đã thanh toán':pending?'Chờ thanh toán':'Đã hủy'),ticketId,ticketIds:members.map(p=>String(p.ma_ve)),passes,emailStatus:paid?await ticketEmailStatus(ticketId):null};
 }
 // Also lets an existing pending multi-seat checkout move to one QR without changing its fares.
 export async function groupPayments(ids:string[],userId:string) {
- if(ids.length<1||ids.length>5||new Set(ids).size!==ids.length)throw new ApiError('Chọn từ 1 đến 5 vé khác nhau.');
+ if(ids.length<1||ids.length>10||new Set(ids).size!==ids.length)throw new ApiError('Danh sách vé thanh toán không hợp lệ.');
  const c=await db.connect();
  try {
   await c.query('BEGIN');
@@ -68,7 +71,7 @@ export async function groupPayments(ids:string[],userId:string) {
    const members=(await c.query('SELECT ma_ve FROM public.thanh_toan WHERE ma_nhom=$1',[rows[0].ma_nhom])).rows;
    if(members.some(p=>!ids.includes(p.ma_ve)))throw new ApiError('Vui lòng thanh toán toàn bộ các ghế trong cùng lần đặt.',409);
   }else if(ids.length>1){
-   if(new Set(tickets.map(t=>t.ma_chuyen)).size!==1)throw new ApiError('Chỉ thanh toán chung các ghế trên cùng chuyến.',409);
+   if(new Set(tickets.map(t=>t.ma_chuyen)).size!==1)throw new ApiError('Chỉ gộp vé cũ trên cùng chuyến. Vé khứ hồi được tạo chung từ bước đặt vé.',409);
    if(rows.some(p=>p.ma_nhom||p.trang_thai!=='Chờ thanh toán')||tickets.some(t=>t.trang_thai!=='Chờ thanh toán'))throw new ApiError('Không thể gộp các vé đã thanh toán, đã hủy hoặc thuộc lần đặt khác.',409);
    const events=await c.query('SELECT 1 FROM public.giao_dich_thanh_toan WHERE thanh_toan_id=ANY($1::bigint[]) LIMIT 1',[rows.map(p=>p.id)]);
    if(events.rowCount)throw new ApiError('Đã có giao dịch, vui lòng đối soát trước khi gộp vé.',409);
@@ -118,6 +121,7 @@ export async function receivePayment(body:Record<string,unknown>) {
  if(result==='Đã thanh toán') {
   await client.query("UPDATE public.ve SET trang_thai='Đã thanh toán' WHERE ma_ve=ANY($1::text[])",[ids]);
   await client.query("UPDATE public.thanh_toan SET trang_thai='Đã thanh toán',thanh_toan_luc=now() WHERE ma_ve=ANY($1::text[])",[ids]);
+  await queueTicketEmail(client,candidate.ma_ve);
  }else await client.query("UPDATE public.thanh_toan SET trang_thai='Cần đối soát' WHERE ma_ve=ANY($1::text[])",[ids]);
  await client.query('INSERT INTO public.nhat_ky_ve(ma_ve,hanh_dong) SELECT unnest($1::text[]),$2',[ids,'SePay · '+result+' · giao dịch '+eventId+' · '+note]);
  await client.query('COMMIT');return {success:true};

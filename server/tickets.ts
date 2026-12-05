@@ -7,6 +7,8 @@ import { ticketSelect } from './state';
 import { voucherDiscount, type BookingVoucher } from '@/lib/booking-vouchers';
 import { surchargeAppliesSql } from './surcharges';
 import { ticketContactName } from './customer-contact';
+import { validateRoundTrip } from './round-trip';
+import { queueTicketEmail } from './ticket-email';
 
 export async function eligibleBookingVouchers(c: PoolClient, prices: { base: number; fee: number }[]): Promise<BookingVoucher[]> {
  const subtotals=prices.map(price=>price.base+price.fee);
@@ -83,7 +85,21 @@ export async function mutateTicket(user:User,body:Record<string,unknown>,custome
   if(action!=='note'&&(await c.query('SELECT 1 FROM public.hoan_tien WHERE ma_ve=$1 LIMIT 1',[id])).rowCount)throw new ApiError('Vé đã có yêu cầu hoàn tiền. Không đổi chuyến hoặc soát vé trong lúc xử lý hoàn.',409);
   log=action;
   if(action==='note') {await c.query('UPDATE public.ve SET ghi_chu=$2 WHERE ma_ve=$1',[id,String(v.note??'').slice(0,2000)]);log='Cập nhật ghi chú';}
-  else if(action==='pay') {if(old.trang_thai!=='Chờ thanh toán')throw new ApiError('Chỉ xác nhận vé đang chờ thanh toán.',409);await c.query("UPDATE public.ve SET trang_thai='Đã thanh toán' WHERE ma_ve=$1",[id]);log='Xác nhận thanh toán';}
+  else if(action==='pay') {
+   if(old.trang_thai!=='Chờ thanh toán')throw new ApiError('Chỉ xác nhận vé đang chờ thanh toán.',409);
+   const payment=(await c.query('SELECT * FROM public.thanh_toan WHERE ma_ve=$1',[id])).rows[0];
+   const members=payment?.ma_nhom?(await c.query('SELECT * FROM public.thanh_toan WHERE ma_nhom=$1 ORDER BY ma_ve',[payment.ma_nhom])).rows:payment?[payment]:[];
+   const ids=members.length?members.map(p=>p.ma_ve):[id];
+   const states=(await c.query('SELECT trang_thai FROM public.ve WHERE ma_ve=ANY($1::text[]) ORDER BY ma_ve FOR UPDATE',[ids])).rows;
+   if(states.some(t=>t.trang_thai!=='Chờ thanh toán'))throw new ApiError('Nhóm vé đã thay đổi trạng thái. Vui lòng đối soát trước khi xác nhận.',409);
+   await c.query("UPDATE public.ve SET trang_thai='Đã thanh toán' WHERE ma_ve=ANY($1::text[])",[ids]);
+   await c.query("UPDATE public.thanh_toan SET trang_thai='Đã thanh toán',thanh_toan_luc=now() WHERE ma_ve=ANY($1::text[])",[ids]);
+   const root=members.find(p=>p.ma_thanh_toan===p.ma_nhom)?.ma_ve??id;
+   if(payment)await queueTicketEmail(c,root);
+   const others=ids.filter(other=>other!==id);
+   if(others.length)await c.query('INSERT INTO public.nhat_ky_ve(ma_ve,hanh_dong,ma_nguoi_thao_tac) SELECT unnest($1::text[]),$2,$3',[others,'Xác nhận thanh toán chung cùng vé '+id,user.id]);
+   log='Xác nhận thanh toán';
+  }
   else if(action==='cancel') {
    if(old.trang_thai!=='Chờ thanh toán')throw new ApiError('Trạng thái vé không cho phép thao tác này.',409);
    const payment=(await c.query('SELECT ma_nhom FROM public.thanh_toan WHERE ma_ve=$1',[id])).rows[0];
@@ -103,6 +119,13 @@ export async function mutateTicket(user:User,body:Record<string,unknown>,custome
   } else if(action==='exchange') {
    if(!['Đã thanh toán','Chờ thanh toán'].includes(old.trang_thai))throw new ApiError('Vé không được phép đổi.',409);
    const trip=text(v.trip,20),seat=text(v.seat,10);if(trip===old.ma_chuyen&&seat===old.ma_ghe)throw new ApiError('Chọn chuyến hoặc ghế khác.');
+   const pass=(await c.query('SELECT ma_ve_luot_di FROM public.thanh_toan WHERE ma_ve=$1',[id])).rows[0];
+   if(pass?.ma_ve_luot_di){
+    const legs=(await c.query('SELECT v.ma_ve,v.ma_chuyen FROM public.ve v JOIN public.thanh_toan p ON p.ma_ve=v.ma_ve WHERE p.ma_ve_luot_di=$1',[pass.ma_ve_luot_di])).rows;
+    const out=legs.find(t=>t.ma_ve===pass.ma_ve_luot_di),back=legs.find(t=>t.ma_ve!==pass.ma_ve_luot_di);
+    if(!out||!back)throw new ApiError('Vé khứ hồi thiếu thông tin lượt đi hoặc lượt về.',409);
+    await validateRoundTrip(c,id===out.ma_ve?trip:out.ma_chuyen,id===back.ma_ve?trip:back.ma_chuyen);
+   }
    // Keep the agreed ticket amount; the change is recorded for reconciliation.
    await quote(c,trip,seat);
    await c.query('UPDATE public.ve SET ma_chuyen=$2,ma_ghe=$3 WHERE ma_ve=$1',[id,trip,seat]);log='Đổi từ '+old.ma_chuyen+' · ghế '+old.ma_ghe+' sang '+trip+' · ghế '+seat+' (giữ nguyên giá vé)';

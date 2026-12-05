@@ -11,7 +11,7 @@ import { useSearchParams, useRouter } from "next/navigation";
 import styles from "./thanhToan.module.css";
 
 
-type Payment = {ticketId:string;ticketIds:string[];reference:string;amount:number;bank:string;accountNumber:string;accountName:string;ticketStatus:string;status:string;expiresAt:string;serverTime:string};
+type Payment = {ticketId:string;ticketIds:string[];passes?:string[][];emailStatus?:'sent'|'pending'|'unavailable'|null;reference:string;amount:number;bank:string;accountNumber:string;accountName:string;ticketStatus:string;status:string;expiresAt:string;serverTime:string};
 type Details = {operations:Data;tickets:(Ticket&{departure?:string})[]};
 
 function formatVietnameseDate(dateStr: string): string {
@@ -25,7 +25,7 @@ function PaymentContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
 
-  const ids=(searchParams.get('tickets')??searchParams.get('ticket')??'').split(',').filter(id=>/^VE(?:[0-9]+|-[a-zA-Z0-9]+)$/.test(id)).slice(0,5);
+  const ids=(searchParams.get('tickets')??searchParams.get('ticket')??'').split(',').filter(id=>/^VE(?:[0-9]+|-[a-zA-Z0-9]+)$/.test(id)).slice(0,10);
   const bookingCode=ids[0]??'';
   const requestKey=ids.join(',');
   const [payment,setPayment]=useState<Payment>();
@@ -35,9 +35,11 @@ function PaymentContent() {
   const cancelPending=useRef(false);
   const [secondsLeft,setSecondsLeft]=useState(600);
   const [clockOffset,setClockOffset]=useState(0);
-  const ticket=details?.tickets.find(t=>t.id===bookingCode);
+  const ticket=details?.tickets.find(t=>t.id===(payment?.passes?.[0]?.[0]??bookingCode));
   const selectedTickets=(payment?.ticketIds??ids).flatMap(id=>details?.tickets.find(t=>t.id===id)??[]);
-  const checkoutLegs=[...new Set(selectedTickets.map(t=>t.trip))].map(trip=>selectedTickets.filter(t=>t.trip===trip));
+  const passes=payment?.passes??selectedTickets.map(t=>[t.id]);
+  const roundTrip=passes.some(pass=>pass.length===2);
+  const checkoutLegs=[...new Set([ticket?.trip,...selectedTickets.map(t=>t.trip)].filter(Boolean))].map(trip=>selectedTickets.filter(t=>t.trip===trip));
   const trip=details?.operations.trips.find(t=>t.id===ticket?.trip);
   const route=details?.operations.routes.find(r=>r.id===trip?.route);
   const from=route?.from??'—',to=route?.to??'—',fromStation=from,toStation=to;
@@ -121,12 +123,14 @@ function PaymentContent() {
               <div className={styles.successIcon}>✓</div>
               <h2>Thanh toán thành công! Vé của bạn đã được xuất</h2>
               <p>
-                Đã thanh toán {selectedTickets.length} ghế · {grandTotal.toLocaleString('vi-VN')}đ. Mỗi vé có mã QR riêng để soát vé.
+                Đã thanh toán {passes.length} vé{roundTrip?' khứ hồi':''} · {grandTotal.toLocaleString('vi-VN')}đ. {roundTrip?'Mỗi vé dùng một QR cho cả lượt đi và lượt về.':'Mỗi vé có mã QR riêng để soát vé.'}
               </p>
+              {payment.emailStatus&&<p role="status">{payment.emailStatus==='sent'?`Vé điện tử đã được gửi tới ${email}.`:payment.emailStatus==='pending'?'Vé điện tử đang chờ gửi qua email.':'Chưa gửi được vé do thiếu email nhận hợp lệ.'}</p>}
             </div>
 
-            {selectedTickets.map(issued=>{
-             const bookingCode=issued.id,seatList=[issued.seat],grandTotal=Number(issued.price),fullName=issued.name,phone=issued.phone;
+            {passes.map(pass=>{
+             const issued=selectedTickets.find(t=>t.id===pass[0])!,returnTicket=pass[1]?selectedTickets.find(t=>t.id===pass[1]):undefined;
+             const bookingCode=issued.id,seatList=[issued.seat],grandTotal=Number(issued.price)+Number(returnTicket?.price??0),fullName=issued.name,phone=issued.phone;
              const trip=details?.operations.trips.find(t=>t.id===issued.trip),route=details?.operations.routes.find(r=>r.id===trip?.route),vehicle=details?.operations.vehicles.find(v=>v.id===trip?.vehicle);
              const from=route?.from??'—',to=route?.to??'—',pickupPoint=from,dropoffPoint=to,busLabel=vehicle?.type??'';
              const date=trip?.depart.slice(0,10)??issued.departure?.slice(0,10)??'',departTime=trip?.depart.slice(11,16)??'',arriveTime=trip?.arrive.slice(11,16)??'';
@@ -139,7 +143,7 @@ function PaymentContent() {
                   </h3>
                 </div>
                 <div className={styles.eTicketCodeBox}>
-                  <span>MÃ ĐẶT VÉ</span>
+                  <span>{returnTicket?'VÉ KHỨ HỒI':'MÃ ĐẶT VÉ'}</span>
                   <strong>{bookingCode}</strong>
                 </div>
               </div>
@@ -181,6 +185,7 @@ function PaymentContent() {
                       {seatList.join(", ")} ({seatList.length} ghế)
                     </strong>
                   </div>
+                  {returnTicket&&<div className={styles.ticketField}><span className={styles.ticketLabel}>Lượt đi</span><strong className={styles.ticketVal}>{issued.status}</strong></div>}
 
                   <div className={styles.ticketField}>
                     <span className={styles.ticketLabel}>Điểm đón</span>
@@ -199,11 +204,15 @@ function PaymentContent() {
                     <Image unoptimized src={'/api/tickets/'+encodeURIComponent(bookingCode)+'/qr'} alt={'QR vé '+bookingCode} width={112} height={112}/>
                   </div>
                   <span className={styles.qrCaption}>
-                    Đưa mã này cho nhân viên khi lên xe
+                    {returnTicket?'Dùng mã này để soát lượt đi và lượt về':'Đưa mã này cho nhân viên khi lên xe'}
                   </span>
                   <span className={styles.paidStatusBadge}>ĐÃ THANH TOÁN</span>
                 </div>
               </div>
+              {returnTicket&&(()=>{const back=details?.operations.trips.find(t=>t.id===returnTicket.trip),backRoute=details?.operations.routes.find(r=>r.id===back?.route);return <div className={styles.returnPassDetails}>
+               <strong>Lượt về · {returnTicket.id}</strong><span>{backRoute?.from} → {backRoute?.to}</span>
+               <span>{back?.depart.slice(11,16)} {formatVietnameseDate(back?.depart.slice(0,10)??'')} · Ghế {returnTicket.seat} · {returnTicket.status}</span>
+              </div>;})()}
 
               <div className={styles.eTicketFooter}>
                 <div>
@@ -237,7 +246,7 @@ function PaymentContent() {
             {/* CỘT TRÁI: THANH TOÁN QUA MÃ QR NGÂN HÀNG */}
             <div className={styles.leftColumn}>
               <section className={`${styles.cardBox} ${styles.qrPaymentCard}`}>
-                <div className={styles.qrPaymentHeader}><h2 className={styles.cardTitle}>Thanh toán QR · {seatList.length} ghế</h2><button type="button" onClick={()=>router.back()} aria-label="Đóng thanh toán" className={styles.qrCloseIcon}>×</button></div>
+                <div className={styles.qrPaymentHeader}><h2 className={styles.cardTitle}>Thanh toán QR · {roundTrip?`${passes.length} vé khứ hồi`:`${seatList.length} ghế`}</h2><button type="button" onClick={()=>router.back()} aria-label="Đóng thanh toán" className={styles.qrCloseIcon}>×</button></div>
                 <p className={styles.checkoutTotal} aria-label="Tổng tiền thanh toán"><strong>{grandTotal.toLocaleString('vi-VN')}đ</strong></p>
                 {!expired&&<>
                   <div className={styles.qrPaymentFrame}>
@@ -273,13 +282,13 @@ function PaymentContent() {
               </div>
 
               {/* Card 2: Thông tin chuyến đi / Thông tin vé */}
-              {checkoutLegs.map(legTickets=>{
+              {checkoutLegs.map((legTickets,index)=>{
                const current=legTickets[0],trip=details?.operations.trips.find(t=>t.id===current.trip),route=details?.operations.routes.find(r=>r.id===trip?.route),vehicle=details?.operations.vehicles.find(v=>v.id===trip?.vehicle);
                const from=route?.from??'—',toStation=route?.to??'—',pickupPoint=from,dropoffPoint=toStation,busLabel=vehicle?.type??'';
                const departTime=trip?.depart.slice(11,16)??'',date=trip?.depart.slice(0,10)??'',seatList=legTickets.map(t=>t.seat),totalPrice=legTickets.reduce((sum,t)=>sum+Number(t.price),0);
                return <div className={styles.summaryCard} key={current.trip}>
                 <div className={styles.summaryHeader}>
-                  <h3 className={styles.summaryTitle}>Thông tin chuyến đi</h3>
+                  <h3 className={styles.summaryTitle}>{roundTrip?(index===0?'Lượt đi':'Lượt về'):'Thông tin chuyến đi'}</h3>
                   <span className={styles.codeTag}>{legTickets.map(t=>t.id).join(', ')}</span>
                 </div>
 

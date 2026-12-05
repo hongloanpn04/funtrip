@@ -450,6 +450,7 @@
 .checkoutTotal strong { color: #2046ce; }
 .codeTag { overflow-wrap: anywhere; white-space: normal; }
 .eTicketCard + .eTicketCard { margin-top: 24px; }
+.returnPassDetails { margin: 0 20px 20px; padding: 16px; border: 1px solid #bfdbfe; border-radius: 12px; background: #eff6ff; display: grid; gap: 6px; color: #173d76; }
 .qrCloseIcon { border: 0; background: transparent; color: #52637d; font-size: 28px; line-height: 1; padding: 4px; cursor: pointer; }
 .qrPaymentFrame { width: fit-content; max-width: 100%; margin: 0 auto; padding: 12px; border: 1px solid #dce5f5; border-radius: 18px; background: #fff; }
 .qrPaymentBrands { display: flex; justify-content: space-between; align-items: center; gap: 20px; padding-bottom: 10px; font: 800 19px Arial,sans-serif; color: #0065b3; }

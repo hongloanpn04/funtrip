@@ -5,6 +5,7 @@ import { Heading, Table } from '../_components/ui';
 import { dateTime, routeName } from '../_lib/data';
 import { useAdmin } from '../_lib/store';
 import QrScanner from './QrScanner';
+import { boardingCodeIds } from '@/lib/boarding-pass';
 
 export default function CheckInPage() {
   const { operations, tickets, saveTicket, busy } = useAdmin();
@@ -20,7 +21,8 @@ export default function CheckInPage() {
     setCheckedCode(value.toUpperCase());
   }, []);
   const trip = operations.trips.find((item) => item.id === tripId);
-  const ticket = tickets.find((item) => item.id === checkedCode);
+  const scannedIds=boardingCodeIds(checkedCode);
+  const ticket = tickets.find((item) => scannedIds.includes(item.id)&&item.trip===tripId)??tickets.find(item=>scannedIds.includes(item.id));
   const boarded = tickets.filter((item) => item.trip === tripId && item.status === 'Đã lên xe');
   const error = !ticket ? 'Không tìm thấy vé. Vui lòng kiểm tra lại mã vé.'
     : ticket.trip !== tripId ? 'Vé thuộc chuyến khác. Kiểm tra tuyến và giờ xuất bến.'

@@ -11,6 +11,7 @@
     "test:database": "node scripts/test-database.mjs",
     "test:unified": "node scripts/test-unified.mjs",
     "test:payment-groups": "node scripts/test-payment-groups.mjs",
+    "test:ticket-email": "node scripts/test-ticket-email.mjs",
     "test:fares": "node scripts/test-fares.mjs",
     "test:frequent-routes": "node scripts/test-frequent-routes.mjs",
     "test:routes": "node scripts/test-routes.mjs",

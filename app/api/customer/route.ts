@@ -9,7 +9,7 @@ export async function GET(request:Request) {
  await expireUnpaidTickets();
  const routes=(await db.query('SELECT '+routeSelect+' FROM public.tuyen_duong')).rows;
  const vehicles=(await db.query('SELECT '+vehicleSelect+' FROM public.phuong_tien')).rows;
- const trips=(await db.query("SELECT "+tripSelect+" FROM public.chuyen_xe WHERE trang_thai='Đã lên lịch' AND gio_xuat_ben>now() ORDER BY gio_xuat_ben")).rows;
+ const trips=(await db.query("SELECT "+tripSelect+" FROM public.chuyen_xe WHERE (trang_thai='Đã lên lịch' AND gio_xuat_ben>now()) OR EXISTS(SELECT 1 FROM public.ve v WHERE v.ma_chuyen=chuyen_xe.ma_chuyen AND v.ma_khach_hang=$1) ORDER BY gio_xuat_ben",[user.id])).rows;
  const tickets=(await db.query('SELECT '+ticketSelect+', (SELECT gio_xuat_ben FROM public.chuyen_xe t WHERE t.ma_chuyen=ve.ma_chuyen) AS departure FROM public.ve WHERE ma_khach_hang=$1 ORDER BY ngay_dat DESC,ma_ve DESC',[user.id])).rows;
  const occupied=(await db.query("SELECT ma_chuyen AS trip,ma_ghe AS seat FROM public.ve WHERE trang_thai<>'Đã hủy' AND ma_chuyen IN(SELECT ma_chuyen FROM public.chuyen_xe WHERE gio_xuat_ben>now())")).rows;
  return Response.json({user,operations:{routes,vehicles,trips,drivers:[]},tickets,occupied});

@@ -6,6 +6,7 @@ import React, { useState, useEffect } from "react";
 import Image from "next/image";
 import { useRouter, useSearchParams } from "next/navigation";
 import { matchesRouteSearch } from '@/lib/route-search';
+import { journeyArrival, journeyTime, vietnamDateAt } from '@/lib/round-trip';
 import { useCatalogue, today } from './useCatalogue';
 import styles from "./page.module.css";
 import bannerImage from '../../public/images/funtrip/banner-4.png';
@@ -30,6 +31,8 @@ const JOURNEY_PHOTOS = [
 
 interface BusTrip {
   id: string;
+  departAt: string;
+  arriveAt: number;
   date: string;
   from: string;
   to: string;
@@ -99,7 +102,7 @@ function HomeContent({ initialFrom, initialTo }: { initialFrom: string; initialT
     const r = data.routes.find(r => r.id === t.route)!;
     const v = data.vehicles.find(v => v.id === t.vehicle)!;
     const minutes = Number(r?.duration ?? 0);
-    return { id: t.id, date: t.depart.slice(0,10), from: r?.from ?? '', to: r?.to ?? '',
+    return { id: t.id, departAt:t.depart,arriveAt:journeyArrival(t.depart,t.arrive,minutes),date: t.depart.slice(0,10), from: r?.from ?? '', to: r?.to ?? '',
       fromStation: r?.from ?? '', toStation: r?.to ?? '', departTime: t.depart.slice(11,16), arriveTime: t.arrive.slice(11,16),
       durationShort: `${Math.floor(minutes/60)} giờ ${minutes%60 ? `${minutes%60} phút` : ''}`, distance: `${r?.distance ?? ''} km`,
       busCategory: v?.type === 'Giường nằm' ? 'Giường' : v?.type === 'Ghế ngồi' ? 'Ghế' : 'Limousine', busLabel: v?.type ?? '',
@@ -116,6 +119,10 @@ function HomeContent({ initialFrom, initialTo }: { initialFrom: string; initialT
   const [toStation, setToStation] = useState(initialTo);
   const [departDate, setDepartDate] = useState(today);
   const [returnDate, setReturnDate] = useState(today);
+  const [outboundId,setOutboundId]=useState('');
+  const outbound=tripType==='roundtrip'?liveTrips.find(t=>t.id===outboundId):undefined;
+  const earliestReturn=outbound?vietnamDateAt(outbound.arriveAt):departDate;
+  const effectiveReturnDate=returnDate<earliestReturn?earliestReturn:returnDate;
   const minimumDate = today();
   const [promoPage, setPromoPage] = useState(0);
 
@@ -178,6 +185,7 @@ function HomeContent({ initialFrom, initialTo }: { initialFrom: string; initialT
     setSearchedRoute({ from: fromStation, to: toStation });
     setShowResults(true);
     setExpandedCardTab(null);
+    setOutboundId('');
 
     const [y, m, d] = departDate.split("-");
     const formattedLabel = `${d}/${m}/${y}`;
@@ -229,7 +237,9 @@ function HomeContent({ initialFrom, initialTo }: { initialFrom: string; initialT
   // Lọc và sắp xếp danh sách chuyến xe
   const filteredAndSortedTrips = (() => {
     const byRoute = liveTrips.filter(
-      (t) => matchesRouteSearch(t.from, searchedRoute.from) && matchesRouteSearch(t.to, searchedRoute.to) && t.date === departDate && t.availableSeats > 0
+      (t) => (outbound
+        ? t.from===outbound.to&&t.to===outbound.from&&t.date===effectiveReturnDate&&journeyTime(t.departAt)>outbound.arriveAt
+        : matchesRouteSearch(t.from,searchedRoute.from)&&matchesRouteSearch(t.to,searchedRoute.to)&&t.date===departDate) && t.availableSeats>0
     );
 
     const filtered = byRoute.filter((trip) => {
@@ -327,7 +337,7 @@ function HomeContent({ initialFrom, initialTo }: { initialFrom: string; initialT
                   type="radio"
                   name="tripType"
                   checked={tripType === "oneway"}
-                  onChange={() => setTripType("oneway")}
+                  onChange={() => {setTripType("oneway");setOutboundId('');}}
                   className={styles.radioInput}
                 />
                 Một chiều
@@ -342,10 +352,10 @@ function HomeContent({ initialFrom, initialTo }: { initialFrom: string; initialT
                   type="radio"
                   name="tripType"
                   checked={tripType === "roundtrip"}
-                  disabled title="Đặt từng chiều riêng" onChange={() => setTripType("roundtrip")}
+                  onChange={() => {setTripType("roundtrip");setOutboundId('');}}
                   className={styles.radioInput}
                 />
-                Khứ hồi (đặt từng chiều)
+                Khứ hồi
               </label>
             </div>
 
@@ -428,20 +438,25 @@ function HomeContent({ initialFrom, initialTo }: { initialFrom: string; initialT
                   type="date"
                   aria-label="Ngày về"
                   required
-                  min={departDate > minimumDate ? departDate : minimumDate}
-                  value={returnDate}
+                  min={earliestReturn > minimumDate ? earliestReturn : minimumDate}
+                  value={effectiveReturnDate}
                   onChange={(e) => setReturnDate(e.target.value)}
-                  onBlur={(e) => { const earliest = departDate > today() ? departDate : today(); if (e.target.value && e.target.value < earliest) setReturnDate(earliest); }}
+                  onBlur={(e) => { const earliest = earliestReturn > today() ? earliestReturn : today(); if (e.target.value && e.target.value < earliest) setReturnDate(earliest); }}
                   className={styles.dateInput}
                 />
                 <span className={styles.dayOfWeekText}>
-                  {getVietnameseDayOfWeek(returnDate)}
+                  {getVietnameseDayOfWeek(effectiveReturnDate)}
                 </span>
               </div>
             )}
 
           </div>
 
+          {tripType==='roundtrip'&&<div className={styles.roundTripSummary}>
+            <strong>Lượt về: {outbound?.to||toStation||'Điểm đến'} → {outbound?.from||fromStation||'Điểm đi'}</strong>
+            <span>{outbound?`Chỉ hiện chuyến về sau ${new Intl.DateTimeFormat('vi-VN',{timeZone:'Asia/Ho_Chi_Minh',dateStyle:'short',timeStyle:'short'}).format(new Date(outbound.arriveAt))}.`:'Chọn chuyến đi trước, sau đó chọn chuyến về.'}</span>
+            {outbound&&<button type="button" onClick={()=>{setOutboundId('');handleClearFilters();}}>Chọn lại chuyến đi</button>}
+          </div>}
           <div className={styles.recentSection}>
             <div className={styles.recentTitle}>Tìm kiếm gần đây</div>
             <div className={styles.recentList}>
@@ -616,7 +631,7 @@ function HomeContent({ initialFrom, initialTo }: { initialFrom: string; initialT
             <div className={styles.resultsColumn}>
               <div className={styles.routeResultHeader}>
                 <h2 className={styles.routeResultTitle}>
-                  {searchedRoute.from || 'Tất cả điểm đi'} - {searchedRoute.to || 'Tất cả điểm đến'} (
+                  {outbound?'Lượt về: ':tripType==='roundtrip'?'Lượt đi: ':''}{outbound?.to||searchedRoute.from || 'Tất cả điểm đi'} - {outbound?.from||searchedRoute.to || 'Tất cả điểm đến'} (
                   {filteredAndSortedTrips.length})
                 </h2>
 
@@ -789,8 +804,9 @@ function HomeContent({ initialFrom, initialTo }: { initialFrom: string; initialT
                         <button
                           type="button"
                           onClick={() => {
+                            if(tripType==='roundtrip'&&!outbound){setOutboundId(trip.id);setReturnDate(returnDate<vietnamDateAt(trip.arriveAt)?vietnamDateAt(trip.arriveAt):returnDate);handleClearFilters();setExpandedCardTab(null);scrollToResults();return;}
                             const params = new URLSearchParams({
-                              tripId: trip.id,
+                              tripId: outbound?.id??trip.id,
                               from: trip.from,
                               to: trip.to,
                               fromStation: trip.fromStation,
@@ -801,11 +817,12 @@ function HomeContent({ initialFrom, initialTo }: { initialFrom: string; initialT
                               busLabel: trip.busLabel,
                               price: String(trip.price),
                             });
+                            if(outbound)params.set('returnTripId',trip.id);
                             router.push(`/dat-ve?${params.toString()}`);
                           }}
                           className={styles.chooseTripBtn}
                         >
-                          Chọn chuyến
+                          {tripType==='roundtrip'?(outbound?'Chọn chuyến về':'Chọn chuyến đi'):'Chọn chuyến'}
                         </button>
                       </div>
 

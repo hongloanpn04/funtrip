@@ -173,7 +173,10 @@ CREATE TABLE IF NOT EXISTS public.giao_dich_thanh_toan (
 );
 -- A checkout keeps one ticket/payment allocation per seat and shares one bank reference.
 ALTER TABLE public.thanh_toan ADD COLUMN IF NOT EXISTS ma_nhom varchar(30);
+ALTER TABLE public.thanh_toan ADD COLUMN IF NOT EXISTS ma_ve_luot_di varchar(30) REFERENCES public.ve(ma_ve) ON DELETE SET NULL;
 CREATE INDEX IF NOT EXISTS ix_thanh_toan_nhom ON public.thanh_toan(ma_nhom) WHERE ma_nhom IS NOT NULL;
+CREATE INDEX IF NOT EXISTS ix_email_ve_pending ON public.nhat_ky_ve(thoi_diem,ma_nhat_ky) WHERE hanh_dong='Email vé điện tử · Chờ gửi';
+CREATE INDEX IF NOT EXISTS ix_email_ve_ticket ON public.nhat_ky_ve(ma_ve,ma_nhat_ky DESC) WHERE hanh_dong LIKE 'Email vé điện tử · %';
 CREATE UNIQUE INDEX IF NOT EXISTS uq_giao_dich_tham_chieu ON public.giao_dich_thanh_toan(ngan_hang,so_tai_khoan,ma_tham_chieu) WHERE ma_tham_chieu IS NOT NULL;
 
 -- BEGIN BANK REFUNDS
