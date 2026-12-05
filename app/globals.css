@@ -3,6 +3,8 @@
 :root {
   --background: #ffffff;
   --foreground: #171717;
+  --ft-heading-font: var(--ft-body-font);
+  --ft-heading-weight: 900;
 }
 
 @theme inline {
@@ -45,19 +47,18 @@ body {
 }
 
 .account-card h1, .account-brand {
-  font-family: var(--ft-heading-font), var(--ft-body-font), sans-serif;
+  font-family: var(--ft-heading-font), "Segoe UI", system-ui, sans-serif;
+  font-weight: var(--ft-heading-weight);
 }
 
 .account-card h1 {
   font-size: 1.85rem;
-  font-weight: 650;
   line-height: 1.2;
 }
 
 .account-brand {
   color: #1d47ad;
   font-size: 1.3rem;
-  font-weight: 650;
 }
 
 .account-card form, .account-card label {

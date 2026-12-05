@@ -10,14 +10,6 @@ const nunito = localFont({
   adjustFontFallback: false,
 });
 
-const fredoka = localFont({
-  src: "./admin/_fonts/Fredoka.ttf",
-  variable: "--ft-heading-font",
-  weight: "300 700",
-  display: "swap",
-  adjustFontFallback: false,
-});
-
 export const metadata: Metadata = {
   title: "FunTrip",
   description: "Hệ thống đặt vé xe khách FunTrip",
@@ -27,7 +19,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="vi"
-      className={`${nunito.variable} ${fredoka.variable} h-full antialiased`}
+      className={`${nunito.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">{children}</body>
     </html>

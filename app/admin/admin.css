@@ -14,7 +14,8 @@
 }
 
 .ft-admin-shell :is(h1, h2) {
-  font-family: var(--ft-heading-font), var(--ft-body-font), "Segoe UI", system-ui, sans-serif;
+  font-family: var(--ft-heading-font), "Segoe UI", system-ui, sans-serif;
+  font-weight: var(--ft-heading-weight);
 }
 
 /* Sidebar */
@@ -131,7 +132,7 @@
 
 .ft-page-heading { display: flex; align-items: flex-end; justify-content: space-between; margin: 20px 0 20px; }
 .ft-eyebrow { font-size: 11px; letter-spacing: 1.5px; font-weight: 800; color: var(--ft-blue); margin-bottom: 4px; }
-.ft-page-heading h1 { margin: 0; font-size: clamp(24px, 3vw, 30px); font-weight: 650; letter-spacing: -.3px; }
+.ft-page-heading h1 { margin: 0; font-size: clamp(24px, 3vw, 30px); letter-spacing: -.3px; }
 .ft-page-heading p { margin: 6px 0 0; color: var(--ft-muted); font-size: 14px; }
 
 .ft-summary-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin-bottom: 28px; }
@@ -147,7 +148,7 @@
 
 .ft-data-panel { background: #fff; border: 1px solid var(--ft-border); border-radius: 16px; padding: 24px; box-shadow: 0 4px 12px rgba(0,0,0,.03); }
 .ft-panel-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; }
-.ft-panel-head h2 { margin: 0; font-size: 18px; font-weight: 700; }
+.ft-panel-head h2 { margin: 0; font-size: 18px; }
 .ft-panel-head p { margin: 4px 0 0; font-size: 12px; color: var(--ft-muted); }
 .ft-panel-actions { display: flex; gap: 10px; }
 .ft-search { display: flex; align-items: center; gap: 8px; background: #f8fafc; border: 1px solid var(--ft-border); border-radius: 8px; padding: 0 12px; width: 260px; }
@@ -185,7 +186,7 @@
 .ft-modal-backdrop { position: fixed; inset: 0; background: rgba(16, 46, 59, .5); backdrop-filter: blur(3px); display: grid; place-items: center; z-index: 100; padding: 20px; }
 .ft-modal { background: #fff; border-radius: 16px; width: 100%; max-width: 520px; padding: 28px; box-shadow: 0 20px 40px rgba(0,0,0,.15); }
 .ft-modal-header { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 20px; }
-.ft-modal-header h2 { margin: 4px 0 0; font-size: 20px; font-weight: 800; }
+.ft-modal-header h2 { margin: 4px 0 0; font-size: 20px; }
 .ft-modal-close { border: 0; background: transparent; font-size: 24px; color: var(--ft-muted); cursor: pointer; }
 .ft-form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 16px; }
 .ft-form-field { display: flex; flex-direction: column; gap: 6px; }
@@ -220,7 +221,7 @@
 }
 .ft-sidebar-footer { margin-top: auto; }
 .ft-admin-main > .ft-data-panel, .ft-split { margin-bottom: 18px; }
-.ft-data-panel > h2 { margin-bottom: 14px; font-size: 17px; font-weight: 700; }
+.ft-data-panel > h2 { margin-bottom: 14px; font-size: 17px; }
 .ft-overview-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .ft-dashboard-grid, .ft-split { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 .ft-dashboard-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: 22px; }
