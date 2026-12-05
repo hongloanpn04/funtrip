@@ -4,7 +4,8 @@ import {CustomerTopbar, CustomerNav} from "../_components/CustomerHeader";
 
 import React, { useState, useEffect } from "react";
 import Image from "next/image";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
+import { matchesRouteSearch } from '@/lib/route-search';
 import { useCatalogue, today } from './useCatalogue';
 import styles from "./page.module.css";
 import bannerImage from '../../public/images/funtrip/banner-4.png';
@@ -85,6 +86,11 @@ function toggleArrayItem<T>(list: T[], item: T): T[] {
 }
 
 export default function HomePage() {
+  const params = useSearchParams(), from = params.get('from')?.trim() ?? '', to = params.get('to')?.trim() ?? '';
+  return <HomeContent key={JSON.stringify([from, to])} initialFrom={from} initialTo={to} />;
+}
+
+function HomeContent({ initialFrom, initialTo }: { initialFrom: string; initialTo: string }) {
   const router = useRouter();
   const { data, error: catalogueError, loading } = useCatalogue();
   const STATIONS = Array.from(new Set(data.routes.flatMap(r => [r.from, r.to]))).sort();
@@ -105,15 +111,15 @@ export default function HomePage() {
     destinations: data.routes.filter(r => r.from === origin).slice(0,3).map(r => {const t = liveTrips.find(t => t.from === r.from && t.to === r.to);return {to:r.to,info:`${r.distance} km - ${Number(r.duration)/60} giờ`,price:t ? `${t.price.toLocaleString('vi-VN')}đ` : 'Xem lịch trình'};})}));
 
   const [tripType, setTripType] = useState<"oneway" | "roundtrip">("oneway");
-  const [fromStation, setFromStation] = useState("");
-  const [toStation, setToStation] = useState("");
+  const [fromStation, setFromStation] = useState(initialFrom);
+  const [toStation, setToStation] = useState(initialTo);
   const [departDate, setDepartDate] = useState(today);
   const [returnDate, setReturnDate] = useState(today);
   const [ticketCount, setTicketCount] = useState("1");
   const [promoPage, setPromoPage] = useState(0);
 
   // Trạng thái hiển thị khu vực kết quả sau khi bấm "Tìm chuyến xe"
-  const [showResults, setShowResults] = useState(false);
+  const [showResults, setShowResults] = useState(Boolean(initialFrom || initialTo));
 
   // Bộ lọc tìm kiếm bên trái
   const [selectedTimeSlots, setSelectedTimeSlots] = useState<string[]>([]);
@@ -133,8 +139,8 @@ export default function HomePage() {
   const [recentSearches, setRecentSearches] = useState<{from:string;to:string;date:string;labelDate:string}[]>([]);
 
   const [searchedRoute, setSearchedRoute] = useState({
-    from: "Đà Lạt",
-    to: "TP. Hồ Chí Minh",
+    from: initialFrom,
+    to: initialTo,
   });
 
   // Scroll after the catalogue has settled when returning to a home section.
@@ -145,22 +151,11 @@ export default function HomePage() {
     document.getElementById(section)?.scrollIntoView({ block: 'start' });
   }, [loading]);
 
-  // Tự động mở kết quả nếu được điều hướng từ trang Lịch trình (?from=...&to=...)
+  // Wait for the trips before scrolling to results, including searches with only one endpoint.
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const paramFrom = params.get("from");
-    const paramTo = params.get("to");
-    const initial=setTimeout(()=>{if (paramFrom && paramTo) {
-      setFromStation(paramFrom);
-      setToStation(paramTo);
-      setSearchedRoute({ from: paramFrom, to: paramTo });
-      setShowResults(true);
-      setTimeout(() => {
-        const el = document.getElementById("ket-qua");
-        if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
-      }, 80);
-    }},0);return()=>clearTimeout(initial);
-  }, []);
+    if (loading || (!initialFrom && !initialTo)) return;
+    document.getElementById('ket-qua')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [initialFrom, initialTo, loading]);
 
   const handleSwap = () => {
     setFromStation(toStation);
@@ -232,7 +227,7 @@ export default function HomePage() {
   // Lọc và sắp xếp danh sách chuyến xe
   const filteredAndSortedTrips = (() => {
     const byRoute = liveTrips.filter(
-      (t) => (!searchedRoute.from || t.from === searchedRoute.from) && (!searchedRoute.to || t.to === searchedRoute.to) && t.date === departDate && t.availableSeats >= Number(ticketCount)
+      (t) => matchesRouteSearch(t.from, searchedRoute.from) && matchesRouteSearch(t.to, searchedRoute.to) && t.date === departDate && t.availableSeats >= Number(ticketCount)
     );
 
     const filtered = byRoute.filter((trip) => {
@@ -371,6 +366,7 @@ export default function HomePage() {
                   className={styles.selectField}
                 >
                   <option value="">Tất cả bến xe</option>
+                  {fromStation && !STATIONS.includes(fromStation) && <option value={fromStation}>{fromStation}</option>}
                   {STATIONS.map((station) => (
                     <option key={station} value={station}>
                       {station}
@@ -396,6 +392,7 @@ export default function HomePage() {
                   className={styles.selectField}
                 >
                   <option value="">Tất cả bến xe</option>
+                  {toStation && !STATIONS.includes(toStation) && <option value={toStation}>{toStation}</option>}
                   {STATIONS.map((station) => (
                     <option key={station} value={station}>
                       {station}
@@ -623,7 +620,7 @@ export default function HomePage() {
             <div className={styles.resultsColumn}>
               <div className={styles.routeResultHeader}>
                 <h2 className={styles.routeResultTitle}>
-                  {searchedRoute.from} - {searchedRoute.to} (
+                  {searchedRoute.from || 'Tất cả điểm đi'} - {searchedRoute.to || 'Tất cả điểm đến'} (
                   {filteredAndSortedTrips.length})
                 </h2>
 

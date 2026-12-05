@@ -15,6 +15,5 @@
 .suggestions button{display:grid;gap:4px;width:100%;padding:10px;border:0;border-radius:9px;background:transparent;color:#15376b;text-align:left;font:inherit;cursor:pointer;overflow-wrap:anywhere}
 .suggestions button:hover{background:#eff5ff}
 .suggestions button>span{font-weight:700}
-.suggestions small{color:#647b9d;font-size:12px}
 .suggestions p{margin:0;padding:5px;line-height:1.6;color:#647b9d}
 @media(max-width:600px){.form{grid-template-columns:minmax(0,1fr) 28px minmax(0,1fr) 38px}.form input{font-size:16px;padding:6px 8px}.suggestions{padding:10px}.suggestions button{padding:10px 7px}}

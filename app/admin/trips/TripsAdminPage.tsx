@@ -252,6 +252,15 @@ export default function TripsAdminPage({ activeTab }: { activeTab: TabKey }) {
         if (!prev.name?.trim() || prev.name.trim() === generatedName(prev)) {
           next.name = generatedName(next);
         }
+        if (!editingId) {
+          const reverseOf = (fields: Record<string, string>) => fields.from?.trim() && fields.to?.trim()
+            ? data.routes.find(route => routeDirectionKey(route.from, route.to) === routeDirectionKey(fields.to, fields.from)) : undefined;
+          const before = reverseOf(prev), reverse = reverseOf(next);
+          for (const field of ['distance', 'duration']) {
+            const suggested = (route: Row) => field === 'duration' ? String(Number(route.duration) / 60) : route.distance;
+            if (!prev[field]?.trim() || (before && prev[field] === suggested(before))) next[field] = reverse ? suggested(reverse) : '';
+          }
+        }
       }
       if (activeTab === 'trips' && (key === 'route' || key === 'depart')) {
         if (!prev.arrive || prev.arrive === estimatedArrival(prev, data)) {

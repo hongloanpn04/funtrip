@@ -3,7 +3,7 @@ import {CustomerTopbar, CustomerNav} from "../../_components/CustomerHeader";
 
 import React, { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { normalizeRouteSearch as normalizeText } from '@/lib/route-search';
+import { matchesRouteSearch } from '@/lib/route-search';
 import { useCatalogue } from '../useCatalogue';
 import styles from "./lichTrinh.module.css";
 
@@ -43,16 +43,10 @@ function ScheduleContent({initialFrom,initialTo}:{initialFrom:string;initialTo:s
 
   // Lọc danh sách tuyến theo điểm đi và điểm đến
   const filteredGroups = (() => {
-    const normFrom = normalizeText(fromInput);
-    const normTo = normalizeText(toInput);
-
     return SCHEDULE_GROUPS.map((group) => {
-      const matchedRoutes = group.routes.filter((route) => {
-        const matchFrom =
-          !normFrom || normalizeText(route.from).includes(normFrom);
-        const matchTo = !normTo || normalizeText(route.to).includes(normTo);
-        return matchFrom && matchTo;
-      });
+      const matchedRoutes = group.routes.filter((route) =>
+        matchesRouteSearch(route.from, fromInput) && matchesRouteSearch(route.to, toInput)
+      );
 
       return {
         ...group,

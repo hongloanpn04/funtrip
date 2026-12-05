@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
-import { normalizeRouteSearch } from '@/lib/route-search';
+import { matchesRouteSearch } from '@/lib/route-search';
 import styles from './HeaderRouteSearch.module.css';
 
 type FrequentRoute = { from: string; to: string; count: number };
@@ -35,7 +35,7 @@ export default function HeaderRouteSearch() {
     if (route) { setFrom(origin); setTo(destination); }
     close(); router.push('/lich-trinh?' + new URLSearchParams({ from: origin, to: destination }));
   }
-  const matches = routes.filter(route => normalizeRouteSearch(route.from).includes(normalizeRouteSearch(from)) && normalizeRouteSearch(route.to).includes(normalizeRouteSearch(to)));
+  const matches = routes.filter(route => matchesRouteSearch(route.from, from) && matchesRouteSearch(route.to, to));
   return <div ref={root} className={styles.search} onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget as Node)) close(); }}
     onKeyDown={event => { if (event.key==='Escape') { event.stopPropagation(); close(); } }}>
     <form role="search" aria-label="Tìm tuyến xe" className={styles.form} onSubmit={event => search(event)}>
@@ -47,7 +47,7 @@ export default function HeaderRouteSearch() {
     {open && <section className={styles.suggestions} aria-label="Tuyến thường đặt của bạn">
       <strong>Tuyến bạn đặt nhiều nhất</strong>
       {loading ? <p role="status">Đang tải gợi ý…</p> : error ? <p role="status">{error}</p> : matches.length ? <ol>{matches.map(route => <li key={JSON.stringify([route.from,route.to])}><button type="button" onClick={() => search(undefined,route)}>
-        <span>{route.from} <span aria-hidden="true">→</span> {route.to}</span><small>Đã đặt {route.count} lần</small>
+        <span>{route.from} <span aria-hidden="true">→</span> {route.to}</span>
       </button></li>)}</ol> : <p>{routes.length ? 'Chưa có tuyến thường đặt khớp nội dung tìm kiếm.' : 'Bạn chưa có lịch sử đặt vé phù hợp để gợi ý.'}</p>}
     </section>}
   </div>;

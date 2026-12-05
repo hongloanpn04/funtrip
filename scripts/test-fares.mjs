@@ -16,7 +16,8 @@ const routeIds = 'ABCDEF'.split('').map(suffix => 'FR' + tag + suffix);
 const tripIds = ['FT' + tag + 'A', 'FT' + tag + 'B', 'FT' + tag + 'D'];
 const vehicleId = 'FV' + tag;
 const voucherIds = [], voucherTicketId = 'VF' + tag;
-const feeId = 'FEE' + tag;
+let feeId = 'FEE' + tag;
+let weekendBeforeEdit = [];
 const token = randomBytes(32).toString('hex');
 const tokenHash = createHash('sha256').update(token).digest('hex');
 const cookie = 'funtrip_session=' + token;
@@ -67,7 +68,7 @@ try {
   await db.query("UPDATE public.chuyen_xe SET gio_xuat_ben=now()+interval '121 days',gio_den_du_kien=now()+interval '121 days 2 hours' WHERE ma_chuyen=$1",[tripIds[2]]);
   const isolatedDate=(await db.query("SELECT (gio_xuat_ben AT TIME ZONE 'Asia/Ho_Chi_Minh')::date::text AS date FROM public.chuyen_xe WHERE ma_chuyen=$1",[tripIds[2]])).rows[0].date;
   const surchargeAmount=Number((await db.query('SELECT coalesce(max(so_tien),0)::text AS amount FROM public.phu_thu')).rows[0].amount)+123;
-  await db.query("INSERT INTO public.phu_thu(ma_phu_thu,loai_phu_thu,tu_ngay,den_ngay,so_tien) VALUES($1,'Ngày lễ / Tết',$2,$2,$3)",[feeId,isolatedDate,surchargeAmount]);
+  feeId=(await save({section:'surcharge',entry:{kind:'Ngày lễ / Tết',start:isolatedDate,end:isolatedDate,amount:String(surchargeAmount)}})).value.id;
   const voucherEntries=[
     ['PERCENT','Phần trăm',10,0,100,0,1],['FIXED','Số tiền',1000,0,100,0,1],
     ['MINIMUM','Số tiền',1000,subtotal+1,100,0,1],['EXPIRED','Số tiền',1000,0,100,-2,-1],
@@ -97,11 +98,16 @@ try {
   await save(fare(routeIds[0], 300000, 'Limousine'));
   const unrelated = await save(fare(routeIds[3], 90000));
   const withFee=await quote(tripIds[2]);assert.equal(withFee.fee,surchargeAmount);assert.equal(withFee.feeLabel,'Ngày lễ / Tết');
-  await db.query("UPDATE public.phu_thu SET tu_ngay=$2::date+1,den_ngay=$2::date+1 WHERE ma_phu_thu=$1",[feeId,isolatedDate]);
-  const otherFee=(await db.query("SELECT loai_phu_thu,so_tien FROM public.phu_thu WHERE $1::date BETWEEN tu_ngay AND den_ngay AND (lower(btrim(loai_phu_thu))<>'cuối tuần' OR extract(isodow FROM $1::date) IN(5,6,7)) ORDER BY so_tien DESC,ma_phu_thu LIMIT 1",[isolatedDate])).rows[0];
+  const nextDate=new Date(new Date(isolatedDate+'T00:00:00Z').getTime()+86400000).toISOString().slice(0,10);
+  await save({section:'surcharge',entry:{id:feeId,kind:'Ngày lễ / Tết',start:nextDate,end:nextDate,amount:String(surchargeAmount)}},200,'PUT');
+  const otherFee=(await db.query("SELECT loai_phu_thu,so_tien FROM public.phu_thu WHERE (lower(btrim(loai_phu_thu))='cuối tuần' AND extract(isodow FROM $1::date) IN(5,6,7)) OR (lower(btrim(loai_phu_thu))<>'cuối tuần' AND $1::date BETWEEN tu_ngay AND den_ngay) ORDER BY so_tien DESC,ma_phu_thu LIMIT 1",[isolatedDate])).rows[0];
   const withoutFee=await quote(tripIds[2]);assert.equal(withoutFee.feeLabel,Number(otherFee?.so_tien??0)>0?otherFee.loai_phu_thu:null,'No surcharge means no surcharge label.');
   const monday=(await db.query("SELECT date_trunc('week',(now() AT TIME ZONE 'Asia/Ho_Chi_Minh')+interval '121 days')::date::text AS date")).rows[0].date;
-  await db.query("UPDATE public.phu_thu SET loai_phu_thu='Cuối tuần',tu_ngay=$2,den_ngay=$2::date+13,so_tien=$3 WHERE ma_phu_thu=$1",[feeId,monday,surchargeAmount+1]);
+  await db.query("UPDATE public.phu_thu SET loai_phu_thu='Cuối tuần',tu_ngay='2020-01-01',den_ngay='2020-01-02',so_tien=$2 WHERE ma_phu_thu=$1",[feeId,surchargeAmount+1]);
+  const duplicateWeekend=await save({section:'surcharge',entry:{kind:'Cuối tuần',amount:'500'}},409);
+  assert.match(duplicateWeekend.value.message,/cuối tuần đã có/,'One weekly rule, with no dates required.');
+  await save({section:'surcharge',entry:{kind:'Ngày lễ / Tết',amount:'500'}},400);
+  await request('/api/admin/fares?section=surcharge&id='+feeId,undefined,'DELETE',400);
   for(let day=0;day<14;day++){
     await db.query("UPDATE public.chuyen_xe SET gio_xuat_ben=(($2::date+$3::int)+time '08:00') AT TIME ZONE 'Asia/Ho_Chi_Minh',gio_den_du_kien=(($2::date+$3::int)+time '10:00') AT TIME ZONE 'Asia/Ho_Chi_Minh' WHERE ma_chuyen=$1",[tripIds[2],monday,day]);
     const q=await quote(tripIds[2]);if(day%7>=4){assert.equal(q.fee,surchargeAmount+1);assert.equal(q.feeLabel,'Cuối tuần');}else assert.notEqual(q.feeLabel?.toLowerCase().trim(),'cuối tuần','Monday through Thursday must not have a weekend surcharge.');
@@ -111,6 +117,13 @@ try {
     await db.query("UPDATE public.chuyen_xe SET gio_xuat_ben=(($2::date+$3::int)+$4::time) AT TIME ZONE 'Asia/Ho_Chi_Minh',gio_den_du_kien=((($2::date+$3::int)+$4::time) AT TIME ZONE 'Asia/Ho_Chi_Minh')+interval '2 hours' WHERE ma_chuyen=$1",[tripIds[2],monday,day,time]);
     const q=await quote(tripIds[2]);assert.equal(q.feeLabel==='Cuối tuần',weekend,'Weekday boundaries use Vietnam departure time.');
   }
+  weekendBeforeEdit=(await db.query("SELECT ma_phu_thu,loai_phu_thu,so_tien::text FROM public.phu_thu WHERE lower(btrim(loai_phu_thu))='cuối tuần' AND ma_phu_thu<>$1",[feeId])).rows;
+  await db.query("UPDATE public.chuyen_xe SET gio_xuat_ben=($2::date+4+time '08:00') AT TIME ZONE 'Asia/Ho_Chi_Minh',gio_den_du_kien=($2::date+4+time '10:00') AT TIME ZONE 'Asia/Ho_Chi_Minh' WHERE ma_chuyen=$1",[tripIds[2],monday]);
+  await save({section:'surcharge',entry:{id:feeId,kind:'Cuối tuần',amount:String(surchargeAmount+2)}},200,'PUT');
+  assert.equal((await quote(tripIds[2])).fee,surchargeAmount+2,'Changing the one weekly amount needs no date range.');
+  assert.equal((await db.query("SELECT count(DISTINCT so_tien)::int AS n FROM public.phu_thu WHERE lower(btrim(loai_phu_thu))='cuối tuần'")).rows[0].n,1,'Legacy weekly rows follow the same single configuration.');
+  await save({section:'surcharge',entry:{id:feeId,kind:'Cuối tuần',amount:'0'}},200,'PUT');
+  assert.notEqual((await quote(tripIds[2])).feeLabel,'Cuối tuần','Zero disables the weekly fee without deleting referenced rules.');
   const changedPair=await request('/api/tuyen_duong',{id:routeIds[0],originalId:routeIds[0],name:endpoints[3].slice().reverse().join(' - '),from:endpoints[3][1],to:endpoints[3][0],distance:'100',duration:'120',status:'Đang hoạt động'},'PUT',409);
   assert.match(changedPair.value.message,/cả hai chiều/,'Moving a priced route cannot create conflicting fares on an existing pair.');
   assert.deepEqual((await db.query('SELECT diem_di,diem_den FROM public.tuyen_duong WHERE ma_tuyen=$1',[routeIds[0]])).rows[0],{diem_di:endpoints[0][0],diem_den:endpoints[0][1]});
@@ -146,9 +159,10 @@ try {
     await client.query(body);
     assert.equal((await client.query("SELECT ma_gia FROM public.gia_co_so WHERE ma_tuyen=$1 AND pham_vi_ghe='ZZ99'",[routeIds[0]])).rows[0].ma_gia,normalized,'Code migration is idempotent.');
   } finally { await client.query('ROLLBACK'); client.release(); }
-  console.log('PASS: opposite routes share fares; duplicate two-way fare configurations blocked; priced route edits cannot introduce fare conflicts; eligible vouchers respect minimum, dates, remaining uses, selected seat count and positive payment amount; selected vouchers change server totals; canceled tickets release quota; fare codes/concurrency safe; legacy prices unchanged.');
+  console.log('PASS: weekly Friday/Saturday/Sunday surcharge repeats beyond legacy dates, uses Vietnam midnight boundaries, has a single editable amount without dates and supports zero to disable; holiday date ranges still apply; catalogue and checkout agree; shared fares, vouchers, concurrency and legacy fare protections pass.');
 } finally {
   try {
+    for(const row of weekendBeforeEdit)await db.query('UPDATE public.phu_thu SET loai_phu_thu=$2,so_tien=$3 WHERE ma_phu_thu=$1',[row.ma_phu_thu,row.loai_phu_thu,row.so_tien]);
     await db.query('DELETE FROM public.ve WHERE ma_ve=$1',[voucherTicketId]);
     if(voucherIds.length)await db.query('DELETE FROM public.ma_giam_gia WHERE ma_khuyen_mai=ANY($1::text[])',[voucherIds]);
     await db.query('DELETE FROM public.phu_thu WHERE ma_phu_thu=$1',[feeId]);
