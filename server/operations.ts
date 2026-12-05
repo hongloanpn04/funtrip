@@ -33,10 +33,12 @@ async function guard(c: PoolClient, kind: Kind, v: Record<string,string>, old?: 
  if (kind === 'trips') {
   inList('status',['Đã lên lịch','Đang chạy','Hoàn thành','Đã hủy']);
   const dep=Date.parse(v.depart), arr=Date.parse(v.arrive);
+  const previousTime=(key:string)=>{const value=old?.[key];return value instanceof Date?value.getTime():Date.parse(String(value));};
   if(!Number.isFinite(dep)||!Number.isFinite(arr)||arr<=dep) throw new InputError('Giờ đến phải sau giờ xuất bến.');
-  if(dep<Date.now() && (!old||new Date(String(old.depart)).getTime()!==dep)) throw new InputError('Giờ xuất bến mới không được ở quá khứ.');
+  if(dep<Date.now() && (!old||previousTime('depart')!==dep)) throw new InputError('Giờ xuất bến mới không được ở quá khứ.');
+  if(arr<Date.now() && (!old||previousTime('arrive')!==arr)) throw new InputError('Giờ đến dự kiến mới không được ở quá khứ.');
   const hasTickets=await c.query("SELECT 1 FROM public.ve WHERE ma_chuyen=$1 AND trang_thai <> 'Đã hủy' LIMIT 1",[v.id]);
-  if(old && hasTickets.rowCount && (v.status==='Đã hủy'||['route','vehicle'].some(k=>old[k]!==v[k])||new Date(String(old.depart)).getTime()!==dep)) throw new InputError('Chuyến đã có vé; không thể đổi tuyến, xe, giờ xuất bến hoặc hủy chuyến.',409);
+  if(old && hasTickets.rowCount && (v.status==='Đã hủy'||['route','vehicle'].some(k=>old[k]!==v[k])||previousTime('depart')!==dep)) throw new InputError('Chuyến đã có vé; không thể đổi tuyến, xe, giờ xuất bến hoặc hủy chuyến.',409);
   if(v.status==='Đã lên lịch'||v.status==='Đang chạy') {
    const available=await c.query("SELECT 1 FROM public.tuyen_duong r, public.phuong_tien x, public.tai_xe d WHERE r.ma_tuyen=$1 AND x.ma_xe=$2 AND d.ma_tai_xe=$3 AND r.trang_thai='Đang hoạt động' AND x.trang_thai='Sẵn sàng' AND d.trang_thai='Đang hoạt động'",[v.route,v.vehicle,v.driver]);
    if(!available.rowCount) throw new InputError('Tuyến, xe hoặc tài xế không tồn tại hoặc không sẵn sàng.');

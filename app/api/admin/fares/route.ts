@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { saveBaseFare } from '@/server/fares';
 import { saveSurcharge } from '@/server/surcharges';
 import { isWeekendSurcharge } from '@/lib/surcharges';
+import { todayInVietnam } from '@/lib/dates';
 import { ApiError,amount,text } from '@/server/http';
 const configs={base:{table:'gia_co_so',key:'ma_gia',columns:['ma_tuyen','loai_xe','pham_vi_ghe','so_tien']},surcharge:{table:'phu_thu',key:'ma_phu_thu',columns:['loai_phu_thu','tu_ngay','den_ngay','so_tien']},voucher:{table:'ma_giam_gia',key:'ma_khuyen_mai',columns:['ma_voucher','loai_giam','gia_tri_giam','gioi_han_luot','tu_ngay','den_ngay','dieu_kien','don_toi_thieu']}};
 async function write(request:Request) {
@@ -15,6 +16,7 @@ async function write(request:Request) {
  else {
   const weekly=section==='surcharge'&&isWeekendSurcharge(text(v.kind));
   const start=weekly?'2000-01-01':text(v.start,10),end=weekly?'9999-12-31':text(v.end,10);if(!/^\d{4}-\d{2}-\d{2}$/.test(start)||!/^\d{4}-\d{2}-\d{2}$/.test(end)||end<start)throw new ApiError('Khoảng ngày không hợp lệ.');
+  if(!weekly&&(start<todayInVietnam()||end<todayInVietnam()))throw new ApiError('Vui lòng chọn ngày từ hôm nay trở đi.');
   if(section==='surcharge'){const savedId=await saveSurcharge(id,text(v.kind),start,end,amount(v.amount),editing);return Response.json({id:savedId},{status:editing?200:201});}
   else {const kind=v.kind==='Số tiền cố định'?'Số tiền':v.kind;const n=Number(v.amount);if(!['Phần trăm','Số tiền'].includes(kind)||!Number.isFinite(n)||n<=0|| (kind==='Phần trăm'&&n>100)||(kind==='Số tiền'&&!Number.isSafeInteger(n)))throw new ApiError('Mức giảm không hợp lệ.');values=[text(v.code,50).toUpperCase(),kind,n,amount(v.quota,1),start,end,String(v.terms??''),amount(v.minimum??0)];}
  }

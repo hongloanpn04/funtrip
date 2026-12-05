@@ -1,8 +1,9 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
 import type { Row } from '../admin/_lib/operations';
+import { todayInVietnam } from '@/lib/dates';
 export type Catalogue = { vouchers: {code:string;kind:string;value:number;minimum:number;terms:string}[]; routes: Row[]; vehicles: Row[]; trips: (Row & { base: number; fee: number })[]; occupied: { trip: string; seat: string }[] };
-export const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+export const today = todayInVietnam;
 export function useCatalogue() {
   const [data, setData] = useState<Catalogue>({ vouchers: [], routes: [], vehicles: [], trips: [], occupied: [] });
   const [error, setError] = useState('');

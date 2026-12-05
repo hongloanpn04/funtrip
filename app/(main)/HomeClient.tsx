@@ -105,7 +105,7 @@ function HomeContent({ initialFrom, initialTo }: { initialFrom: string; initialT
       busCategory: v?.type === 'Giường nằm' ? 'Giường' : v?.type === 'Ghế ngồi' ? 'Ghế' : 'Limousine', busLabel: v?.type ?? '',
       rowPositions: ['Hàng đầu','Hàng giữa','Hàng cuối'], decks: Number(v?.floors) > 1 ? ['Tầng trên','Tầng dưới'] : ['Tầng dưới'],
       price: Number(t.base) + Number(t.fee), availableSeats: Math.max(0,Number(v?.capacity ?? 0) - data.occupied.filter(o => o.trip === t.id).length),
-      note: 'Vui lòng có mặt trước giờ khởi hành để làm thủ tục.' };
+      note: 'Vui lòng có mặt trước giờ khởi hành 15 phút để làm thủ tục.' };
   });
   const POPULAR_ROUTES = Array.from(new Set(data.routes.map(r => r.from))).slice(0,3).map(origin => ({origin,
     image: origin.includes('Miền Đông') ? '/images/funtrip/tp-hcm.jpg' : origin.includes('Miền Tây') ? '/images/funtrip/tp-hcm-2.jpg' : origin.includes('Đà Nẵng') ? daNangImage.src : '/images/funtrip/ha-noi-city.jpg',
@@ -116,6 +116,7 @@ function HomeContent({ initialFrom, initialTo }: { initialFrom: string; initialT
   const [toStation, setToStation] = useState(initialTo);
   const [departDate, setDepartDate] = useState(today);
   const [returnDate, setReturnDate] = useState(today);
+  const minimumDate = today();
   const [ticketCount, setTicketCount] = useState("1");
   const [promoPage, setPromoPage] = useState(0);
 
@@ -174,6 +175,7 @@ function HomeContent({ initialFrom, initialTo }: { initialFrom: string; initialT
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!departDate || departDate < today()) { setDepartDate(today()); return; }
     setSearchedRoute({ from: fromStation, to: toStation });
     setShowResults(true);
     setExpandedCardTab(null);
@@ -407,8 +409,12 @@ function HomeContent({ initialFrom, initialTo }: { initialFrom: string; initialT
               <span className={styles.inputLabel}>Ngày đi</span>
               <input
                 type="date"
+                aria-label="Ngày đi"
+                required
+                min={minimumDate}
                 value={departDate}
                 onChange={(e) => setDepartDate(e.target.value)}
+                onBlur={(e) => { if (e.target.value && e.target.value < today()) setDepartDate(today()); }}
                 className={styles.dateInput}
               />
               <span className={styles.dayOfWeekText}>
@@ -421,8 +427,12 @@ function HomeContent({ initialFrom, initialTo }: { initialFrom: string; initialT
                 <span className={styles.inputLabel}>Ngày về</span>
                 <input
                   type="date"
+                  aria-label="Ngày về"
+                  required
+                  min={departDate > minimumDate ? departDate : minimumDate}
                   value={returnDate}
                   onChange={(e) => setReturnDate(e.target.value)}
+                  onBlur={(e) => { const earliest = departDate > today() ? departDate : today(); if (e.target.value && e.target.value < earliest) setReturnDate(earliest); }}
                   className={styles.dateInput}
                 />
                 <span className={styles.dayOfWeekText}>
@@ -450,7 +460,7 @@ function HomeContent({ initialFrom, initialTo }: { initialFrom: string; initialT
           <div className={styles.recentSection}>
             <div className={styles.recentTitle}>Tìm kiếm gần đây</div>
             <div className={styles.recentList}>
-              {recentSearches.map((item, idx) => (
+              {recentSearches.filter(item => item.date >= minimumDate).map((item, idx) => (
                 <button
                   key={idx}
                   type="button"
@@ -765,7 +775,7 @@ function HomeContent({ initialFrom, initialTo }: { initialFrom: string; initialT
                                 }
                                 className={styles.noteTrigger}
                               >
-                                Lưu ý: {trip.note.slice(0, 28)}...
+                                Lưu ý: {trip.note}
                               </button>
                             </div>
 

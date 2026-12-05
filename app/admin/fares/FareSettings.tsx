@@ -6,6 +6,7 @@ import EditableSelect from '../_components/EditableSelect';
 import { useState } from 'react';
 import { duplicateBaseFareMessage, farePairKey } from '@/lib/fare-routes';
 import { isWeekendSurcharge, WEEKEND_SURCHARGE } from '@/lib/surcharges';
+import { todayInVietnam } from '@/lib/dates';
 import { Heading, InlineForm, Modal, Table } from '../_components/ui';
 import { money, routeName } from '../_lib/data';
 import { useAdmin } from '../_lib/store';
@@ -134,6 +135,7 @@ export default function FareSettings({ section }: { section: Section }) {
         const values = Object.fromEntries(editorFields.map(({ key }) => [key, String(form.get(key)).trim()]));
         if (section === 'base') values.seat = 'Tất cả';
         if (values.code) values.code = values.code.toUpperCase();
+        if (values.start && (values.start < todayInVietnam() || values.end < todayInVietnam())) return setError('Vui lòng chọn ngày từ hôm nay trở đi.');
         if (values.start && values.end < values.start) return setError('Ngày kết thúc phải từ ngày bắt đầu trở đi.');
         if (values.kind === 'Phần trăm' && Number(values.amount) > 100) return setError('Mức giảm phần trăm tối đa là 100%.');
         if (values.code && rows.some((entry) => entry.id !== draft.id && entry.code === values.code)) return setError('Mã giảm giá đã tồn tại.');
@@ -163,6 +165,7 @@ export default function FareSettings({ section }: { section: Section }) {
             ...previous, kind, amount: kind !== previous.kind ? surchargeDefaults[kind] ?? previous.amount ?? '' : previous.amount ?? '',
           } : previous)} /> : section === 'surcharge' && key === 'amount' ? <input name="amount" type="number" min={0} step={1} required value={draft.amount ?? ''} onChange={event => setDraft(previous => previous ? { ...previous, amount: event.target.value } : previous)} />
           : options ? <select name={key} required defaultValue={draft[key] ?? ''}><option value="">Chọn {label.toLowerCase()}</option>{options.map(([value, text]) => <option key={value} value={value}>{text}</option>)}</select>
+          : type === 'date' ? <input name={key} type="date" required min={key === 'end' && draft.start > todayInVietnam() ? draft.start : todayInVietnam()} value={draft[key] ?? ''} onChange={event => setDraft(previous => previous ? { ...previous, [key]: event.target.value } : previous)} />
           : <input name={key} type={type ?? 'text'} min={type === 'number' ? (key === 'quota' || (section === 'voucher' && key === 'amount') ? 1 : 0) : undefined} required={key !== 'terms'} defaultValue={draft[key] ?? (key === 'minimum' ? '0' : undefined)} />}
         </label>)}</div>
         {error && <p className="ft-notice is-error" role="alert">{error}</p>}

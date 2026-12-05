@@ -13,6 +13,7 @@
     "test:fares": "node scripts/test-fares.mjs",
     "test:frequent-routes": "node scripts/test-frequent-routes.mjs",
     "test:routes": "node scripts/test-routes.mjs",
+    "test:scheduling-dates": "node scripts/test-scheduling-dates.mjs",
     "test:profile": "node scripts/test-profile.mjs",
     "test:contact-phone": "node scripts/test-contact-phone.mjs",
     "test:booking-warning": "node scripts/test-booking-warning.mjs",

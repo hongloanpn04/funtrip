@@ -38,6 +38,11 @@ try {
   const driver = (await db.query("SELECT ma_tai_xe FROM public.tai_xe WHERE trang_thai='Đang hoạt động' LIMIT 1")).rows[0];
   assert.ok(admin && driver, 'Need an active local administrator and driver.');
   await db.query("INSERT INTO public.phien_dang_nhap VALUES($1,$2,now()+interval '15 minutes')", [tokenHash, admin.ma_tai_khoan]);
+  const dates=(await db.query("SELECT to_char((now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date-1,'YYYY-MM-DD') AS past,to_char((now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date+1,'YYYY-MM-DD') AS future")).rows[0];
+  for(const section of ['surcharge','voucher']) {
+    const invalid=await save({section,entry:{kind:section==='surcharge'?'Ngày lễ / Tết':'Số tiền cố định',amount:'1000',start:dates.past,end:dates.future,code:'PAST'+tag,quota:'10',minimum:'0',terms:''}},400);
+    assert.match(invalid.value.message,/từ hôm nay/,'New administrator date ranges cannot start in the past.');
+  }
   const stations = ['A', 'B', 'C', 'D', 'E', 'F'].map(letter => 'Bến kiểm tra ' + tag + letter);
   const endpoints = [[stations[0], stations[1]], [stations[1], stations[0]], ['  ' + stations[0].toUpperCase() + '  ', stations[1].toLowerCase()], [stations[2], stations[3]], [stations[4], stations[5]], [stations[5], stations[4]]];
   for (let i = 0; i < routeIds.length; i++) {

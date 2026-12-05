@@ -562,6 +562,8 @@
 }
 
 .noteTrigger {
+  text-align: left;
+  line-height: 1.5;
   margin-top: 6px;
   background: transparent;
   border: none;

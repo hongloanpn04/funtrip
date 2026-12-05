@@ -175,6 +175,7 @@ function validate(tab: TabKey, form: Record<string, string>, editingId: string |
     const dep = time(v("depart")), arr = time(v("arrive"));
     const old = editingId ? find(data, "trips", editingId) : undefined;
     if (dep < Date.now() && old?.depart !== v("depart")) errs.push("Ngày giờ xuất bến không được ở quá khứ.");
+    if (arr < Date.now() && old?.arrive !== v("arrive")) errs.push("Ngày giờ đến dự kiến không được ở quá khứ.");
     if (arr <= dep) errs.push("Ngày giờ đến phải sau ngày giờ xuất bến.");
     else {
       // Xe và tài xế không bị trùng lịch phân công trong khoảng thời gian của chuyến
@@ -353,7 +354,7 @@ export default function TripsAdminPage({ activeTab }: { activeTab: TabKey }) {
                   {formFields.map((f) => (
                     <label className="ft-form-field" key={f.key}>
                       <span>{f.label}<b> *</b></span>
-                      {f.type === "datetime-local" ? <DateTime24 label={f.label} value={form[f.key] ?? ''} onChange={value => setField(f.key, value)} /> : f.type === "city" ? <CityCombobox label={f.label} value={form[f.key] ?? ''} existing={data.routes.flatMap(route => [route.from, route.to])} onChange={value => setField(f.key, value)} /> : f.type === "select" ? (
+                      {f.type === "datetime-local" ? <DateTime24 label={f.label} value={form[f.key] ?? ''} minDate={f.key === 'arrive' ? form.depart?.slice(0, 10) : undefined} onChange={value => setField(f.key, value)} /> : f.type === "city" ? <CityCombobox label={f.label} value={form[f.key] ?? ''} existing={data.routes.flatMap(route => [route.from, route.to])} onChange={value => setField(f.key, value)} /> : f.type === "select" ? (
                         <select className="ex-select" value={form[f.key] ?? ""} onChange={(e) => setField(f.key, e.target.value)}>
                           <option value="">— Chọn —</option>
                           {editingId && form[f.key] && !f.options?.(form, data).some(o => o.value === form[f.key]) && <option value={form[f.key]}>{form[f.key]}</option>}
