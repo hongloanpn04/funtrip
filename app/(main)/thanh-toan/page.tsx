@@ -238,7 +238,7 @@ function PaymentContent() {
             <div className={styles.leftColumn}>
               <section className={`${styles.cardBox} ${styles.qrPaymentCard}`}>
                 <div className={styles.qrPaymentHeader}><h2 className={styles.cardTitle}>Thanh toán QR · {seatList.length} ghế</h2><button type="button" onClick={()=>router.back()} aria-label="Đóng thanh toán" className={styles.qrCloseIcon}>×</button></div>
-                <p className={styles.checkoutTotal}>Thanh toán một lần: <strong>{grandTotal.toLocaleString('vi-VN')}đ</strong></p>
+                <p className={styles.checkoutTotal} aria-label="Tổng tiền thanh toán"><strong>{grandTotal.toLocaleString('vi-VN')}đ</strong></p>
                 {!expired&&<>
                   <div className={styles.qrPaymentFrame}>
                     <div className={styles.qrPaymentBrands}><span>{payment.bank.toUpperCase()==='SACOMBANK'?'Sacombank':payment.bank}</span><strong><span>Viet</span>QR</strong></div>
