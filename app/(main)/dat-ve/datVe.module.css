@@ -7,6 +7,7 @@
 .journeySelector { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 20px; }
 .journeySelector button { flex: 1 1 280px; min-width: 0; text-align: left; background: #fff; border: 1px solid #cbdcf7; border-radius: 14px; padding: 16px; color: #173d76; cursor: pointer; }
 .journeySelector button[aria-pressed="true"] { border: 2px solid #2455ce; background: #eff6ff; }
+.journeySelector button:disabled { opacity: .65; }
 .journeySelector span { display: block; margin-top: 8px; }
 .journeySelector p { flex-basis: 100%; margin: 0; color: #526b91; font-size: 14px; }
 

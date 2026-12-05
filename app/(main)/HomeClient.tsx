@@ -6,7 +6,7 @@ import React, { useState, useEffect } from "react";
 import Image from "next/image";
 import { useRouter, useSearchParams } from "next/navigation";
 import { matchesRouteSearch } from '@/lib/route-search';
-import { journeyArrival, journeyTime, vietnamDateAt } from '@/lib/round-trip';
+import { journeyArrival, journeyTime, vietnamDateAt, sameRoundTripVehicle, type RoundTripVehicle } from '@/lib/round-trip';
 import { useCatalogue, today } from './useCatalogue';
 import styles from "./page.module.css";
 import bannerImage from '../../public/images/funtrip/banner-4.png';
@@ -33,6 +33,7 @@ interface BusTrip {
   id: string;
   departAt: string;
   arriveAt: number;
+  vehicleConfig: RoundTripVehicle;
   date: string;
   from: string;
   to: string;
@@ -102,7 +103,7 @@ function HomeContent({ initialFrom, initialTo }: { initialFrom: string; initialT
     const r = data.routes.find(r => r.id === t.route)!;
     const v = data.vehicles.find(v => v.id === t.vehicle)!;
     const minutes = Number(r?.duration ?? 0);
-    return { id: t.id, departAt:t.depart,arriveAt:journeyArrival(t.depart,t.arrive,minutes),date: t.depart.slice(0,10), from: r?.from ?? '', to: r?.to ?? '',
+    return { id: t.id, vehicleConfig:{type:v?.type??'',capacity:v?.capacity??0,floors:v?.floors??0},departAt:t.depart,arriveAt:journeyArrival(t.depart,t.arrive,minutes),date: t.depart.slice(0,10), from: r?.from ?? '', to: r?.to ?? '',
       fromStation: r?.from ?? '', toStation: r?.to ?? '', departTime: t.depart.slice(11,16), arriveTime: t.arrive.slice(11,16),
       durationShort: `${Math.floor(minutes/60)} giờ ${minutes%60 ? `${minutes%60} phút` : ''}`, distance: `${r?.distance ?? ''} km`,
       busCategory: v?.type === 'Giường nằm' ? 'Giường' : v?.type === 'Ghế ngồi' ? 'Ghế' : 'Limousine', busLabel: v?.type ?? '',
@@ -238,7 +239,7 @@ function HomeContent({ initialFrom, initialTo }: { initialFrom: string; initialT
   const filteredAndSortedTrips = (() => {
     const byRoute = liveTrips.filter(
       (t) => (outbound
-        ? t.from===outbound.to&&t.to===outbound.from&&t.date===effectiveReturnDate&&journeyTime(t.departAt)>outbound.arriveAt
+        ? t.from===outbound.to&&t.to===outbound.from&&t.date===effectiveReturnDate&&journeyTime(t.departAt)>outbound.arriveAt&&sameRoundTripVehicle(outbound.vehicleConfig,t.vehicleConfig)
         : matchesRouteSearch(t.from,searchedRoute.from)&&matchesRouteSearch(t.to,searchedRoute.to)&&t.date===departDate) && t.availableSeats>0
     );
 
@@ -452,11 +453,6 @@ function HomeContent({ initialFrom, initialTo }: { initialFrom: string; initialT
 
           </div>
 
-          {tripType==='roundtrip'&&<div className={styles.roundTripSummary}>
-            <strong>Lượt về: {outbound?.to||toStation||'Điểm đến'} → {outbound?.from||fromStation||'Điểm đi'}</strong>
-            <span>{outbound?`Chỉ hiện chuyến về sau ${new Intl.DateTimeFormat('vi-VN',{timeZone:'Asia/Ho_Chi_Minh',dateStyle:'short',timeStyle:'short'}).format(new Date(outbound.arriveAt))}.`:'Chọn chuyến đi trước, sau đó chọn chuyến về.'}</span>
-            {outbound&&<button type="button" onClick={()=>{setOutboundId('');handleClearFilters();}}>Chọn lại chuyến đi</button>}
-          </div>}
           <div className={styles.recentSection}>
             <div className={styles.recentTitle}>Tìm kiếm gần đây</div>
             <div className={styles.recentList}>
@@ -634,6 +630,7 @@ function HomeContent({ initialFrom, initialTo }: { initialFrom: string; initialT
                   {outbound?'Lượt về: ':tripType==='roundtrip'?'Lượt đi: ':''}{outbound?.to||searchedRoute.from || 'Tất cả điểm đi'} - {outbound?.from||searchedRoute.to || 'Tất cả điểm đến'} (
                   {filteredAndSortedTrips.length})
                 </h2>
+                {outbound&&<button type="button" className={styles.resetFilterAction} onClick={()=>{setOutboundId('');handleClearFilters();}}>Chọn lại chuyến đi</button>}
 
                 {/* Thanh nút sắp xếp nhanh */}
                 <div className={styles.sortBar}>
@@ -706,7 +703,7 @@ function HomeContent({ initialFrom, initialTo }: { initialFrom: string; initialT
               {filteredAndSortedTrips.length === 0 ? (
                 <div className={styles.emptyTripCard}>
                   <p>
-                    Không tìm thấy chuyến xe phù hợp với điều kiện lọc hiện tại.
+                    {outbound?'Chưa có chuyến về cùng loại xe và cấu hình ghế phù hợp. Vui lòng đổi ngày về hoặc điều kiện lọc.':'Không tìm thấy chuyến xe phù hợp với điều kiện lọc hiện tại.'}
                   </p>
                   {hasActiveFilters && (
                     <button

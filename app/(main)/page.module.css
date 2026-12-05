@@ -117,9 +117,6 @@
 .searchGridRoundTrip {
   grid-template-columns: 1.1fr 1.1fr 0.95fr 0.95fr;
 }
-.roundTripSummary { display: flex; align-items: center; gap: 8px 18px; flex-wrap: wrap; padding: 16px 0 0; color: #1d4c8a; }
-.roundTripSummary span { font-size: 14px; }
-.roundTripSummary button { border: 1px solid #bfdbfe; border-radius: 8px; background: #eff6ff; color: #1d4ed8; padding: 8px 12px; cursor: pointer; }
 
 .routePairWrapper {
   grid-column: span 2;

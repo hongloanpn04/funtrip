@@ -83,8 +83,15 @@ try{
  // Round trip: one payment; one boarding QR per passenger, reused once in each direction.
  const reverse=tag+'R';
  await db.query('INSERT INTO public.tuyen_duong(ma_tuyen,ten_tuyen,diem_di,diem_den,quang_duong_km,thoi_gian_phut) VALUES($1::text,$1::text,$2,$3,100,60)',[reverse,'Bến thử đến '+tag,'Bến thử đi '+tag]);
- await db.query("INSERT INTO public.chuyen_xe(ma_chuyen,ma_tuyen,ma_xe,ma_tai_xe,gio_xuat_ben,gio_den_du_kien) SELECT $1::text,$1::text,ma_xe,ma_tai_xe,gio_xuat_ben+interval '2 hours',gio_xuat_ben+interval '3 hours' FROM public.chuyen_xe WHERE ma_chuyen=$2",[reverse,tag]);
+ await db.query("INSERT INTO public.phuong_tien(ma_xe,bien_so,loai_xe,so_cho,so_tang) VALUES($1::text,$1::text,'Ghế ngồi',20,1)",[reverse]);
+ await db.query("INSERT INTO public.chuyen_xe(ma_chuyen,ma_tuyen,ma_xe,ma_tai_xe,gio_xuat_ben,gio_den_du_kien) SELECT $1::text,$1::text,$1::text,ma_tai_xe,gio_xuat_ben+interval '2 hours',gio_xuat_ben+interval '3 hours' FROM public.chuyen_xe WHERE ma_chuyen=$2",[reverse,tag]);
  const selection={trip:tag,seats:['12','13'],returnTrip:reverse,returnSeats:['01','02']};
+ for(const [column,value] of [['loai_xe','Limousine'],['so_cho',19],['so_tang',2]]){
+  await db.query(`UPDATE public.phuong_tien SET ${column}=$2 WHERE ma_xe=$1`,[reverse,value]);
+  const invalid=(await api('/api/bookings',{action:'quote',...selection},cookies[0],409)).data;assert.match(invalid.message,/cùng loại xe/);
+  const invalidBook=(await api('/api/bookings',{action:'book',...selection,expectedTotal:1,acknowledgedTickets:ids},cookies[0],409)).data;assert.match(invalidBook.message,/cùng loại xe/);
+  await db.query("UPDATE public.phuong_tien SET loai_xe='Ghế ngồi',so_cho=20,so_tang=1 WHERE ma_xe=$1",[reverse]);
+ }
  await api('/api/bookings',{action:'quote',...selection,returnSeats:['01']},cookies[0],400);
  await api('/api/bookings',{action:'quote',...selection,returnTrip:tag},cookies[0],409);
  await db.query("UPDATE public.chuyen_xe SET gio_xuat_ben=(SELECT gio_den_du_kien FROM public.chuyen_xe WHERE ma_chuyen=$2),gio_den_du_kien=(SELECT gio_den_du_kien+interval '1 hour' FROM public.chuyen_xe WHERE ma_chuyen=$2) WHERE ma_chuyen=$1",[reverse,tag]);
@@ -135,12 +142,12 @@ try{
   assert.equal((await api('/api/payments/'+retryTicket.id,undefined,registered.cookie)).data.emailStatus,'sent');
   const all=await emails();assert.ok(!all.some(mail=>mail.body.subject.includes(cancelIds[0])||mail.body.subject.includes(expiredIds[0])),'Canceled/expired payments never send tickets.');
  }
- console.log('PASS: round-trip reversed endpoints; equal-arrival rejection; overnight return; atomic two-leg pricing/booking/payment; same boarding QR across both legs; one scan per direction; wrong-trip and repeated-scan rejection.');
+ console.log('PASS: round-trip reversed endpoints; same vehicle type/capacity/floors on a different bus; equal seat counts; equal-arrival rejection; overnight return; atomic two-leg pricing/booking/payment; same boarding QR across both legs; one scan per direction; wrong-trip and repeated-scan rejection.');
  console.log('PASS: one total/reference for two seats; atomic confirmation; distinct boarding QR per seat; ownership; short transfer; duplicate/concurrent webhook; cancellation; expiry; late transfer; cancel/payment race; legacy pending grouping; single-seat compatibility. No real money transferred.');
 }finally{
  try{
   if(ids.length){await db.query('DELETE FROM public.giao_dich_thanh_toan WHERE thanh_toan_id IN(SELECT id FROM public.thanh_toan WHERE ma_ve=ANY($1::text[]))',[ids]);await db.query('DELETE FROM public.thanh_toan WHERE ma_ve=ANY($1::text[])',[ids]);await db.query('DELETE FROM public.nhat_ky_ve WHERE ma_ve=ANY($1::text[])',[ids]);await db.query('DELETE FROM public.ve WHERE ma_ve=ANY($1::text[])',[ids]);}
   await db.query('DELETE FROM public.phien_dang_nhap WHERE ma_tai_khoan=ANY($1::text[])',[accounts]);await db.query('DELETE FROM public.tai_khoan WHERE ma_tai_khoan=ANY($1::text[])',[accounts]);
-  await db.query('DELETE FROM public.gia_co_so WHERE ma_gia=$1',[tag]);await db.query('DELETE FROM public.chuyen_xe WHERE ma_chuyen=ANY($1::text[])',[[tag,tag+'R']]);await db.query('DELETE FROM public.phuong_tien WHERE ma_xe=$1',[tag]);await db.query('DELETE FROM public.tai_xe WHERE ma_tai_xe=$1',[tag]);await db.query('DELETE FROM public.tuyen_duong WHERE ma_tuyen=ANY($1::text[])',[[tag,tag+'R']]);
+  await db.query('DELETE FROM public.gia_co_so WHERE ma_gia=$1',[tag]);await db.query('DELETE FROM public.chuyen_xe WHERE ma_chuyen=ANY($1::text[])',[[tag,tag+'R']]);await db.query('DELETE FROM public.phuong_tien WHERE ma_xe=ANY($1::text[])',[[tag,tag+'R']]);await db.query('DELETE FROM public.tai_xe WHERE ma_tai_xe=$1',[tag]);await db.query('DELETE FROM public.tuyen_duong WHERE ma_tuyen=ANY($1::text[])',[[tag,tag+'R']]);
  }finally{await db.end();}
 }
