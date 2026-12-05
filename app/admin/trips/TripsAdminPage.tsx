@@ -9,7 +9,7 @@ import { tripSections } from '../_lib/trip-navigation';
 import { useAdmin } from '../_lib/store';
 import CityCombobox from '../_components/CityCombobox';
 import DateTime24 from '../_components/DateTime24';
-import { duplicateRouteMessage, farePairKey as routePairKey } from '@/lib/fare-routes';
+import { duplicateRouteMessage, routeDirectionKey } from '@/lib/fare-routes';
 
 const endpoints: Record<TabKey, string> = {
   routes: '/api/tuyen_duong', drivers: '/api/tai_xe', vehicles: '/api/phuong_tien', trips: '/api/chuyen_xe',
@@ -148,9 +148,9 @@ function validate(tab: TabKey, form: Record<string, string>, editingId: string |
     if (v("from") && v("to") && v("from").toLowerCase() === v("to").toLowerCase()) errs.push("Điểm đi và điểm đến không được trùng nhau.");
     if (v("from") && v("to")) {
       const previous = data.routes.find(route => route.id === editingId);
-      const pair = routePairKey(v("from"), v("to"));
-      if (!previous || routePairKey(previous.from, previous.to) !== pair) {
-        const duplicate = data.routes.find(route => route.id !== editingId && routePairKey(route.from, route.to) === pair);
+      const direction = routeDirectionKey(v("from"), v("to"));
+      if (!previous || routeDirectionKey(previous.from, previous.to) !== direction) {
+        const duplicate = data.routes.find(route => route.id !== editingId && routeDirectionKey(route.from, route.to) === direction);
         if (duplicate) errs.push(duplicateRouteMessage(duplicate.id));
       }
     }
@@ -208,8 +208,8 @@ export default function TripsAdminPage({ activeTab }: { activeTab: TabKey }) {
   const rows = data[activeTab];
   const previousRoute = data.routes.find(route => route.id === editingId);
   const duplicateRoutes = activeTab === 'routes' && modalOpen && form.from?.trim() && form.to?.trim()
-    && (!previousRoute || routePairKey(previousRoute.from, previousRoute.to) !== routePairKey(form.from, form.to))
-    ? data.routes.filter(route => route.id !== editingId && routePairKey(route.from, route.to) === routePairKey(form.from, form.to))
+    && (!previousRoute || routeDirectionKey(previousRoute.from, previousRoute.to) !== routeDirectionKey(form.from, form.to))
+    ? data.routes.filter(route => route.id !== editingId && routeDirectionKey(route.from, route.to) === routeDirectionKey(form.from, form.to))
     : [];
   const filteredRows = (() => {
     if (duplicateRoutes.length) return duplicateRoutes;

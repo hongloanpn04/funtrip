@@ -4,6 +4,22 @@ import type { PoolClient } from 'pg';
 import { ApiError,amount,text } from './http';
 import type { User } from './auth';
 import { ticketSelect } from './state';
+import { voucherDiscount, type BookingVoucher } from '@/lib/booking-vouchers';
+
+export async function eligibleBookingVouchers(c: PoolClient, prices: { base: number; fee: number }[]): Promise<BookingVoucher[]> {
+ const subtotals=prices.map(price=>price.base+price.fee);
+ const rows=(await c.query(`SELECT m.ma_voucher AS code,m.loai_giam AS kind,m.gia_tri_giam::float8 AS value,
+   m.don_toi_thieu::float8 AS minimum,m.dieu_kien AS terms FROM public.ma_giam_gia m
+   WHERE (now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date BETWEEN m.tu_ngay AND m.den_ngay
+     AND m.don_toi_thieu<=$1
+     AND (SELECT count(*) FROM public.ve v WHERE v.ma_khuyen_mai=m.ma_khuyen_mai AND v.trang_thai<>'Đã hủy')+$2<=m.gioi_han_luot`,[Math.min(...subtotals),prices.length])).rows;
+ return rows.flatMap(voucher=>{
+  const discounts=subtotals.map(subtotal=>voucherDiscount(subtotal,voucher.kind,voucher.value));
+  // QR payments require a positive amount for each ticket.
+  if(discounts.some((discount,index)=>discount<=0||discount>=subtotals[index]))return [];
+  return [{...voucher,discount:discounts.reduce((sum,value)=>sum+value,0)}];
+ }).sort((a,b)=>b.discount-a.discount||a.code.localeCompare(b.code));
+}
 export async function quote(c:PoolClient,tripId:string,seat:string,code='') {
  const trip=(await c.query("SELECT t.*,x.so_cho,x.so_tang,x.loai_xe FROM public.chuyen_xe t JOIN public.phuong_tien x USING(ma_xe) JOIN public.tuyen_duong r USING(ma_tuyen) WHERE ma_chuyen=$1 AND t.trang_thai='Đã lên lịch' AND t.gio_xuat_ben>now() AND r.trang_thai='Đang hoạt động' AND x.trang_thai='Sẵn sàng'",[tripId])).rows[0];
  if(!trip)throw new ApiError('Chuyến không còn mở đặt vé.');
@@ -26,7 +42,7 @@ export async function quote(c:PoolClient,tripId:string,seat:string,code='') {
   if(subtotal<Number(voucher.don_toi_thieu))throw new ApiError('Đơn chưa đạt giá trị tối thiểu của mã giảm giá.');
   const used=(await c.query("SELECT count(*)::int AS n FROM public.ve WHERE ma_khuyen_mai=$1 AND trang_thai<>'Đã hủy'",[voucher.ma_khuyen_mai])).rows[0].n;
   if(used>=voucher.gioi_han_luot)throw new ApiError('Mã giảm giá đã hết lượt sử dụng.');
-  discount=Math.min(subtotal,voucher.loai_giam==='Phần trăm'?Math.round(subtotal*Number(voucher.gia_tri_giam)/100):Number(voucher.gia_tri_giam));
+  discount=voucherDiscount(subtotal,voucher.loai_giam,Number(voucher.gia_tri_giam));
  }
  return {base:baseAmount,fee:feeAmount,feeId:fee?.ma_phu_thu??null,voucherId:voucher?.ma_khuyen_mai??null,discount,total:subtotal-discount};
 }

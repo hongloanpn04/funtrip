@@ -11,6 +11,7 @@ import { seatCodesByFloor } from '../../admin/_lib/operations';
 import styles from "./datVe.module.css";
 import type { User } from '@/server/auth';
 import type { SameDayBooking } from '@/lib/booking-warning';
+import type { BookingVoucher } from '@/lib/booking-vouchers';
 import SameDayBookingDialog from './SameDayBookingDialog';
 
 
@@ -46,8 +47,8 @@ function SeatBookingContent() {
   const date = trip?.depart.slice(0,10) ?? today();
   const busLabel = vehicle?.type ?? '';
   const unitPrice = Number(trip?.base ?? 0) + Number(trip?.fee ?? 0);
-  const [pricing, setPricing] = useState<{key:string;value:{total:number;base:number;fee:number;discount:number}}>();
-  const appliedVoucher = '';
+  const [pricing, setPricing] = useState<{key:string;selectionKey:string;value:{total:number;base:number;fee:number;discount:number;vouchers:BookingVoucher[]}}>();
+  const [appliedVoucher, setAppliedVoucher] = useState('');
 
   const [saving,setSaving] = useState(false);
   const pending = useRef(false);
@@ -90,17 +91,20 @@ function SeatBookingContent() {
   const lowerDeckSeats = makeSeats(decks[0]??[],'lower');
   const upperDeckSeats = makeSeats(decks[1]??[],'upper');
   const seatKey = JSON.stringify([selectedSeats,tripId,appliedVoucher]);
+  const selectionKey = JSON.stringify([selectedSeats,tripId]);
   const price = pricing?.key===seatKey ? pricing.value : undefined;
+  const eligibleVouchers = pricing?.selectionKey===selectionKey ? pricing.value.vouchers ?? [] : [];
   useEffect(()=>{if(!selectedSeats.length)return;const controller=new AbortController();
     fetch('/api/bookings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'quote',trip:tripId,seats:selectedSeats,voucher:appliedVoucher}),signal:controller.signal})
-      .then(async r=>{const value=await r.json();if(r.status===401){router.replace('/login?next='+encodeURIComponent('/dat-ve?tripId='+tripId));return;}if(!r.ok)throw Error(value.message);if(!controller.signal.aborted){setPricing({key:seatKey,value});setPricingError('');}})
+      .then(async r=>{const value=await r.json();if(r.status===401){router.replace('/login?next='+encodeURIComponent('/dat-ve?tripId='+tripId));return;}if(!r.ok)throw Error(value.message);if(!controller.signal.aborted){setPricing({key:seatKey,selectionKey,value});setPricingError('');}})
       .catch(e=>{if(!controller.signal.aborted)setPricingError(e.message)});return()=>controller.abort();
-  },[seatKey,selectedSeats,tripId,appliedVoucher,data.occupied,router]);
+  },[seatKey,selectionKey,selectedSeats,tripId,appliedVoucher,data.occupied,router]);
   const handleToggleSeat = (seat: SeatItem) => {
     if (seat.status === "sold") return;
     setSeatWarning("");
     setFormError("");
     setPricingError("");
+    if (selectedSeats.includes(seat.code) || selectedSeats.length < 5) setAppliedVoucher('');
 
     setSelectedSeats((prev) => {
       if (prev.includes(seat.code)) {
@@ -368,6 +372,21 @@ function SeatBookingContent() {
                   <input className={styles.textInput} value={to} readOnly />
                 </div>
 
+                <fieldset className={styles.vouchers} disabled={saving}>
+                  <legend>Mã giảm giá</legend>
+                  {!selectedSeats.length ? <p>Chọn ghế để xem các mã giảm giá phù hợp.</p>
+                    : eligibleVouchers.length ? <>
+                      <p>Chọn một mã để áp dụng cho các vé đã chọn.</p>
+                      <div className={styles.voucherList}>{eligibleVouchers.map(voucher => <label key={voucher.code} className={styles.voucherOption} data-selected={appliedVoucher===voucher.code}>
+                        <input type="checkbox" checked={appliedVoucher===voucher.code} onChange={() => { setAppliedVoucher(appliedVoucher===voucher.code ? '' : voucher.code); setPricingError(''); setFormError(''); }} />
+                        <span><strong>{voucher.code}</strong><b>Tiết kiệm {voucher.discount.toLocaleString('vi-VN')}đ</b>
+                          <small>{voucher.kind==='Phần trăm' ? `Giảm ${voucher.value}%` : `Giảm ${voucher.value.toLocaleString('vi-VN')}đ mỗi vé`}{voucher.minimum>0 && ` · Vé từ ${voucher.minimum.toLocaleString('vi-VN')}đ`}</small>
+                          {voucher.terms && <small>{voucher.terms}</small>}
+                        </span>
+                      </label>)}</div>
+                    </> : <p role="status">{price || pricingError ? 'Chưa có mã giảm giá phù hợp với các ghế đã chọn.' : 'Đang tìm mã giảm giá phù hợp…'}</p>}
+                </fieldset>
+
                 <label className={styles.termsCheckboxRow}>
                   <input
                     type="checkbox"
@@ -485,6 +504,11 @@ function SeatBookingContent() {
                 </div>
 
                 <div className={styles.priceDivider} />
+
+                {!!price?.discount && <div className={styles.summaryRow}>
+                  <span className={styles.summaryLabel}>Giảm giá{appliedVoucher && ` (${appliedVoucher})`}</span>
+                  <span className={styles.summaryValueGreen}>-{price.discount.toLocaleString('vi-VN')}đ</span>
+                </div>}
 
                 <div className={styles.summaryRow}>
                   <span className={styles.summaryLabelBold}>Tổng tiền</span>

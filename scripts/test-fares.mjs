@@ -15,6 +15,7 @@ const tag = Date.now().toString();
 const routeIds = 'ABCDEF'.split('').map(suffix => 'FR' + tag + suffix);
 const tripIds = ['FT' + tag + 'A', 'FT' + tag + 'B', 'FT' + tag + 'D'];
 const vehicleId = 'FV' + tag;
+const voucherIds = [], voucherTicketId = 'VF' + tag;
 const token = randomBytes(32).toString('hex');
 const tokenHash = createHash('sha256').update(token).digest('hex');
 const cookie = 'funtrip_session=' + token;
@@ -38,7 +39,10 @@ try {
   const stations = ['A', 'B', 'C', 'D', 'E', 'F'].map(letter => 'Bến kiểm tra ' + tag + letter);
   const endpoints = [[stations[0], stations[1]], [stations[1], stations[0]], ['  ' + stations[0].toUpperCase() + '  ', stations[1].toLowerCase()], [stations[2], stations[3]], [stations[4], stations[5]], [stations[5], stations[4]]];
   for (let i = 0; i < routeIds.length; i++) {
-    await db.query('INSERT INTO public.tuyen_duong(ma_tuyen,ten_tuyen,diem_di,diem_den,quang_duong_km,thoi_gian_phut) VALUES($1,$2,$3,$4,100,120)', [routeIds[i], endpoints[i].join(' - '), ...endpoints[i]]);
+    if(i<2){
+      const created=await request('/api/tuyen_duong',{name:endpoints[i].join(' - '),from:endpoints[i][0],to:endpoints[i][1],distance:'100',duration:'120',status:'Đang hoạt động'},'POST',201);
+      routeIds[i]=created.value.ma_tuyen;
+    }else await db.query('INSERT INTO public.tuyen_duong(ma_tuyen,ten_tuyen,diem_di,diem_den,quang_duong_km,thoi_gian_phut) VALUES($1,$2,$3,$4,100,120)', [routeIds[i], endpoints[i].join(' - '), ...endpoints[i]]);
   }
   await db.query("INSERT INTO public.phuong_tien(ma_xe,bien_so,loai_xe,so_cho,so_tang) VALUES($1,$2,'Giường nằm',8,2)", [vehicleId, 'TEST-' + tag]);
   for (let i = 0; i < tripIds.length; i++) {
@@ -58,8 +62,38 @@ try {
     assert.equal((await quote(id)).base, 160000, 'Both directions share the server quote.');
   }
   assert.equal(priced.trips.some(trip => trip.id === tripIds[2]), false);
+  const plain=await quote(tripIds[0]),subtotal=plain.base+plain.fee;
+  const voucherEntries=[
+    ['PERCENT','Phần trăm',10,0,100,0,1],['FIXED','Số tiền',1000,0,100,0,1],
+    ['MINIMUM','Số tiền',1000,subtotal+1,100,0,1],['EXPIRED','Số tiền',1000,0,100,-2,-1],
+    ['FUTURE','Số tiền',1000,0,100,1,2],['LIMITED','Số tiền',1000,0,1,0,1],
+    ['USED','Số tiền',1000,0,1,0,1],['FREE','Phần trăm',100,0,100,0,1],
+    ['EXACT','Số tiền',1000,subtotal,100,0,1],
+  ];
+  const voucherCodes={};
+  for(const [suffix,kind,value,minimum,quota,start,end] of voucherEntries){
+    const id='VT'+tag+suffix,code='TEST'+tag+suffix;voucherIds.push(id);voucherCodes[suffix]=code;
+    await db.query("INSERT INTO public.ma_giam_gia(ma_khuyen_mai,ma_voucher,loai_giam,gia_tri_giam,gioi_han_luot,tu_ngay,den_ngay,don_toi_thieu) VALUES($1,$2,$3,$4,$5,(now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date+$6::int,(now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date+$7::int,$8)",[id,code,kind,value,quota,start,end,minimum]);
+  }
+  await db.query("INSERT INTO public.ve(ma_ve,ma_chuyen,ten_hanh_khach,so_dien_thoai,ma_ghe,gia_co_so_chot,ma_khuyen_mai,tien_giam_chot,trang_thai) VALUES($1,$2,'Kiểm tra mã giảm giá','0901234567','B04',$3,$4,1000,'Đã thanh toán')",[voucherTicketId,tripIds[0],subtotal,'VT'+tag+'USED']);
+  const options=(await quote(tripIds[0])).vouchers;
+  for(const suffix of ['PERCENT','FIXED','LIMITED','EXACT'])assert.ok(options.some(option=>option.code===voucherCodes[suffix]),suffix+' should be available.');
+  for(const suffix of ['MINIMUM','EXPIRED','FUTURE','USED','FREE'])assert.equal(options.some(option=>option.code===voucherCodes[suffix]),false,suffix+' should not be offered.');
+  assert.equal(options.find(option=>option.code===voucherCodes.PERCENT).discount,Math.round(subtotal*.1));
+  const discounted=(await request('/api/bookings',{action:'quote',trip:tripIds[0],seats:['A01'],voucher:voucherCodes.FIXED})).value;
+  assert.equal(discounted.discount,1000);assert.equal(discounted.total,plain.total-1000);
+  const multiple=(await request('/api/bookings',{action:'quote',trip:tripIds[0],seats:['A01','A02']})).value;
+  assert.equal(multiple.vouchers.find(option=>option.code===voucherCodes.FIXED).discount,2000);
+  assert.equal(multiple.vouchers.some(option=>option.code===voucherCodes.LIMITED),false,'Insufficient remaining uses for the chosen seats.');
+  await request('/api/bookings',{action:'quote',trip:tripIds[0],seats:['A01','A02'],voucher:voucherCodes.LIMITED},'POST',409);
+  await request('/api/bookings',{action:'quote',trip:tripIds[0],seats:['A01'],voucher:voucherCodes.EXPIRED},'POST',400);
+  await db.query("UPDATE public.ve SET trang_thai='Đã hủy' WHERE ma_ve=$1",[voucherTicketId]);
+  assert.ok((await quote(tripIds[0])).vouchers.some(option=>option.code===voucherCodes.USED),'Canceled tickets release voucher uses.');
   await save(fare(routeIds[0], 300000, 'Limousine'));
   const unrelated = await save(fare(routeIds[3], 90000));
+  const changedPair=await request('/api/tuyen_duong',{id:routeIds[0],originalId:routeIds[0],name:endpoints[3].slice().reverse().join(' - '),from:endpoints[3][1],to:endpoints[3][0],distance:'100',duration:'120',status:'Đang hoạt động'},'PUT',409);
+  assert.match(changedPair.value.message,/cả hai chiều/,'Moving a priced route cannot create conflicting fares on an existing pair.');
+  assert.deepEqual((await db.query('SELECT diem_di,diem_den FROM public.tuyen_duong WHERE ma_tuyen=$1',[routeIds[0]])).rows[0],{diem_di:endpoints[0][0],diem_den:endpoints[0][1]});
   await save({ ...fare(routeIds[1]), entry: { ...fare(routeIds[1]).entry, id: unrelated.value.id } }, 409, 'PUT');
   assert.equal(Number((await db.query('SELECT so_tien FROM public.gia_co_so WHERE ma_gia=$1', [unrelated.value.id])).rows[0].so_tien), 90000, 'Rejected edits preserve the original price.');
   const simultaneous = await Promise.all([save(fare(routeIds[4], 110000), null), save(fare(routeIds[5], 220000), null)]);
@@ -92,9 +126,11 @@ try {
     await client.query(body);
     assert.equal((await client.query("SELECT ma_gia FROM public.gia_co_so WHERE ma_tuyen=$1 AND pham_vi_ghe='ZZ99'",[routeIds[0]])).rows[0].ma_gia,normalized,'Code migration is idempotent.');
   } finally { await client.query('ROLLBACK'); client.release(); }
-  console.log('PASS: short sequential fare codes; concurrent codes unique across route pairs; idempotent UUID-code migration preserves amounts and routes; unpriced trips hidden; duplicate/reversed/renamed routes blocked; separate vehicle types allowed; edits preserved; shared catalogue and quotes; legacy prices unchanged.');
+  console.log('PASS: opposite routes share fares; duplicate two-way fare configurations blocked; priced route edits cannot introduce fare conflicts; eligible vouchers respect minimum, dates, remaining uses, selected seat count and positive payment amount; selected vouchers change server totals; canceled tickets release quota; fare codes/concurrency safe; legacy prices unchanged.');
 } finally {
   try {
+    await db.query('DELETE FROM public.ve WHERE ma_ve=$1',[voucherTicketId]);
+    if(voucherIds.length)await db.query('DELETE FROM public.ma_giam_gia WHERE ma_khuyen_mai=ANY($1::text[])',[voucherIds]);
     await db.query('DELETE FROM public.gia_co_so WHERE ma_tuyen=ANY($1::text[])', [routeIds]);
     await db.query('DELETE FROM public.chuyen_xe WHERE ma_chuyen=ANY($1::text[])', [tripIds]);
     await db.query('DELETE FROM public.phuong_tien WHERE ma_xe=$1', [vehicleId]);

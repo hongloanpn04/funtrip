@@ -79,11 +79,13 @@ Kiểm tra quy tắc giá trên máy: chạy server rồi chạy `npm run test:f
 
 Sau khi lưu chuyến xe thành công, giao diện mở trang giá vé với bộ lọc tuyến và loại xe của chuyến đó. Bộ lọc hiển thị các giá đã có cho cả hai chiều; không tự tạo cấu hình giá. Khi chưa có giá, nút Thêm giá cơ sở chỉ điền sẵn tuyến và loại xe, còn số tiền do quản trị viên nhập.
 
+Trang đặt vé hiển thị các mã giảm giá phù hợp sau khi chọn ghế. Khách tích một mã, có thể bỏ tích hoặc đổi mã; máy chủ tính lại giảm giá và tổng thanh toán. Danh sách chỉ gồm mã đang hiệu lực, đủ lượt cho số vé đã chọn, đạt mức giá tối thiểu theo từng vé và còn số tiền dương để thanh toán QR. Máy chủ kiểm tra lại mã lúc đặt vé. Nút Thanh toán được làm mờ và khóa khi chưa chọn ghế hoặc chưa có báo giá hợp lệ.
+
 ## Chặn tuyến đường trùng
 
-Không thêm tuyến có cùng cặp điểm đi và điểm đến với tuyến đã có, kể cả chiều ngược lại hoặc tuyến đang tạm ngưng. Giao diện và API đều kiểm tra; máy chủ tuần tự hóa việc lưu để chặn cả hai yêu cầu đồng thời. Khi đổi điểm đi/đến cũng không được trùng tuyến khác. Các tuyến cũ vẫn được giữ nguyên và có thể sửa thông tin mà không tạo thêm bản ghi.
+Tuyến A → B và B → A được tạo riêng, mỗi tuyến có chuyến xe theo đúng chiều đã chọn. Chỉ chặn tuyến trùng cùng điểm đi và điểm đến theo cùng chiều, kể cả tuyến đang tạm ngưng. Giao diện và API đều kiểm tra; máy chủ tuần tự hóa việc lưu để chặn hai yêu cầu tạo cùng chiều đồng thời. Khi đổi điểm đi/đến cũng không được trùng chiều của tuyến khác. Các tuyến cũ vẫn được giữ nguyên và có thể sửa thông tin mà không tạo thêm bản ghi. Giá cơ sở vẫn dùng chung hai chiều theo loại xe; không được đổi một tuyến đã có giá sang cặp bến khác nếu làm trùng cấu hình giá hiện có.
 
-Khi thêm tuyến, chỉ cần chọn điểm đi và điểm đến là giao diện báo trùng ngay và lọc danh sách tuyến đã có để sửa/xóa. Không cần nhập khoảng cách hoặc thời gian mới thấy tuyến trùng. Cặp bến chưa có tuyến vẫn cần đầy đủ thông tin để lưu tuyến mới.
+Khi thêm tuyến, chỉ cần chọn điểm đi và điểm đến là giao diện báo trùng cùng chiều ngay và lọc danh sách tuyến đã có để sửa/xóa. Không cần nhập khoảng cách hoặc thời gian mới thấy tuyến trùng. Chiều ngược lại vẫn được lưu thành tuyến riêng khi nhập đầy đủ thông tin.
 
 Chạy `npm run test:routes` khi server đang chạy để kiểm tra trên máy; có thể đặt `TEST_BASE_URL` nếu dùng cổng khác 3000. Dữ liệu thử được dọn sau kiểm tra.
 

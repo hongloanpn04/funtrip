@@ -2,16 +2,16 @@ import { adminHandler } from '@/server/auth';
 import { db } from "@/server/db";
 import type { PoolClient } from 'pg';
 import { nextCode } from '@/server/codes';
-import { duplicateRouteMessage, farePairKey as routePairKey } from '@/lib/fare-routes';
+import { duplicateBaseFareMessage, duplicateRouteMessage, farePairKey, routeDirectionKey } from '@/lib/fare-routes';
 import { deleteOperation } from '@/server/operation-delete';
 
 async function findDuplicate(client: PoolClient, from: string, to: string, excludingId = '') {
   const { rows } = await client.query(
     `SELECT ma_tuyen FROM public.tuyen_duong
-     WHERE ma_tuyen<>$3 AND (
-       (lower(btrim(diem_di))=lower(btrim($1)) AND lower(btrim(diem_den))=lower(btrim($2))) OR
-       (lower(btrim(diem_di))=lower(btrim($2)) AND lower(btrim(diem_den))=lower(btrim($1)))
-     ) ORDER BY ma_tuyen LIMIT 1`,
+     WHERE ma_tuyen<>$3
+       AND lower(btrim(diem_di))=lower(btrim($1))
+       AND lower(btrim(diem_den))=lower(btrim($2))
+     ORDER BY ma_tuyen LIMIT 1`,
     [from, to, excludingId],
   );
   return rows[0] as { ma_tuyen: string } | undefined;
@@ -153,12 +153,27 @@ async function handlePUT(request: Request) {
       await client.query('ROLLBACK');
       return Response.json({ message: 'Tuyến đường không còn tồn tại.' }, { status: 404 });
     }
-    // Preserve edits to existing routes, including legacy reverse-direction records.
-    if (routePairKey(current.diem_di, current.diem_den) !== routePairKey(from, to)) {
+    // Opposite directions are separate routes; only the ordered endpoints are unique.
+    if (routeDirectionKey(current.diem_di, current.diem_den) !== routeDirectionKey(from, to)) {
       const duplicate = await findDuplicate(client, from, to, originalId);
       if (duplicate) {
         await client.query('ROLLBACK');
         return Response.json({ message: duplicateRouteMessage(duplicate.ma_tuyen) }, { status: 409 });
+      }
+    }
+    // Changing a priced route must not introduce a second fare for the same pair/type.
+    if (farePairKey(current.diem_di, current.diem_den) !== farePairKey(from, to)) {
+      const conflictingFare = await client.query(
+        `SELECT other.ma_gia FROM public.gia_co_so own
+         JOIN public.gia_co_so other ON other.loai_xe=own.loai_xe AND other.ma_tuyen<>own.ma_tuyen
+         JOIN public.tuyen_duong priced ON priced.ma_tuyen=other.ma_tuyen
+         WHERE own.ma_tuyen=$1 AND (
+           (lower(btrim(priced.diem_di))=lower(btrim($2)) AND lower(btrim(priced.diem_den))=lower(btrim($3))) OR
+           (lower(btrim(priced.diem_di))=lower(btrim($3)) AND lower(btrim(priced.diem_den))=lower(btrim($2)))
+         ) LIMIT 1`, [originalId, from, to]);
+      if (conflictingFare.rowCount) {
+        await client.query('ROLLBACK');
+        return Response.json({ message: duplicateBaseFareMessage }, { status: 409 });
       }
     }
     const { rows } = await client.query(

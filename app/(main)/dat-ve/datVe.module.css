@@ -402,10 +402,31 @@
   transition: opacity 0.2s ease, transform 0.15s ease;
 }
 
-.paySubmitBtn:hover {
+.paySubmitBtn:not(:disabled):hover {
   opacity: 0.94;
   transform: translateY(-1px);
 }
+
+.paySubmitBtn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+.vouchers { margin: 0; padding: 16px 0 0; border: 0; border-top: 1px solid #e6eefb; min-width: 0; }
+.vouchers legend { padding: 0; color: #14376d; font-size: 16px; font-weight: 800; }
+.vouchers > p { margin: 8px 0 12px; color: #64748b; font-size: 14px; line-height: 1.5; }
+.voucherList { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; margin-top: 12px; }
+.voucherOption { display: flex; align-items: flex-start; gap: 10px; padding: 14px; border: 1px solid #dbe5f5; border-radius: 12px; background: #f8fbff; cursor: pointer; min-width: 0; }
+.voucherOption[data-selected=true] { border-color: #2563eb; background: #eff6ff; }
+.voucherOption input { flex: none; width: 18px; height: 18px; margin: 3px 0 0; accent-color: #1d56b8; }
+.voucherOption > span { display: grid; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
+.voucherOption strong { color: #14376d; font-size: 15px; }
+.voucherOption b { color: #078078; font-size: 14px; }
+.voucherOption small { color: #64748b; font-size: 12px; line-height: 1.5; }
+.voucherOption:focus-within { outline: 3px solid #93c5fd; outline-offset: 2px; }
+.vouchers:disabled .voucherOption { opacity: .6; cursor: wait; }
+@media(max-width:600px) { .voucherList { grid-template-columns: 1fr; } }
 
 /* 5. CỘT PHẢI: THÔNG TIN CHUYẾN ĐI & CHI TIẾT GIÁ */
 .rightColumn {
