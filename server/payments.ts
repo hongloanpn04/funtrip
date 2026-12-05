@@ -37,14 +37,48 @@ export async function openPayment(ticketId:string) {
  let payment=(await client.query('SELECT * FROM public.thanh_toan WHERE ma_ve=$1',[ticketId])).rows[0];
  if(!payment){const reference='FT'+String(randomInt(100000000000,1000000000000));payment=(await client.query('INSERT INTO public.thanh_toan(ma_ve,ma_thanh_toan,so_tien,ngan_hang,so_tai_khoan,ten_chu_tai_khoan) VALUES($1,$2,$3,$4,$5,$6) RETURNING *',[ticketId,reference,amount,config.bank,config.account,config.name])).rows[0];}
  if(Number(payment.so_tien)!==amount)throw new ApiError('Số tiền vé đã thay đổi. Cần đối soát trước khi tạo QR.',409);
- await client.query('COMMIT');return paymentDto(payment,ticket.trang_thai);
+ await client.query('COMMIT');return await paymentStatus(ticketId);
  }catch(e){await client.query('ROLLBACK');throw e;}finally{client.release();}
 }
 export async function paymentStatus(ticketId:string) {
  await expireUnpaidTickets();
  const result=await db.query('SELECT p.*,v.trang_thai AS ticket_status FROM public.thanh_toan p JOIN public.ve v ON v.ma_ve=p.ma_ve WHERE p.ma_ve=$1',[ticketId]);
  if(!result.rowCount)throw new ApiError('Chưa tạo QR thanh toán cho vé.',404);
- return paymentDto(result.rows[0],result.rows[0].ticket_status);
+ const anchor=result.rows[0];
+ if(!anchor.ma_nhom)return {...paymentDto(anchor,anchor.ticket_status),ticketIds:[ticketId]};
+ const members=(await db.query('SELECT p.*,v.trang_thai AS ticket_status FROM public.thanh_toan p JOIN public.ve v ON v.ma_ve=p.ma_ve WHERE p.ma_nhom=$1 ORDER BY p.ma_ve',[anchor.ma_nhom])).rows;
+ const first=members.reduce((a,b)=>new Date(a.tao_luc).getTime()<new Date(b.tao_luc).getTime()?a:b);
+ const paid=members.every(p=>['Đã thanh toán','Đã lên xe'].includes(p.ticket_status))||members.every(p=>p.trang_thai==='Đã thanh toán');
+ const pending=members.every(p=>p.ticket_status==='Chờ thanh toán');
+ return {...paymentDto({...first,ma_thanh_toan:anchor.ma_nhom,so_tien:members.reduce((sum,p)=>sum+Number(p.so_tien),0),trang_thai:members.some(p=>p.trang_thai==='Cần đối soát')?'Cần đối soát':paid?'Đã thanh toán':'Chờ thanh toán'},paid?'Đã thanh toán':pending?'Chờ thanh toán':'Đã hủy'),ticketId,ticketIds:members.map(p=>String(p.ma_ve))};
+}
+// Also lets an existing pending multi-seat checkout move to one QR without changing its fares.
+export async function groupPayments(ids:string[],userId:string) {
+ if(ids.length<1||ids.length>5||new Set(ids).size!==ids.length)throw new ApiError('Chọn từ 1 đến 5 vé khác nhau.');
+ const c=await db.connect();
+ try {
+  await c.query('BEGIN');
+  await c.query('LOCK TABLE public.ve IN SHARE ROW EXCLUSIVE MODE');
+  const tickets=(await c.query('SELECT * FROM public.ve WHERE ma_ve=ANY($1::text[]) ORDER BY ma_ve FOR UPDATE',[ids])).rows;
+  if(tickets.length!==ids.length||tickets.some(t=>t.ma_khach_hang!==userId))throw new ApiError('Không có quyền thanh toán các vé này.',403);
+  const rows=(await c.query('SELECT * FROM public.thanh_toan WHERE ma_ve=ANY($1::text[]) ORDER BY ma_ve FOR UPDATE',[ids])).rows;
+  if(rows.length!==ids.length)throw new ApiError('Chưa có thông tin thanh toán cho các vé.',409);
+  const groups=new Set(rows.map(p=>p.ma_nhom));
+  if(groups.size===1&&rows[0].ma_nhom){
+   const members=(await c.query('SELECT ma_ve FROM public.thanh_toan WHERE ma_nhom=$1',[rows[0].ma_nhom])).rows;
+   if(members.some(p=>!ids.includes(p.ma_ve)))throw new ApiError('Vui lòng thanh toán toàn bộ các ghế trong cùng lần đặt.',409);
+  }else if(ids.length>1){
+   if(new Set(tickets.map(t=>t.ma_chuyen)).size!==1)throw new ApiError('Chỉ thanh toán chung các ghế trên cùng chuyến.',409);
+   if(rows.some(p=>p.ma_nhom||p.trang_thai!=='Chờ thanh toán')||tickets.some(t=>t.trang_thai!=='Chờ thanh toán'))throw new ApiError('Không thể gộp các vé đã thanh toán, đã hủy hoặc thuộc lần đặt khác.',409);
+   const events=await c.query('SELECT 1 FROM public.giao_dich_thanh_toan WHERE thanh_toan_id=ANY($1::bigint[]) LIMIT 1',[rows.map(p=>p.id)]);
+   if(events.rowCount)throw new ApiError('Đã có giao dịch, vui lòng đối soát trước khi gộp vé.',409);
+   if(new Set(rows.map(p=>[p.ngan_hang,p.so_tai_khoan,p.ten_chu_tai_khoan].join('|'))).size!==1)throw new ApiError('Các vé không cùng tài khoản nhận thanh toán.',409);
+   const earliest=rows.reduce((a,b)=>new Date(a.tao_luc).getTime()<new Date(b.tao_luc).getTime()?a:b).tao_luc;
+   await c.query('UPDATE public.thanh_toan SET ma_nhom=$2,tao_luc=$3 WHERE ma_ve=ANY($1::text[])',[ids,rows[0].ma_thanh_toan,earliest]);
+  }
+  await c.query('COMMIT');
+ }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
+ return paymentStatus(ids[0]);
 }
 export async function receivePayment(body:Record<string,unknown>) {
  paymentConfig();
@@ -57,27 +91,35 @@ export async function receivePayment(body:Record<string,unknown>) {
  if(references.length!==1)return {success:true,ignored:true};
  const reference=references[0],bank=String(body.gateway??'').trim(),account=String(body.accountNumber??'').trim();
  const candidate=(await db.query('SELECT * FROM public.thanh_toan WHERE ma_thanh_toan=$1',[reference])).rows[0];
- if(!candidate||account!==candidate.so_tai_khoan||bank.toLowerCase()!==String(candidate.ngan_hang).toLowerCase())return {success:true,ignored:true};
+ if(!candidate||(candidate.ma_nhom&&candidate.ma_nhom!==reference)||account!==candidate.so_tai_khoan||bank.toLowerCase()!==String(candidate.ngan_hang).toLowerCase())return {success:true,ignored:true};
  const client=await db.connect();
  try {
  await client.query('BEGIN');
  // Match lock order with ticket operations: ticket first, then payment.
- const ticket=(await client.query('SELECT * FROM public.ve WHERE ma_ve=$1 FOR UPDATE',[candidate.ma_ve])).rows[0];
- const payment=(await client.query('SELECT * FROM public.thanh_toan WHERE id=$1 FOR UPDATE',[candidate.id])).rows[0];
+ // Serialize with booking/cancellation and lock every seat before confirming any of them.
+ await client.query('LOCK TABLE public.ve IN SHARE ROW EXCLUSIVE MODE');
+ const current=(await client.query('SELECT * FROM public.thanh_toan WHERE id=$1',[candidate.id])).rows[0];
+ if(current.ma_nhom&&current.ma_nhom!==reference){await client.query('COMMIT');return {success:true,ignored:true};}
+ const members=(await client.query('SELECT * FROM public.thanh_toan WHERE ma_ve=$1 OR ($2::text IS NOT NULL AND ma_nhom=$2) ORDER BY ma_ve',[current.ma_ve,current.ma_nhom])).rows;
+ const ids=members.map(p=>p.ma_ve);
+ const tickets=(await client.query('SELECT * FROM public.ve WHERE ma_ve=ANY($1::text[]) ORDER BY ma_ve FOR UPDATE',[ids])).rows;
+ const locked=(await client.query('SELECT * FROM public.thanh_toan WHERE ma_ve=ANY($1::text[]) ORDER BY ma_ve FOR UPDATE',[ids])).rows;
+ const payment=locked.find(p=>String(p.id)===String(candidate.id))!;
+ const total=locked.reduce((sum,p)=>sum+Number(p.so_tien),0);
+ const ticketTotal=tickets.reduce((sum,t)=>sum+Number(t.gia_ve),0);
  let result='Đã thanh toán',note='Đúng mã thanh toán, tài khoản nhận và số tiền.';
- if(amount!==Number(payment.so_tien)||amount!==Number(ticket.gia_ve)){result='Cần đối soát';note='Số tiền nhận không khớp số tiền vé.';}
- else if(ticket.trang_thai==='Đã hủy'){result='Cần đối soát';note='Tiền về sau khi vé đã bị hủy.';}
- else if(payment.trang_thai==='Đã thanh toán'){result='Cần đối soát';note='Có thêm giao dịch chuyển tiền cho vé đã thanh toán.';}
- else if(Date.now()>=new Date(payment.tao_luc).getTime()+10*60*1000){result='Cần đối soát';note='Giao dịch nhận sau thời hạn thanh toán 10 phút.';}
- else if(ticket.trang_thai!=='Chờ thanh toán'){result='Vé đã thanh toán';note='Vé đã được xác nhận thanh toán trước khi nhận thông báo này.';}
+ if(amount!==total||amount!==ticketTotal||tickets.length!==locked.length){result='Cần đối soát';note='Số tiền nhận không khớp tổng tiền các vé.';}
+ else if(tickets.some(t=>t.trang_thai==='Đã hủy')){result='Cần đối soát';note='Tiền về sau khi có vé đã bị hủy.';}
+ else if(locked.some(p=>p.trang_thai==='Đã thanh toán')){result='Cần đối soát';note='Có thêm giao dịch chuyển tiền cho vé đã thanh toán.';}
+ else if(locked.some(p=>Date.now()>=new Date(p.tao_luc).getTime()+10*60*1000)){result='Cần đối soát';note='Giao dịch nhận sau thời hạn thanh toán 10 phút.';}
+ else if(tickets.some(t=>t.trang_thai!=='Chờ thanh toán')){result='Cần đối soát';note='Trạng thái một hoặc nhiều vé đã thay đổi. Không xác nhận một phần giao dịch.';}
  const inserted=await client.query('INSERT INTO public.giao_dich_thanh_toan(sepay_id,thanh_toan_id,ma_tham_chieu,ngan_hang,so_tai_khoan,so_tien,noi_dung,ket_qua,ghi_chu) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT DO NOTHING RETURNING sepay_id',[eventId,payment.id,String(body.referenceCode??'').trim()||null,bank,account,amount,content.slice(0,2000),result,note]);
  if(!inserted.rowCount){await client.query('COMMIT');return {success:true,duplicate:true};}
  if(result==='Đã thanh toán') {
-  await client.query("UPDATE public.ve SET trang_thai='Đã thanh toán' WHERE ma_ve=$1",[ticket.ma_ve]);
-  await client.query("UPDATE public.thanh_toan SET trang_thai='Đã thanh toán',thanh_toan_luc=now() WHERE id=$1",[payment.id]);
- }else if(result==='Vé đã thanh toán')await client.query("UPDATE public.thanh_toan SET trang_thai='Đã thanh toán',thanh_toan_luc=now() WHERE id=$1",[payment.id]);
- else await client.query("UPDATE public.thanh_toan SET trang_thai='Cần đối soát' WHERE id=$1",[payment.id]);
- await client.query('INSERT INTO public.nhat_ky_ve(ma_ve,hanh_dong) VALUES($1,$2)',[ticket.ma_ve,'SePay · '+result+' · giao dịch '+eventId+' · '+note]);
+  await client.query("UPDATE public.ve SET trang_thai='Đã thanh toán' WHERE ma_ve=ANY($1::text[])",[ids]);
+  await client.query("UPDATE public.thanh_toan SET trang_thai='Đã thanh toán',thanh_toan_luc=now() WHERE ma_ve=ANY($1::text[])",[ids]);
+ }else await client.query("UPDATE public.thanh_toan SET trang_thai='Cần đối soát' WHERE ma_ve=ANY($1::text[])",[ids]);
+ await client.query('INSERT INTO public.nhat_ky_ve(ma_ve,hanh_dong) SELECT unnest($1::text[]),$2',[ids,'SePay · '+result+' · giao dịch '+eventId+' · '+note]);
  await client.query('COMMIT');return {success:true};
  }catch(e){await client.query('ROLLBACK');throw e;}finally{client.release();}
 }

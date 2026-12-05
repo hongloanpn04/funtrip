@@ -171,6 +171,9 @@ CREATE TABLE IF NOT EXISTS public.giao_dich_thanh_toan (
  ghi_chu text NOT NULL,
  nhan_luc timestamptz NOT NULL DEFAULT now()
 );
+-- A checkout keeps one ticket/payment allocation per seat and shares one bank reference.
+ALTER TABLE public.thanh_toan ADD COLUMN IF NOT EXISTS ma_nhom varchar(30);
+CREATE INDEX IF NOT EXISTS ix_thanh_toan_nhom ON public.thanh_toan(ma_nhom) WHERE ma_nhom IS NOT NULL;
 CREATE UNIQUE INDEX IF NOT EXISTS uq_giao_dich_tham_chieu ON public.giao_dich_thanh_toan(ngan_hang,so_tai_khoan,ma_tham_chieu) WHERE ma_tham_chieu IS NOT NULL;
 
 -- BEGIN BANK REFUNDS

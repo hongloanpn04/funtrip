@@ -11,7 +11,7 @@ import { useSearchParams, useRouter } from "next/navigation";
 import styles from "./thanhToan.module.css";
 
 
-type Payment = {ticketId:string;reference:string;amount:number;bank:string;accountNumber:string;accountName:string;ticketStatus:string;status:string;expiresAt:string;serverTime:string};
+type Payment = {ticketId:string;ticketIds:string[];reference:string;amount:number;bank:string;accountNumber:string;accountName:string;ticketStatus:string;status:string;expiresAt:string;serverTime:string};
 type Details = {operations:Data;tickets:(Ticket&{departure?:string})[]};
 
 function formatVietnameseDate(dateStr: string): string {
@@ -27,6 +27,7 @@ function PaymentContent() {
 
   const ids=(searchParams.get('tickets')??searchParams.get('ticket')??'').split(',').filter(id=>/^VE(?:[0-9]+|-[a-zA-Z0-9]+)$/.test(id)).slice(0,5);
   const bookingCode=ids[0]??'';
+  const requestKey=ids.join(',');
   const [payment,setPayment]=useState<Payment>();
   const [details,setDetails]=useState<Details>();
   const [error,setError]=useState('');
@@ -35,24 +36,25 @@ function PaymentContent() {
   const [secondsLeft,setSecondsLeft]=useState(600);
   const [clockOffset,setClockOffset]=useState(0);
   const ticket=details?.tickets.find(t=>t.id===bookingCode);
+  const selectedTickets=(payment?.ticketIds??ids).flatMap(id=>details?.tickets.find(t=>t.id===id)??[]);
+  const checkoutLegs=[...new Set(selectedTickets.map(t=>t.trip))].map(trip=>selectedTickets.filter(t=>t.trip===trip));
   const trip=details?.operations.trips.find(t=>t.id===ticket?.trip);
   const route=details?.operations.routes.find(r=>r.id===trip?.route);
-  const vehicle=details?.operations.vehicles.find(v=>v.id===trip?.vehicle);
   const from=route?.from??'—',to=route?.to??'—',fromStation=from,toStation=to;
-  const departTime=trip?.depart.slice(11,16)??'',arriveTime=trip?.arrive.slice(11,16)??'';
+  const departTime=trip?.depart.slice(11,16)??'';
   const date=trip?.depart.slice(0,10)??ticket?.departure?.slice(0,10)??'';
-  const busLabel=vehicle?.type??'',seatList=ticket?[ticket.seat]:[];
+  const seatList=selectedTickets.map(t=>t.seat);
   const totalPrice=payment?.amount??0,grandTotal=totalPrice;
   const fullName=ticket?.name??'',phone=ticket?.phone??'';
   const email=ticket?.note?.match(/Email liên hệ: (.+)/)?.[1]??'—';
-  const pickupPoint=from,dropoffPoint=to;
   const isPaid=payment&&['Đã thanh toán','Đã lên xe'].includes(payment.ticketStatus);
   const expired=secondsLeft===0||payment?.ticketStatus==='Đã hủy';
   const paymentError=error||(expired?'Vé đã hết thời gian thanh toán hoặc bị hủy. Không tiếp tục chuyển tiền. Nếu đã chuyển tiền, vui lòng liên hệ để đối soát.':payment?.status==='Cần đối soát'?'Giao dịch cần đối soát. Vui lòng liên hệ nhà xe.':'');
   useEffect(()=>{if(!bookingCode)return;const controller=new AbortController();let timer:ReturnType<typeof setTimeout>;
-   async function load(){try{let response=await fetch('/api/payments/'+encodeURIComponent(bookingCode),{cache:'no-store',signal:controller.signal});if(response.status===404)response=await fetch('/api/payments/'+encodeURIComponent(bookingCode),{method:'POST',signal:controller.signal});const value=await response.json();if(response.status===401){router.replace('/login?next='+encodeURIComponent('/thanh-toan?tickets='+bookingCode));return;}if(!response.ok)throw Error(value.message);const r=await fetch('/api/customer',{cache:'no-store',signal:controller.signal});const d=await r.json();if(!r.ok)throw Error(d.message);if(!controller.signal.aborted&&!cancelPending.current){setPayment(value);setDetails(d);setClockOffset(Date.parse(value.serverTime)-Date.now());setError('');}}catch(e){if(!controller.signal.aborted)setError(e instanceof Error?e.message:'Không thể tải thanh toán.');}finally{if(!controller.signal.aborted)timer=setTimeout(()=>void load(),3000)}}
+   let initialized=false;
+   async function load(){try{let response=await fetch(!initialized&&requestKey.includes(',')?'/api/payments/group':'/api/payments/'+encodeURIComponent(bookingCode),!initialized&&requestKey.includes(',')?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({tickets:requestKey.split(',')}),signal:controller.signal}:{cache:'no-store',signal:controller.signal});if(response.status===404&&!requestKey.includes(','))response=await fetch('/api/payments/'+encodeURIComponent(bookingCode),{method:'POST',signal:controller.signal});const value=await response.json();if(response.status===401){router.replace('/login?next='+encodeURIComponent('/thanh-toan?tickets='+requestKey));return;}if(!response.ok)throw Error(value.message);initialized=true;const r=await fetch('/api/customer',{cache:'no-store',signal:controller.signal});const d=await r.json();if(!r.ok)throw Error(d.message);if(!controller.signal.aborted&&!cancelPending.current){setPayment(value);setDetails(d);setClockOffset(Date.parse(value.serverTime)-Date.now());setError('');}}catch(e){if(!controller.signal.aborted)setError(e instanceof Error?e.message:'Không thể tải thanh toán.');}finally{if(!controller.signal.aborted)timer=setTimeout(()=>void load(),3000)}}
    void load();return()=>{controller.abort();clearTimeout(timer)};
-  },[bookingCode,router]);
+  },[bookingCode,requestKey,router]);
   useEffect(()=>{if(!payment)return;const tick=()=>setSecondsLeft(Math.max(0,Math.ceil((Date.parse(payment.expiresAt)-Date.now()-clockOffset)/1000)));tick();const timer=setInterval(tick,1000);return()=>clearInterval(timer)},[payment,clockOffset]);
   async function cancelPayment(){
    if(cancelPending.current||!bookingCode)return;
@@ -73,7 +75,6 @@ function PaymentContent() {
    finally{cancelPending.current=false;setCanceling(false);}
   }
   const minutesStr=String(Math.floor(secondsLeft/60)).padStart(2,'0'),secondsStr=String(secondsLeft%60).padStart(2,'0');
-  const nextUrl=ids.length>1?'/thanh-toan?tickets='+ids.slice(1).map(encodeURIComponent).join(','):'/';
   if(!payment||!ticket)return <main className={styles.mainContainer}><p role={error?'alert':'status'}>{error||(!bookingCode?'Chưa chọn vé thanh toán.':'Đang tải thông tin thanh toán...')}</p><Link href="/">Trang chủ</Link></main>;
 
   return (
@@ -120,11 +121,16 @@ function PaymentContent() {
               <div className={styles.successIcon}>✓</div>
               <h2>Thanh toán thành công! Vé của bạn đã được xuất</h2>
               <p>
-                Vui lòng lưu vé điện tử và xuất trình mã QR khi lên xe.
+                Đã thanh toán {selectedTickets.length} ghế · {grandTotal.toLocaleString('vi-VN')}đ. Mỗi vé có mã QR riêng để soát vé.
               </p>
             </div>
 
-            <div className={styles.eTicketCard}>
+            {selectedTickets.map(issued=>{
+             const bookingCode=issued.id,seatList=[issued.seat],grandTotal=Number(issued.price),fullName=issued.name,phone=issued.phone;
+             const trip=details?.operations.trips.find(t=>t.id===issued.trip),route=details?.operations.routes.find(r=>r.id===trip?.route),vehicle=details?.operations.vehicles.find(v=>v.id===trip?.vehicle);
+             const from=route?.from??'—',to=route?.to??'—',pickupPoint=from,dropoffPoint=to,busLabel=vehicle?.type??'';
+             const date=trip?.depart.slice(0,10)??issued.departure?.slice(0,10)??'',departTime=trip?.depart.slice(11,16)??'',arriveTime=trip?.arrive.slice(11,16)??'';
+             return <div className={styles.eTicketCard} key={issued.id}>
               <div className={styles.eTicketTop}>
                 <div>
                   <span className={styles.eTicketBrand}>FUNTRIP BUS LINES</span>
@@ -215,12 +221,13 @@ function PaymentContent() {
                   >
                     In vé / Lưu PDF
                   </button>
-                  <Link href={nextUrl} className={styles.homeBackBtn}>
-                    {ids.length>1?'Thanh toán vé tiếp theo':'Về trang chủ'}
+                  <Link href="/ve-cua-toi" className={styles.homeBackBtn}>
+                    Vé của tôi
                   </Link>
                 </div>
               </div>
-            </div>
+            </div>;
+            })}
           </div>
         ) : (
           /* =============================================================
@@ -230,7 +237,8 @@ function PaymentContent() {
             {/* CỘT TRÁI: THANH TOÁN QUA MÃ QR NGÂN HÀNG */}
             <div className={styles.leftColumn}>
               <section className={`${styles.cardBox} ${styles.qrPaymentCard}`}>
-                <div className={styles.qrPaymentHeader}><h2 className={styles.cardTitle}>Thanh toán QR · {bookingCode}</h2><button type="button" onClick={()=>router.back()} aria-label="Đóng thanh toán" className={styles.qrCloseIcon}>×</button></div>
+                <div className={styles.qrPaymentHeader}><h2 className={styles.cardTitle}>Thanh toán QR · {seatList.length} ghế</h2><button type="button" onClick={()=>router.back()} aria-label="Đóng thanh toán" className={styles.qrCloseIcon}>×</button></div>
+                <p className={styles.checkoutTotal}>Thanh toán một lần: <strong>{grandTotal.toLocaleString('vi-VN')}đ</strong></p>
                 {!expired&&<>
                   <div className={styles.qrPaymentFrame}>
                     <div className={styles.qrPaymentBrands}><span>{payment.bank.toUpperCase()==='SACOMBANK'?'Sacombank':payment.bank}</span><strong><span>Viet</span>QR</strong></div>
@@ -265,10 +273,14 @@ function PaymentContent() {
               </div>
 
               {/* Card 2: Thông tin chuyến đi / Thông tin vé */}
-              <div className={styles.summaryCard}>
+              {checkoutLegs.map(legTickets=>{
+               const current=legTickets[0],trip=details?.operations.trips.find(t=>t.id===current.trip),route=details?.operations.routes.find(r=>r.id===trip?.route),vehicle=details?.operations.vehicles.find(v=>v.id===trip?.vehicle);
+               const from=route?.from??'—',toStation=route?.to??'—',pickupPoint=from,dropoffPoint=toStation,busLabel=vehicle?.type??'';
+               const departTime=trip?.depart.slice(11,16)??'',date=trip?.depart.slice(0,10)??'',seatList=legTickets.map(t=>t.seat),totalPrice=legTickets.reduce((sum,t)=>sum+Number(t.price),0);
+               return <div className={styles.summaryCard} key={current.trip}>
                 <div className={styles.summaryHeader}>
                   <h3 className={styles.summaryTitle}>Thông tin chuyến đi</h3>
-                  <span className={styles.codeTag}>{bookingCode}</span>
+                  <span className={styles.codeTag}>{legTickets.map(t=>t.id).join(', ')}</span>
                 </div>
 
                 <div className={styles.summaryList}>
@@ -326,7 +338,8 @@ function PaymentContent() {
                     </span>
                   </div>
                 </div>
-              </div>
+              </div>;
+              })}
 
               {/* Card 3: Chi tiết giá */}
               <div className={styles.summaryCard}>

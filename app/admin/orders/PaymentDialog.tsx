@@ -7,6 +7,7 @@ import { type Ticket } from '../_lib/data';
 import { useAdmin } from '../_lib/store';
 
 type Payment = {
+  ticketIds?:string[];
   reference: string; amount: number; bank: string; accountNumber: string;
   accountName: string; status: string; ticketStatus: string; expiresAt: string; serverTime: string;
 };
@@ -72,6 +73,7 @@ export default function PaymentDialog({ ticket, onClose }: { ticket: Ticket; onC
     {error && <p className="ft-notice is-error" role="alert">{error}</p>}
     {!payment && !error && <p role="status">Đang tạo mã QR thanh toán...</p>}
     {payment && <div className="ft-payment-card">
+      <p className="ft-notice">Thanh toán một lần · {payment.ticketIds?.join(', ')||ticket.id} · {payment.amount.toLocaleString('vi-VN')}đ</p>
       {paid ? <p className="ft-notice" role="status">Đã xác nhận thanh toán vé {ticket.id}.</p>
         : canceled ? <p className="ft-notice is-error">Vé đã hủy. Không tiếp tục chuyển tiền.</p> : expired ? <p className="ft-notice is-error" role="status">Đã hết 10 phút thanh toán. Vé sẽ tự động hủy và trả lại ghế trống. Nếu đã chuyển tiền, vui lòng liên hệ để đối soát.</p> : <>
           <div className="ft-payment-qr">

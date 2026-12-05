@@ -117,7 +117,6 @@ function HomeContent({ initialFrom, initialTo }: { initialFrom: string; initialT
   const [departDate, setDepartDate] = useState(today);
   const [returnDate, setReturnDate] = useState(today);
   const minimumDate = today();
-  const [ticketCount, setTicketCount] = useState("1");
   const [promoPage, setPromoPage] = useState(0);
 
   // Trạng thái hiển thị khu vực kết quả sau khi bấm "Tìm chuyến xe"
@@ -230,7 +229,7 @@ function HomeContent({ initialFrom, initialTo }: { initialFrom: string; initialT
   // Lọc và sắp xếp danh sách chuyến xe
   const filteredAndSortedTrips = (() => {
     const byRoute = liveTrips.filter(
-      (t) => matchesRouteSearch(t.from, searchedRoute.from) && matchesRouteSearch(t.to, searchedRoute.to) && t.date === departDate && t.availableSeats >= Number(ticketCount)
+      (t) => matchesRouteSearch(t.from, searchedRoute.from) && matchesRouteSearch(t.to, searchedRoute.to) && t.date === departDate && t.availableSeats > 0
     );
 
     const filtered = byRoute.filter((trip) => {
@@ -441,20 +440,6 @@ function HomeContent({ initialFrom, initialTo }: { initialFrom: string; initialT
               </div>
             )}
 
-            <div className={styles.inputBox}>
-              <span className={styles.inputLabel}>Số vé</span>
-              <select
-                value={ticketCount}
-                onChange={(e) => setTicketCount(e.target.value)}
-                className={styles.selectField}
-              >
-                {[1, 2, 3, 4, 5].map((num) => (
-                  <option key={num} value={num}>
-                    {num}
-                  </option>
-                ))}
-              </select>
-            </div>
           </div>
 
           <div className={styles.recentSection}>

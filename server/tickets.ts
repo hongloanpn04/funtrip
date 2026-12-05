@@ -86,7 +86,14 @@ export async function mutateTicket(user:User,body:Record<string,unknown>,custome
   else if(action==='pay') {if(old.trang_thai!=='Chờ thanh toán')throw new ApiError('Chỉ xác nhận vé đang chờ thanh toán.',409);await c.query("UPDATE public.ve SET trang_thai='Đã thanh toán' WHERE ma_ve=$1",[id]);log='Xác nhận thanh toán';}
   else if(action==='cancel') {
    if(old.trang_thai!=='Chờ thanh toán')throw new ApiError('Trạng thái vé không cho phép thao tác này.',409);
-   await c.query("UPDATE public.ve SET trang_thai='Đã hủy',ghi_chu=$2 WHERE ma_ve=$1",[id,text(v.note??'Khách hàng hủy vé',2000)]);log='Hủy vé';
+   const payment=(await c.query('SELECT ma_nhom FROM public.thanh_toan WHERE ma_ve=$1',[id])).rows[0];
+   const ids=payment?.ma_nhom?(await c.query('SELECT ma_ve FROM public.thanh_toan WHERE ma_nhom=$1 ORDER BY ma_ve',[payment.ma_nhom])).rows.map(p=>p.ma_ve):[id];
+   const members=(await c.query('SELECT * FROM public.ve WHERE ma_ve=ANY($1::text[]) ORDER BY ma_ve FOR UPDATE',[ids])).rows;
+   if(members.some(t=>t.trang_thai!=='Chờ thanh toán'||(customer&&t.ma_khach_hang!==user.id)))throw new ApiError('Nhóm vé đã thay đổi trạng thái. Vui lòng tải lại trước khi hủy.',409);
+   await c.query("UPDATE public.ve SET trang_thai='Đã hủy',ghi_chu=$2 WHERE ma_ve=ANY($1::text[])",[ids,text(v.note??'Khách hàng hủy vé',2000)]);
+   const others=ids.filter(other=>other!==id);
+   if(others.length)await c.query('INSERT INTO public.nhat_ky_ve(ma_ve,hanh_dong,ma_nguoi_thao_tac) SELECT unnest($1::text[]),$2,$3',[others,'Hủy thanh toán chung cùng vé '+id,user.id]);
+   log=ids.length>1?'Hủy toàn bộ vé trong lần thanh toán chung':'Hủy vé';
   } else if(action==='check-in') {
    if(old.trang_thai!=='Đã thanh toán')throw new ApiError('Vé chưa thanh toán, đã hủy hoặc đã được soát.',409);
    if(v.trip!==old.ma_chuyen)throw new ApiError('Vé thuộc chuyến khác.',409);

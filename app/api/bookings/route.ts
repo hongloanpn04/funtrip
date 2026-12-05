@@ -43,12 +43,13 @@ export async function POST(request: Request) {
         return Response.json({ code: 'SAME_DAY_BOOKING', message: 'Bạn đã có vé khởi hành trong ngày này. Bạn có muốn tiếp tục đặt vé?', conflicts }, { status: 409 });
       }
       const config = paymentConfig();
+      const groupReference='FT'+String(randomInt(100000000000,1000000000000));
       const tickets = [];
       for (let i=0; i<seats.length; i++) {
         const ticket = await mutateTicket(user, { action: 'create', voucher, expectedTotal: prices[i].total, ticket: { trip, seat: seats[i] } }, true, c);
         if(email) await c.query('UPDATE public.ve SET ghi_chu=$2 WHERE ma_ve=$1',[ticket.id,'Email liên hệ: '+email.slice(0,200)]);
         if (Number(ticket.price) <= 0) throw new ApiError('Vé không có số tiền cần thanh toán QR.');
-        await c.query('INSERT INTO public.thanh_toan(ma_ve,ma_thanh_toan,so_tien,ngan_hang,so_tai_khoan,ten_chu_tai_khoan) VALUES($1,$2,$3,$4,$5,$6)', [ticket.id,'FT'+String(randomInt(100000000000,1000000000000)),ticket.price,config.bank,config.account,config.name]);
+        await c.query('INSERT INTO public.thanh_toan(ma_ve,ma_thanh_toan,so_tien,ngan_hang,so_tai_khoan,ten_chu_tai_khoan,ma_nhom) VALUES($1,$2,$3,$4,$5,$6,$7)', [ticket.id,i===0?groupReference:'FT'+String(randomInt(100000000000,1000000000000)),ticket.price,config.bank,config.account,config.name,seats.length>1?groupReference:null]);
         tickets.push(ticket);
       }
       await c.query('COMMIT');
