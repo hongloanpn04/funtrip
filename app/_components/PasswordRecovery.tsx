@@ -1,13 +1,15 @@
 'use client';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import BrandLogo from './BrandLogo';
 import styles from './PasswordRecovery.module.css';
 
-type Step = 'email' | 'code' | 'password' | 'done';
-const titles: Record<Step, string> = { email: 'Quên mật khẩu', code: 'Xác nhận email', password: 'Đặt mật khẩu mới', done: 'Đã đặt lại mật khẩu' };
+type Step = 'email' | 'code' | 'password';
+const titles: Record<Step, string> = { email: 'Quên mật khẩu', code: 'Xác nhận email', password: 'Đặt mật khẩu mới' };
 
 export default function PasswordRecovery() {
+  const router = useRouter();
   const [configured, setConfigured] = useState<boolean>(), [configurationAttempt, setConfigurationAttempt] = useState(0);
   const [email, setEmail] = useState(''), [step, setStep] = useState<Step>('email'), [resetToken, setResetToken] = useState('');
   const [message, setMessage] = useState(''), [error, setError] = useState(''), [busy, setBusy] = useState(false);
@@ -32,6 +34,7 @@ export default function PasswordRecovery() {
     const action = configured === false ? 'manual' : !event || step === 'email' ? 'send' : step === 'code' ? 'verify' : 'confirm';
     if (action === 'confirm' && fields.password !== fields.confirmation) { setError('Mật khẩu nhập lại chưa khớp.'); return; }
     pending.current = true; setBusy(true); setError(''); setMessage('');
+    let redirected = false;
     try {
       const response = await fetch(action === 'manual' ? '/api/auth/reset' : '/api/auth/recovery', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...fields, email, action, ...(action === 'confirm' ? { resetToken } : {}) }) });
       const result = await response.json();
@@ -41,17 +44,15 @@ export default function PasswordRecovery() {
       }
       if (action === 'send') { setResetToken(''); setStep('code'); }
       else if (action === 'verify') { setResetToken(result.resetToken); setStep('password'); }
-      else if (action === 'confirm') { setResetToken(''); setStep('done'); setMessage(result.message); }
+      else if (action === 'confirm') { setResetToken(''); router.replace('/login'); redirected = true; }
       else setMessage(result.message);
     } catch (e) { setError(e instanceof Error ? e.message : 'Không thể kết nối máy chủ.'); }
-    finally { pending.current = false; setBusy(false); }
+    finally { if (!redirected) { pending.current = false; setBusy(false); } }
   }
 
   return <main className={'account-screen ' + styles.screen}><section className={'account-card ' + styles.card}>
     <Link className={'account-brand ' + styles.brand} href="/" aria-label="Funtrip — Trang chủ"><BrandLogo/></Link>
-    {step === 'done' && <span className={styles.completed} aria-hidden="true">✓</span>}
     <h1>{titles[step]}</h1>
-    {step !== 'done' && <>
       {step === 'code' && <>
         <p className={styles.description}>Nhập mã gồm 8 chữ số trong email để tiếp tục.</p>
         <div className={styles.email}><span>{email}</span><button type="button" disabled={busy} onClick={changeEmail}>Đổi email</button></div>
@@ -65,8 +66,7 @@ export default function PasswordRecovery() {
       </form>
       {configured === undefined && error && <button type="button" className={styles.textButton} onClick={() => { setError(''); setConfigurationAttempt(value => value + 1); }}>Tải lại</button>}
       {step !== 'email' && configured && <div className={styles.actions}><button type="button" disabled={busy} onClick={() => void submit()}>Gửi mã mới</button></div>}
-    </>}
     {message && <p role="status" className={styles.success}>{message}</p>}
-    <nav aria-label="Tài khoản"><Link className={step === 'done' ? 'account-button' : undefined} href={step === 'done' ? '/login' : '/'}>{step === 'done' ? 'Đăng nhập bằng mật khẩu mới' : 'Quay lại trang chủ'}</Link></nav>
+    <nav aria-label="Tài khoản"><Link href="/">Quay lại trang chủ</Link></nav>
   </section></main>;
 }
