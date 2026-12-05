@@ -7,8 +7,9 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useCatalogue, today } from './useCatalogue';
 import styles from "./page.module.css";
+import bannerImage from '../../public/images/funtrip/banner-4.png';
 
-const BANNER_IMAGE: string = "/images/funtrip/banner-4.png";
+const BANNER_IMAGE: string = bannerImage.src;
 
 const PROMOTION_PAGES = [
  [{id:'km1',title:'Đi chơi lễ đã có Funtrip — Đặt vé Funtrip ngay',image:'/images/funtrip/banner-9.png'},
@@ -305,7 +306,7 @@ export default function HomePage() {
         {loading && <p role="status">Đang tải lịch trình...</p>}
         <div className={styles.promoBanner}>
           {BANNER_IMAGE ? (
-            <Image width={1672} height={941} sizes="(max-width: 1160px) 100vw, 1120px" loading="eager" fetchPriority="high"
+            <Image width={bannerImage.width} height={bannerImage.height} sizes="(max-width: 1160px) 100vw, 1120px" loading="eager" fetchPriority="high"
               src={BANNER_IMAGE}
               alt="FunTrip - Đặt vé xe khách"
               className={styles.bannerFullImg}
