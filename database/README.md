@@ -37,13 +37,13 @@ Trong Đơn đặt vé, chọn Thanh toán QR cho vé chờ thanh toán. Mỗi v
 
 Chỉ coi tích hợp hoạt động thực tế sau khi đã cấu hình URL công khai, lưu webhook trên SePay và kiểm tra một giao dịch thật. Dữ liệu mô phỏng phải dùng môi trường và khóa riêng.
 
-Quên mật khẩu hỗ trợ gửi mã xác nhận qua Brevo khi đã cấu hình; vẫn có nút yêu cầu quản trị viên hỗ trợ. Khi chưa cấu hình dịch vụ gửi mail, trang giữ luồng hỗ trợ của quản trị viên.
+Quên mật khẩu hỗ trợ gửi mã xác nhận qua Brevo khi đã cấu hình. Khi chưa cấu hình dịch vụ gửi mail, trang giữ luồng hỗ trợ của quản trị viên.
 
 ## Đặt lại mật khẩu qua email, giữ nguyên ERD
 
 Trên Brevo, tạo và xác minh địa chỉ gửi trong Senders, Domains & Dedicated IPs; lấy **API key** trong SMTP & API → API Keys. Trên Render → funtrip → Environment, thêm `BREVO_API_KEY`, `BREVO_SENDER_EMAIL` (địa chỉ đã xác minh) và tùy chọn `BREVO_SENDER_NAME=Funtrip`, rồi lưu và triển khai lại. Không dùng SMTP key hoặc mật khẩu tài khoản Gmail. Tham khảo [API gửi email của Brevo](https://developers.brevo.com/docs/send-a-transactional-email).
 
-Trang Quên mật khẩu gồm ba màn hình: nhập email → xác nhận mã 8 chữ số → đặt mật khẩu mới. Chỉ mã hợp lệ được chuyển sang bước đặt mật khẩu. Mã có hiệu lực 2 phút, chỉ dùng một lần; gửi lại làm mã và quyền đặt mật khẩu cũ mất hiệu lực. Khách có thể gửi mã mới ngay, không phải chờ 60 giây; ứng dụng không giới hạn số lần gửi mã. Việc gửi thực tế phụ thuộc hạn mức và khả năng tiếp nhận của Brevo. Bước thử mã vẫn được bảo vệ ở mức 5 lần trong 15 phút theo email và IP. Nút Đã có mã cho phép nhập mã đã nhận mà không cần gửi lại. Đổi thành công sẽ thu hồi mọi phiên đăng nhập cũ. Không gửi mật khẩu qua email, không ghi mã vào log hay trả mã trong API.
+Trang Quên mật khẩu gồm ba màn hình: nhập email → xác nhận mã 8 chữ số → đặt mật khẩu mới. Chỉ mã hợp lệ được chuyển sang bước đặt mật khẩu. Mã có hiệu lực 2 phút, chỉ dùng một lần; gửi lại làm mã và quyền đặt mật khẩu cũ mất hiệu lực. Khách có thể gửi mã mới ngay, không phải chờ 60 giây; ứng dụng không giới hạn số lần gửi mã. Việc gửi thực tế phụ thuộc hạn mức và khả năng tiếp nhận của Brevo. Bước thử mã vẫn được bảo vệ ở mức 5 lần trong 15 phút theo email và IP. Đổi thành công sẽ thu hồi mọi phiên đăng nhập cũ. Không gửi mật khẩu qua email, không ghi mã vào log hay trả mã trong API.
 
 Không thêm bảng/cột hoặc sửa ERD cho chức năng này: mã được băm HMAC theo mật khẩu hiện tại và lưu trong `phien_dang_nhap` với tiền tố `reset:`. Xác nhận đúng mã sẽ đổi mã lấy một quyền đặt mật khẩu ngẫu nhiên dùng một lần, lưu với tiền tố `reset-proof:` và giữ nguyên hạn hết hiệu lực ban đầu; chuyển màn hình không bắt đầu lại 2 phút. Các hàng này không thể dùng để đăng nhập. Giới hạn thử mã dùng `thu_dang_nhap`, hỗ trợ thủ công dùng `yeu_cau_mat_khau` hiện có. Khi tài khoản bị khóa, đổi email hoặc đổi mật khẩu, mã/quyền cũ không còn dùng được. API không thông báo email có tồn tại hay không.
 
