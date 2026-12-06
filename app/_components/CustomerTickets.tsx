@@ -3,6 +3,8 @@ import Link from 'next/link';
 import TicketDownloadButton from './TicketDownloadButton';
 import PaidCancellationDialog from './PaidCancellationDialog';
 import {refundEligibility} from '@/lib/refund-policy';
+import CustomerExchangeDialog from './CustomerExchangeDialog';
+import {exchangeEligibility} from '@/lib/exchange-policy';
 import {useRef,useState} from 'react';
 import {useRouter} from 'next/navigation';
 import {useCustomerTickets,remainingSeconds,countdown,type CustomerTicket} from './useCustomerTickets';
@@ -13,6 +15,8 @@ function TicketCard({ticket,returnTicket,serverNow,onChanged}:{ticket:CustomerTi
  const router=useRouter(),pending=useRef(false);
  const [canceling,setCanceling]=useState(false),[error,setError]=useState('');
  const [cancelTicket,setCancelTicket]=useState<CustomerTicket>(),[notice,setNotice]=useState('');
+ const [exchangeTicket,setExchangeTicket]=useState<CustomerTicket>();
+ const notDeparted=(item:CustomerTicket)=>(!item.tripStatus||item.tripStatus==='Đã lên lịch')&&Date.parse(item.departure)>serverNow;
  const seconds=remainingSeconds(ticket,serverNow),waiting=ticket.status==='Chờ thanh toán',payable=waiting&&!!ticket.expiresAt&&seconds>0;
  const expired=ticket.expiredByTimeout,paid=[ticket,returnTicket].some(t=>t&&['Đã thanh toán','Đã lên xe'].includes(t.status));
  const label=returnTicket?(ticket.status==='Đã lên xe'&&returnTicket.status==='Đã lên xe'?'Đã hoàn thành':waiting?'Chờ thanh toán':ticket.status==='Đã hủy'&&returnTicket.status==='Đã hủy'?'Đã hủy':'Khứ hồi'):ticket.status;
@@ -39,11 +43,16 @@ function TicketCard({ticket,returnTicket,serverNow,onChanged}:{ticket:CustomerTi
    {payable?<div className={styles.payment}><div className={seconds<=60?styles.urgent:styles.timer}><span>Thanh toán trong</span><strong role="timer" aria-label={'Thời gian thanh toán còn lại vé '+ticket.id}>{countdown(seconds)}</strong></div><div className={styles.actions}><Link className={styles.primary} aria-disabled={canceling} onClick={event=>{if(pending.current)event.preventDefault();}} href={'/thanh-toan?tickets='+encodeURIComponent(ticket.id)}>Thanh toán</Link><button type="button" className={styles.cancel} disabled={canceling} onClick={()=>void cancelPayment()}>{canceling?'Đang hủy…':'Hủy thanh toán'}</button></div></div>:waiting?<p className={styles.expired}>{ticket.expiresAt?'Đã hết thời gian thanh toán. Đang cập nhật trạng thái hủy…':'Chưa có yêu cầu thanh toán.'}</p>:expired?<p className={styles.expired}>Đã hủy do hết thời gian thanh toán.</p>:paid?<div className={styles.actions}><TicketDownloadButton ticketId={ticket.id}/>{ticket.expiresAt&&<Link className={styles.secondary} href={'/thanh-toan?tickets='+encodeURIComponent(ticket.id)}>Xem vé</Link>}</div>:null}
   </div>
   {error&&<p role="alert" className={styles.expired}>{error}</p>}
-  {[ticket,...(returnTicket?[returnTicket]:[])].filter(item=>item.status==='Đã thanh toán'&&!item.refundStatus).map(item=>{
+  {[ticket,...(returnTicket?[returnTicket]:[])].filter(item=>item.status==='Đã thanh toán'&&!item.refundStatus&&notDeparted(item)).map(item=>{
     const eligibility=refundEligibility(item.status,!!item.refunded,item.departure,new Date(serverNow));
-    return <div key={item.id} className={styles.actions}><button type="button" className={styles.cancel} disabled={!eligibility.allowed||canceling} title={eligibility.reason??undefined} onClick={()=>setCancelTicket(item)}>{returnTicket?(item.id===ticket.id?'Hủy lượt đi':'Hủy lượt về'):'Hủy vé'}</button>{!eligibility.allowed&&<span className={styles.booked}>{eligibility.reason}</span>}</div>;
+    const canExchange=exchangeEligibility(item.status,!!item.refunded,item.departure,new Date(serverNow));
+    return <div key={item.id} className={styles.changeActions}><div className={styles.actions}>
+      <button type="button" className={styles.exchange} disabled={!canExchange.allowed||canceling} onClick={()=>setExchangeTicket(item)}>{returnTicket?(item.id===ticket.id?'Đổi lượt đi':'Đổi lượt về'):'Đổi chuyến/ghế'}</button>
+      <button type="button" className={styles.cancel} disabled={!eligibility.allowed||canceling} onClick={()=>setCancelTicket(item)}>{returnTicket?(item.id===ticket.id?'Hủy lượt đi':'Hủy lượt về'):'Hủy vé'}</button>
+    </div>{!eligibility.allowed&&<p className={styles.booked}>{item.refunded?'Vé đã hoàn tiền không được đổi/hủy.':'Đã quá hạn đổi/hủy vé — cần thực hiện trước giờ khởi hành ít nhất 12 tiếng.'}</p>}</div>;
   })}
   {cancelTicket&&<PaidCancellationDialog ticket={cancelTicket} onClose={()=>setCancelTicket(undefined)} onSaved={message=>{setNotice(message);onChanged();}}/>}
+  {exchangeTicket&&<CustomerExchangeDialog ticketId={exchangeTicket.id} onClose={()=>setExchangeTicket(undefined)} onSaved={message=>{setNotice(message);onChanged();}}/>}
   {notice&&<p role="status" className={styles.booked}>{notice}</p>}
  </article>;
 }

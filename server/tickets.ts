@@ -81,7 +81,7 @@ export async function mutateTicket(user:User,body:Record<string,unknown>,custome
  } else {
   id=text(v.id,30);const old=(await c.query('SELECT * FROM public.ve WHERE ma_ve=$1 FOR UPDATE',[id])).rows[0];
   if(!old)throw new ApiError('Vé không tồn tại.',404);
-  if(customer&&(old.ma_khach_hang!==user.id||action!=='cancel'))throw new ApiError('Bạn không có quyền thực hiện thao tác này.',403);
+  if(customer&&(old.ma_khach_hang!==user.id||!['cancel','exchange'].includes(action)))throw new ApiError('Bạn không có quyền thực hiện thao tác này.',403);
   if(action==='refund')throw new ApiError('Vui lòng mở Hoàn tiền bằng QR. Chỉ xác nhận đã hoàn sau khi ngân hàng báo giao dịch tiền ra.',409);
   if(action!=='note'&&(await c.query('SELECT 1 FROM public.hoan_tien WHERE ma_ve=$1 LIMIT 1',[id])).rowCount)throw new ApiError('Vé đã có yêu cầu hoàn tiền. Không đổi chuyến hoặc soát vé trong lúc xử lý hoàn.',409);
   log=action;
@@ -118,10 +118,17 @@ export async function mutateTicket(user:User,body:Record<string,unknown>,custome
    if(!['Đã lên lịch','Đang chạy'].includes(t.trang_thai))throw new ApiError('Chuyến đã kết thúc hoặc bị hủy.');
    await c.query("UPDATE public.ve SET trang_thai='Đã lên xe',thoi_diem_soat=now() WHERE ma_ve=$1",[id]);log='Xác nhận lên xe';
   } else if(action==='exchange') {
+   if(customer&&(old.trang_thai!=='Đã thanh toán'||old.da_hoan_tien))throw new ApiError('Chỉ đổi vé đã thanh toán, chưa lên xe và chưa hoàn tiền.',409);
    if(!['Đã thanh toán','Chờ thanh toán'].includes(old.trang_thai))throw new ApiError('Vé không được phép đổi.',409);
-   const originalTrip=(await c.query('SELECT gio_xuat_ben,clock_timestamp() AS server_now FROM public.chuyen_xe WHERE ma_chuyen=$1',[old.ma_chuyen])).rows[0];
+   const originalTrip=(await c.query('SELECT gio_xuat_ben,trang_thai,clock_timestamp() AS server_now FROM public.chuyen_xe WHERE ma_chuyen=$1',[old.ma_chuyen])).rows[0];
+   if(customer&&originalTrip?.trang_thai!=='Đã lên lịch')throw new ApiError('Chuyến đã khởi hành, hoàn thành hoặc bị hủy.',409);
    if(!originalTrip||new Date(originalTrip.gio_xuat_ben).getTime()-new Date(originalTrip.server_now).getTime()<REFUND_NOTICE_HOURS*3600000)throw new ApiError(`Chỉ hỗ trợ đổi chuyến hoặc ghế trước giờ khởi hành ít nhất ${REFUND_NOTICE_HOURS} tiếng. Vé đã quá hạn đổi.`,409);
    const trip=text(v.trip,20),seat=text(v.seat,10);if(trip===old.ma_chuyen&&seat===old.ma_ghe)throw new ApiError('Chọn chuyến hoặc ghế khác.');
+   if(customer){
+    const journeys=(await c.query('SELECT t.ma_chuyen,r.diem_di,r.diem_den,x.loai_xe FROM public.chuyen_xe t JOIN public.tuyen_duong r USING(ma_tuyen) JOIN public.phuong_tien x USING(ma_xe) WHERE t.ma_chuyen=ANY($1::text[])',[[old.ma_chuyen,trip]])).rows;
+    const before=journeys.find(item=>item.ma_chuyen===old.ma_chuyen),after=journeys.find(item=>item.ma_chuyen===trip),key=(value:string)=>value.normalize('NFC').trim().toLocaleLowerCase('vi');
+    if(!before||!after||key(before.diem_di)!==key(after.diem_di)||key(before.diem_den)!==key(after.diem_den)||key(before.loai_xe)!==key(after.loai_xe))throw new ApiError('Chỉ đổi sang chuyến cùng điểm đi, điểm đến và loại ghế.',409);
+   }
    const pass=(await c.query('SELECT ma_ve_luot_di FROM public.thanh_toan WHERE ma_ve=$1',[id])).rows[0];
    if(pass?.ma_ve_luot_di){
     const legs=(await c.query('SELECT v.ma_ve,v.ma_chuyen FROM public.ve v JOIN public.thanh_toan p ON p.ma_ve=v.ma_ve WHERE p.ma_ve_luot_di=$1',[pass.ma_ve_luot_di])).rows;
@@ -131,7 +138,7 @@ export async function mutateTicket(user:User,body:Record<string,unknown>,custome
    }
    // Keep the agreed ticket amount; the change is recorded for reconciliation.
    await quote(c,trip,seat);
-   await c.query('UPDATE public.ve SET ma_chuyen=$2,ma_ghe=$3 WHERE ma_ve=$1',[id,trip,seat]);log='Đổi từ '+old.ma_chuyen+' · ghế '+old.ma_ghe+' sang '+trip+' · ghế '+seat+' (giữ nguyên giá vé)';
+   await c.query('UPDATE public.ve SET ma_chuyen=$2,ma_ghe=$3 WHERE ma_ve=$1',[id,trip,seat]);log=(customer?'Khách hàng đổi từ ':'Đổi từ ')+old.ma_chuyen+' · ghế '+old.ma_ghe+' sang '+trip+' · ghế '+seat+' (giữ nguyên giá vé)';
   } else throw new ApiError('Thao tác vé không hợp lệ.');
  }
  await c.query('INSERT INTO public.nhat_ky_ve(ma_ve,hanh_dong,ma_nguoi_thao_tac) VALUES($1,$2,$3)',[id,log,user.id]);

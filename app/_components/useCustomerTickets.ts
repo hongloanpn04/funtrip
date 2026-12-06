@@ -1,7 +1,7 @@
 'use client';
 import {useCallback,useEffect,useState} from 'react';
 import {useRouter} from 'next/navigation';
-export type CustomerTicket={id:string;passIds?:string[];name:string;trip:string;seat:string;price:number;status:string;booked:string;departure:string;from:string;to:string;createdAt:string|null;expiresAt:string|null;expiredByTimeout:boolean;refunded?:boolean;refundStatus?:string|null};
+export type CustomerTicket={id:string;passIds?:string[];name:string;trip:string;seat:string;price:number;status:string;booked:string;departure:string;tripStatus?:string;from:string;to:string;createdAt:string|null;expiresAt:string|null;expiredByTimeout:boolean;refunded?:boolean;refundStatus?:string|null};
 type Snapshot={tickets:CustomerTicket[];serverTime:string;receivedAt:number};
 export function useCustomerTickets(required=false){
  const router=useRouter();

@@ -193,6 +193,7 @@
 .ft-row-actions { display: flex; justify-content: flex-end; gap: 8px; }
 .ft-row-actions button { border: 1px solid var(--ft-border); background: #fff; color: var(--ft-ink); padding: 5px 12px; border-radius: 6px; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
 .ft-row-actions button.danger { color: #dc2626; border-color: #fecaca; }
+.ft-row-actions button:disabled { opacity: .45; cursor: default; pointer-events: none; }
 
 .ft-empty { text-align: center; padding: 48px 0 !important; color: var(--ft-muted); }
 .ft-table-footer { display: flex; align-items: center; justify-content: space-between; margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--ft-border); font-size: 12px; color: var(--ft-muted); }

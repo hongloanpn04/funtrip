@@ -21,6 +21,7 @@
     "test:booking-warning": "node scripts/test-booking-warning.mjs",
     "test:route-delete": "node scripts/test-route-delete.mjs",
     "test:refunds": "node scripts/test-refunds.mjs",
+    "test:customer-exchange": "node scripts/test-customer-exchange.mjs",
     "test:password-email": "node scripts/test-password-email.mjs"
   },
   "dependencies": {

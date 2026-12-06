@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect,useState } from 'react';
 import Image from 'next/image';
 import { Heading, InlineForm, Modal, Status, Table } from '../_components/ui';
 import { dateTime, money, routeName, statuses, type Ticket } from '../_lib/data';
@@ -13,6 +13,7 @@ import CustomerContactFields from './CustomerContactFields';
 import PaidCancellationDialog from '@/app/_components/PaidCancellationDialog';
 import {refundEligibility} from '@/lib/refund-policy';
 import {journeyTime} from '@/lib/round-trip';
+import {exchangeEligibility} from '@/lib/exchange-policy';
 
 const bookingCalendar = new Intl.DateTimeFormat('sv-SE', {
   dateStyle: 'short',
@@ -24,6 +25,8 @@ function bookingDate(value?: string) {
 }
 
 export default function OrdersPage() {
+  const [now,setNow]=useState(()=>Date.now());
+  useEffect(()=>{const timer=setInterval(()=>setNow(Date.now()),1000);return()=>clearInterval(timer);},[]);
   const { accounts, operations, tickets, logs, saveTicket, busy, refresh } = useAdmin();
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState('');
@@ -162,6 +165,8 @@ export default function OrdersPage() {
       <Table paginate headers={['Mã vé', 'Hành khách', 'Tuyến / Chuyến', 'Ngày đặt', 'Ngày đi', 'Ghế', 'Tổng tiền', 'Trạng thái', 'Thao tác']} empty={!rows.length}>
         {rows.map((ticket) => {
           const trip = tripOf(ticket);
+          const notDeparted=trip?.status==='Đã lên lịch'&&journeyTime(trip.depart)>now;
+          const changeAllowed=trip?exchangeEligibility(ticket.status==='Chờ thanh toán'?'Đã thanh toán':ticket.status,!!ticket.refunded,new Date(journeyTime(trip.depart)),new Date(now)).allowed:false;
           return <tr key={ticket.id}>
             <td className="ft-id">{ticket.id}</td><td>{ticket.name}<small className="ft-secondary">{ticket.phone}</small></td>
             <td>{routeName(operations, trip?.route ?? '—')}<small className="ft-secondary">{ticket.trip}</small></td>
@@ -171,9 +176,10 @@ export default function OrdersPage() {
               <button onClick={() => openModal('Chi tiết vé', ticket)}>Chi tiết</button>
               {ticket.status === 'Chờ thanh toán' && <button onClick={() => setPaymentTicket(ticket)}>Thanh toán QR</button>}
               {ticket.status === 'Chờ thanh toán' && <button onClick={() => openModal('Xác nhận thanh toán', ticket)}>Xác nhận thanh toán</button>}
-              {!ticket.refundStatus && ['Đã thanh toán', 'Chờ thanh toán'].includes(ticket.status) && <button onClick={() => openModal('Đổi chuyến / ghế', ticket)}>Đổi chuyến / ghế</button>}
-              {ticket.status === 'Chờ thanh toán' && <button className="danger" onClick={() => openModal('Hủy vé', ticket)}>Hủy vé</button>}
-              {ticket.status==='Đã thanh toán'&&!ticket.refundStatus&&(()=>{const eligibility=trip?refundEligibility(ticket.status,!!ticket.refunded,new Date(journeyTime(trip.depart)),new Date()):undefined;return <button className="danger" disabled={busy||!eligibility?.allowed} title={eligibility?.reason??undefined} onClick={()=>setCancelPaidTicket(ticket)}>Hủy vé</button>;})()}
+              {notDeparted&&!ticket.refundStatus && ['Đã thanh toán', 'Chờ thanh toán'].includes(ticket.status) && <button disabled={busy||!changeAllowed} style={!changeAllowed?{opacity:.45,cursor:'default'}:undefined} onClick={() => openModal('Đổi chuyến / ghế', ticket)}>Đổi chuyến / ghế</button>}
+              {notDeparted&&ticket.status === 'Chờ thanh toán' && <button className="danger" onClick={() => openModal('Hủy vé', ticket)}>Hủy vé</button>}
+              {notDeparted&&ticket.status==='Đã thanh toán'&&!ticket.refundStatus&&(()=>{const eligibility=trip?refundEligibility(ticket.status,!!ticket.refunded,new Date(journeyTime(trip.depart)),new Date(now)):undefined;return <button className="danger" disabled={busy||!eligibility?.allowed} style={!eligibility?.allowed?{opacity:.45,cursor:'default'}:undefined} onClick={()=>setCancelPaidTicket(ticket)}>Hủy vé</button>;})()}
+              {notDeparted&&ticket.status==='Đã thanh toán'&&!ticket.refundStatus&&!changeAllowed&&<small className="ft-secondary">Đã quá hạn đổi/hủy vé — cần thực hiện trước giờ khởi hành ít nhất 12 tiếng.</small>}
               {(ticket.status === 'Đã thanh toán' || ticket.refundStatus) && <button className="danger" onClick={() => setRefundTicket(ticket)}>{ticket.refundStatus ? 'Xem hoàn tiền' : 'Hoàn tiền'}</button>}
             </div></td>
           </tr>;

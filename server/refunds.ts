@@ -32,9 +32,10 @@ export async function createRefund(actor: string, body: Record<string, unknown>,
   try {
     await client.query('BEGIN');
     await client.query('LOCK TABLE public.ve IN SHARE ROW EXCLUSIVE MODE');
-    const ticket = (await client.query('SELECT v.*,c.gio_xuat_ben AS departure,clock_timestamp() AS server_now FROM public.ve v JOIN public.chuyen_xe c ON c.ma_chuyen=v.ma_chuyen WHERE v.ma_ve=$1 FOR UPDATE OF v', [ticketId])).rows[0];
+    const ticket = (await client.query('SELECT v.*,c.gio_xuat_ben AS departure,c.trang_thai AS trip_status,clock_timestamp() AS server_now FROM public.ve v JOIN public.chuyen_xe c ON c.ma_chuyen=v.ma_chuyen WHERE v.ma_ve=$1 FOR UPDATE OF v', [ticketId])).rows[0];
     if (!ticket) throw new ApiError('Không tìm thấy vé.', 404);
     if(options.ownerId&&ticket.ma_khach_hang!==options.ownerId)throw new ApiError('Bạn không có quyền hủy vé này.',403);
+    if(options.cancelPaid&&ticket.trang_thai!=='Đã hủy'&&ticket.trip_status!=='Đã lên lịch')throw new ApiError('Không thể hủy vé của chuyến đã khởi hành, hoàn thành hoặc bị hủy.',409);
     const previous = (await client.query('SELECT * FROM public.hoan_tien WHERE ma_ve=$1', [ticketId])).rows[0];
     if (previous) {
       if (previous.ngan_hang_nhan !== bank.bin || previous.so_tai_khoan_nhan !== accountNumber || previous.ten_nguoi_nhan !== accountName || previous.ly_do !== reason) throw new ApiError('Vé đã có yêu cầu hoàn tiền. Mở yêu cầu hiện có để kiểm tra, không tạo thêm lệnh chuyển.', 409);
