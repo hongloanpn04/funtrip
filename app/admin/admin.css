@@ -157,7 +157,24 @@
 .ft-tabs { display: flex; gap: 6px; border-bottom: 1px solid var(--ft-border); margin-bottom: 18px; }
 
 .ft-notice { display: flex; align-items: center; gap: 10px; background: #e8f0ff; border: 1px solid #a9c5fc; color: var(--ft-blue-dark); padding: 10px 14px; border-radius: 8px; font-size: 13px; font-weight: 600; margin-bottom: 18px; }
-.ft-check-in-result { justify-content: center; text-align: center; }
+.ft-check-in-result {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-height: 72px;
+  box-sizing: border-box;
+  margin: 16px 0;
+  padding: 18px 20px;
+  border: 1px solid #bbf7d0;
+  border-radius: 12px;
+  background: #f0fdf4;
+  color: #166534;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.6;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
 .ft-notice button { margin-left: auto; border: 0; background: transparent; font-size: 18px; cursor: pointer; }
 
 .ft-table-wrap { overflow-x: auto; }
