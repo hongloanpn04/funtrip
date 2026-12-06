@@ -20,11 +20,15 @@ export async function customerExchangeOptions(user:User,id:string){
     if(!eligibility.allowed)throw new ApiError(eligibility.reason!,409);
     if(ticket.refund_pending)throw new ApiError('Vé đang xử lý hoàn tiền, không thể đổi.',409);
     if(ticket.trip_status!=='Đã lên lịch')throw new ApiError('Chuyến đã khởi hành, hoàn thành hoặc bị hủy.',409);
-    const candidates=(await c.query(`SELECT t.ma_chuyen AS id,t.gio_xuat_ben AS departure,t.gio_den_du_kien AS arrival,x.loai_xe AS type,x.bien_so AS plate,x.so_cho AS capacity,x.so_tang AS floors
+    const candidates=(await c.query(`SELECT t.ma_chuyen AS id,t.gio_xuat_ben AS departure,t.gio_den_du_kien AS arrival,r.diem_di AS "from",r.diem_den AS "to",x.loai_xe AS type,x.bien_so AS plate,x.so_cho AS capacity,x.so_tang AS floors
       FROM public.chuyen_xe t JOIN public.tuyen_duong r USING(ma_tuyen) JOIN public.phuong_tien x USING(ma_xe)
       WHERE t.trang_thai='Đã lên lịch' AND t.gio_xuat_ben>clock_timestamp() AND r.trang_thai='Đang hoạt động' AND x.trang_thai='Sẵn sàng'
-        AND lower(btrim(r.diem_di))=lower(btrim($1)) AND lower(btrim(r.diem_den))=lower(btrim($2)) AND lower(btrim(x.loai_xe))=lower(btrim($3))
-      ORDER BY t.gio_xuat_ben,t.ma_chuyen`,[ticket.from,ticket.to,ticket.type])).rows;
+        AND EXISTS(SELECT 1 FROM public.gia_co_so g JOIN public.tuyen_duong priced ON priced.ma_tuyen=g.ma_tuyen
+          WHERE g.loai_xe=x.loai_xe AND (
+            (lower(btrim(priced.diem_di))=lower(btrim(r.diem_di)) AND lower(btrim(priced.diem_den))=lower(btrim(r.diem_den))) OR
+            (lower(btrim(priced.diem_di))=lower(btrim(r.diem_den)) AND lower(btrim(priced.diem_den))=lower(btrim(r.diem_di)))
+          ))
+      ORDER BY t.gio_xuat_ben,t.ma_chuyen`)).rows;
     const occupied=(await c.query("SELECT ma_chuyen AS trip,ma_ghe AS seat FROM public.ve WHERE ma_chuyen=ANY($1::text[]) AND ma_ve<>$2 AND trang_thai<>'Đã hủy'",[candidates.map(t=>t.id),id])).rows;
     const pair=(await c.query('SELECT ma_ve_luot_di FROM public.thanh_toan WHERE ma_ve=$1',[id])).rows[0]?.ma_ve_luot_di;
     const legs=pair?(await c.query('SELECT v.ma_ve AS id,v.ma_chuyen AS trip FROM public.ve v JOIN public.thanh_toan p ON p.ma_ve=v.ma_ve WHERE p.ma_ve_luot_di=$1',[pair])).rows:[];

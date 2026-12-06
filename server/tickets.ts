@@ -124,11 +124,6 @@ export async function mutateTicket(user:User,body:Record<string,unknown>,custome
    if(customer&&originalTrip?.trang_thai!=='Đã lên lịch')throw new ApiError('Chuyến đã khởi hành, hoàn thành hoặc bị hủy.',409);
    if(!originalTrip||new Date(originalTrip.gio_xuat_ben).getTime()-new Date(originalTrip.server_now).getTime()<REFUND_NOTICE_HOURS*3600000)throw new ApiError(`Chỉ hỗ trợ đổi chuyến hoặc ghế trước giờ khởi hành ít nhất ${REFUND_NOTICE_HOURS} tiếng. Vé đã quá hạn đổi.`,409);
    const trip=text(v.trip,20),seat=text(v.seat,10);if(trip===old.ma_chuyen&&seat===old.ma_ghe)throw new ApiError('Chọn chuyến hoặc ghế khác.');
-   if(customer){
-    const journeys=(await c.query('SELECT t.ma_chuyen,r.diem_di,r.diem_den,x.loai_xe FROM public.chuyen_xe t JOIN public.tuyen_duong r USING(ma_tuyen) JOIN public.phuong_tien x USING(ma_xe) WHERE t.ma_chuyen=ANY($1::text[])',[[old.ma_chuyen,trip]])).rows;
-    const before=journeys.find(item=>item.ma_chuyen===old.ma_chuyen),after=journeys.find(item=>item.ma_chuyen===trip),key=(value:string)=>value.normalize('NFC').trim().toLocaleLowerCase('vi');
-    if(!before||!after||key(before.diem_di)!==key(after.diem_di)||key(before.diem_den)!==key(after.diem_den)||key(before.loai_xe)!==key(after.loai_xe))throw new ApiError('Chỉ đổi sang chuyến cùng điểm đi, điểm đến và loại ghế.',409);
-   }
    const pass=(await c.query('SELECT ma_ve_luot_di FROM public.thanh_toan WHERE ma_ve=$1',[id])).rows[0];
    if(pass?.ma_ve_luot_di){
     const legs=(await c.query('SELECT v.ma_ve,v.ma_chuyen FROM public.ve v JOIN public.thanh_toan p ON p.ma_ve=v.ma_ve WHERE p.ma_ve_luot_di=$1',[pass.ma_ve_luot_di])).rows;
