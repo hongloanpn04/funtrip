@@ -276,6 +276,8 @@
 .ft-refund-facts dd { margin: 0; text-align: right; overflow-wrap: anywhere; color: #16396b; }
 .ft-refund-help { color: #536985; font-size: 13px; }
 .ft-dialog:has(.ft-refund-card) { width: min(540px,calc(100% - 24px)); padding: 20px; max-height: calc(100dvh - 24px); }
+.ft-dialog:has(.ft-refund-card) { scrollbar-width: none; }
+.ft-dialog:has(.ft-refund-card)::-webkit-scrollbar { display: none; width: 0; height: 0; }
 .ft-details { display: grid; grid-template-columns: max-content 1fr; gap: 8px 18px; margin-top: 16px; }
 .ft-details dt { color: var(--ft-muted); }
 .ft-details dd { font-weight: 600; }
