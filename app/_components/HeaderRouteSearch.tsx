@@ -36,7 +36,7 @@ export default function HeaderRouteSearch() {
     if (route) { setFrom(origin); setTo(destination); }
     close(); router.push('/lich-trinh?' + new URLSearchParams({ from: origin, to: destination }));
   }
-  const matches = routes.filter(route => matchesRouteSearch(route.from, from) && matchesRouteSearch(route.to, to));
+  const matches = routes.filter(route => matchesRouteSearch(route.from, from) && matchesRouteSearch(route.to, to)).slice(0,3);
   return <div ref={root} className={styles.search} onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget as Node)) close(); }}
     onKeyDown={event => { if (event.key==='Escape') { event.stopPropagation(); close(); } }}>
     <form role="search" aria-label="Tìm tuyến xe" className={styles.form} onSubmit={event => search(event)}>

@@ -14,6 +14,7 @@ export async function GET(request: Request) {
       GROUP BY lower(btrim(r.diem_di)),lower(btrim(r.diem_den))
       ORDER BY count DESC,max(coalesce(v.thoi_diem_soat,c.gio_xuat_ben)) DESC,
         min(btrim(r.diem_di)),min(btrim(r.diem_den))
+      LIMIT 3
       `, [user.id]);
     return Response.json({ routes: rows }, { headers: { 'Cache-Control': 'private, no-store' } });
   } catch (error) { return errorResponse(error); }
