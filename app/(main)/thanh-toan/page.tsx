@@ -119,15 +119,6 @@ function PaymentContent() {
              GIAO DIỆN VÉ ĐIỆN TỬ SAU KHI THANH TOÁN THÀNH CÔNG
              ============================================================= */
           <div className={styles.ticketSuccessWrapper}>
-            <div className={styles.successHeaderBox}>
-              <div className={styles.successIcon}>✓</div>
-              <h2>Thanh toán thành công! Vé của bạn đã được xuất</h2>
-              <p>
-                Đã thanh toán {passes.length} vé{roundTrip?' khứ hồi':''} · {grandTotal.toLocaleString('vi-VN')}đ. {roundTrip?'Mỗi vé dùng một QR cho cả lượt đi và lượt về.':'Mỗi vé có mã QR riêng để soát vé.'}
-              </p>
-              {payment.emailStatus&&<p role="status">{payment.emailStatus==='sent'?`Vé điện tử đã được gửi tới ${email}.`:payment.emailStatus==='pending'?'Vé điện tử đang chờ gửi qua email.':'Chưa gửi được vé do thiếu email nhận hợp lệ.'}</p>}
-            </div>
-
             {passes.map(pass=>{
              const issued=selectedTickets.find(t=>t.id===pass[0])!,returnTicket=pass[1]?selectedTickets.find(t=>t.id===pass[1]):undefined;
              const bookingCode=issued.id,seatList=[issued.seat],grandTotal=Number(issued.price)+Number(returnTicket?.price??0),fullName=issued.name,phone=issued.phone;
@@ -223,13 +214,6 @@ function PaymentContent() {
                 </div>
 
                 <div className={styles.eTicketActions}>
-                  <button
-                    type="button"
-                    onClick={() => window.print()}
-                    className={styles.printBtn}
-                  >
-                    In vé / Lưu PDF
-                  </button>
                   <Link href="/ve-cua-toi" className={styles.homeBackBtn}>
                     Vé của tôi
                   </Link>

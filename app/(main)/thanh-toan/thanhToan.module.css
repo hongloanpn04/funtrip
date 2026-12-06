@@ -217,37 +217,6 @@
   margin: 0 auto;
 }
 
-.successHeaderBox {
-  text-align: center;
-  margin-bottom: 24px;
-}
-
-.successIcon {
-  width: 56px;
-  height: 56px;
-  border-radius: 50%;
-  background-color: #dcfce7;
-  color: #15803d;
-  font-size: 28px;
-  font-weight: 900;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin: 0 auto 12px;
-}
-
-.successHeaderBox h2 {
-  font-size: 22px;
-  font-weight: 800;
-  color: #0f2964;
-  margin: 0 0 6px;
-}
-
-.successHeaderBox p {
-  font-size: 14px;
-  color: #475569;
-}
-
 .eTicketCard {
   background-color: #ffffff;
   border: 1.5px solid #bfdbfe;
@@ -399,17 +368,6 @@
   display: flex;
   align-items: center;
   gap: 12px;
-}
-
-.printBtn {
-  background-color: #ffffff;
-  border: 1px solid #1d56b8;
-  color: #1d56b8;
-  border-radius: 999px;
-  padding: 10px 20px;
-  font-size: 13.5px;
-  font-weight: 700;
-  cursor: pointer;
 }
 
 .homeBackBtn {
