@@ -1,6 +1,8 @@
 'use client';
 import {useCallback,useEffect,useRef,useState,type FormEvent} from 'react';
 import {journeyTime,vietnamDateAt} from '@/lib/round-trip';
+import {todayInVietnam} from '@/lib/dates';
+import AvailableDatePicker from './AvailableDatePicker';
 import styles from './CustomerExchangeDialog.module.css';
 
 type TripOption={id:string;departure:string;arrival:string;type:string;plate:string;seats:string[]};
@@ -35,7 +37,7 @@ export default function CustomerExchangeDialog({ticketId,onClose,onSaved}:{ticke
     {options&&<form onSubmit={submit}>
       <p className={styles.summary}>{options.ticket.from} → {options.ticket.to}<br/>Chuyến hiện tại: {options.ticket.trip} · Ghế {options.ticket.seat}<br/>Giá đã thanh toán: <strong>{options.ticket.price.toLocaleString('vi-VN')}đ</strong></p>
       <fieldset disabled={busy||loading}>
-        <label>Ngày đi mới<select name="day" required disabled={!days.length||busy||loading} value={day} onChange={event=>{setDay(event.target.value);setTripId('');setSeat('');}}><option value="">Chọn ngày có chuyến đang mở</option>{days.map(value=><option key={value} value={value}>{value.split('-').reverse().join('/')}</option>)}</select></label>
+        <div><span className={styles.dateLabel}>Ngày đi mới</span><AvailableDatePicker label="Ngày đi mới" value={day} availableDates={days} minDate={todayInVietnam()} disabled={busy||loading} inline onChange={value=>{setDay(value);setTripId('');setSeat('');}}/></div>
         <label>Chuyến xe<select name="trip" required value={tripId} onChange={event=>{setTripId(event.target.value);setSeat('');}}><option value="">Chọn chuyến xe</option>{trips.map(trip=><option key={trip.id} value={trip.id}>{trip.id} · {dateTime(trip.departure)} · {trip.type} · {trip.seats.length} ghế có thể chọn</option>)}</select></label>
         {!trips.length&&<p role="status">Không có chuyến cùng tuyến và loại ghế phù hợp ngày này. Vui lòng chọn ngày khác.</p>}
         <label>Ghế mới<select name="seat" required disabled={!selected||busy||loading} value={seat} onChange={event=>setSeat(event.target.value)}><option value="">Chọn ghế còn trống</option>{selected?.seats.map(code=><option key={code} value={code} disabled={options.ticket.trip===tripId&&options.ticket.seat===code}>{code}{options.ticket.trip===tripId&&options.ticket.seat===code?' · Ghế hiện tại':''}</option>)}</select></label>

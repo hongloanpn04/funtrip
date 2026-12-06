@@ -183,6 +183,7 @@
   color: #64748b;
   margin-top: 2px;
 }
+.searchError { color: #be123c; font-size: 14px; margin: 12px 0 0; }
 
 .swapButton {
   position: absolute;

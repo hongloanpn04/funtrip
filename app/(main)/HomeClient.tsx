@@ -8,6 +8,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { matchesRouteSearch } from '@/lib/route-search';
 import { journeyArrival, journeyTime, vietnamDateAt, sameRoundTripSeatType } from '@/lib/round-trip';
 import { useCatalogue, today } from './useCatalogue';
+import AvailableDatePicker from '../_components/AvailableDatePicker';
 import styles from "./page.module.css";
 import bannerImage from '../../public/images/funtrip/banner-4.png';
 import daNangImage from '../../public/images/funtrip/da-nang.png';
@@ -130,6 +131,12 @@ function HomeContent({ initialFrom, initialTo }: { initialFrom: string; initialT
   const availableQuantity=Math.max(0,...quantityTrips.map(t=>outbound?Math.min(outbound.availableSeats,t.availableSeats):t.availableSeats));
   const ticketCount=Math.min(requestedTicketCount,Math.max(1,availableQuantity));
   const minimumDate = today();
+  const departureChoices=liveTrips.filter(t=>matchesRouteSearch(t.from,fromStation)&&matchesRouteSearch(t.to,toStation)&&t.availableSeats>=ticketCount&&t.date>=minimumDate);
+  const availableDepartDates=[...new Set(departureChoices.map(t=>t.date))];
+  const outboundChoices=outbound?[outbound]:departureChoices.filter(t=>t.date===departDate);
+  const returnChoices=liveTrips.filter(t=>t.date>=minimumDate&&t.availableSeats>=ticketCount&&outboundChoices.some(out=>t.from===out.to&&t.to===out.from&&journeyTime(t.departAt)>out.arriveAt&&sameRoundTripSeatType({type:out.busLabel},{type:t.busLabel})));
+  const availableReturnDates=[...new Set(returnChoices.map(t=>t.date))];
+  const [searchError,setSearchError]=useState('');
   const [promoPage, setPromoPage] = useState(0);
 
   // Trạng thái hiển thị khu vực kết quả sau khi bấm "Tìm chuyến xe"
@@ -174,6 +181,7 @@ function HomeContent({ initialFrom, initialTo }: { initialFrom: string; initialT
   const handleSwap = () => {
     setFromStation(toStation);
     setToStation(fromStation);
+    setOutboundId('');setSearchError('');
   };
 
   const scrollToResults = () => {
@@ -187,11 +195,12 @@ function HomeContent({ initialFrom, initialTo }: { initialFrom: string; initialT
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!departDate || departDate < today()) { setDepartDate(today()); return; }
+    if (!availableDepartDates.includes(departDate)) { setSearchError('Vui lòng chọn ngày đi có chuyến đang mở và còn đủ ghế.'); return; }
+    if(tripType==='roundtrip'&&!availableReturnDates.includes(effectiveReturnDate)){setSearchError('Vui lòng chọn ngày về có chuyến phù hợp sau khi lượt đi đến nơi.');return;}
+    setSearchError('');
     setSearchedRoute({ from: fromStation, to: toStation });
     setShowResults(true);
     setExpandedCardTab(null);
-    setOutboundId('');
 
     const [y, m, d] = departDate.split("-");
     const formattedLabel = `${d}/${m}/${y}`;
@@ -219,6 +228,7 @@ function HomeContent({ initialFrom, initialTo }: { initialFrom: string; initialT
   };
 
   const handleSelectPopularRoute = (from: string, to: string) => {
+    setOutboundId('');setSearchError('');
     setFromStation(from);
     setToStation(to);
     setSearchedRoute({ from, to });
@@ -380,7 +390,7 @@ function HomeContent({ initialFrom, initialTo }: { initialFrom: string; initialT
                 <span className={styles.inputLabel}>Điểm đi</span>
                 <select
                   value={fromStation}
-                  onChange={(e) => setFromStation(e.target.value)}
+                  onChange={(e) => {setFromStation(e.target.value);setOutboundId('');setSearchError('');}}
                   className={styles.selectField}
                 >
                   <option value="">Tất cả bến xe</option>
@@ -406,7 +416,7 @@ function HomeContent({ initialFrom, initialTo }: { initialFrom: string; initialT
                 <span className={styles.inputLabel}>Điểm đến</span>
                 <select
                   value={toStation}
-                  onChange={(e) => setToStation(e.target.value)}
+                  onChange={(e) => {setToStation(e.target.value);setOutboundId('');setSearchError('');}}
                   className={styles.selectField}
                 >
                   <option value="">Tất cả bến xe</option>
@@ -422,36 +432,18 @@ function HomeContent({ initialFrom, initialTo }: { initialFrom: string; initialT
 
             <div className={styles.inputBox}>
               <span className={styles.inputLabel}>Ngày đi</span>
-              <input
-                type="date"
-                aria-label="Ngày đi"
-                required
-                min={minimumDate}
-                value={departDate}
-                onChange={(e) => setDepartDate(e.target.value)}
-                onBlur={(e) => { if (e.target.value && e.target.value < today()) setDepartDate(today()); }}
-                className={styles.dateInput}
-              />
+              <AvailableDatePicker label="Ngày đi" value={departDate} availableDates={availableDepartDates} minDate={minimumDate} disabled={loading} onChange={value=>{setDepartDate(value);setOutboundId('');setSearchError('');}}/>
               <span className={styles.dayOfWeekText}>
-                {getVietnameseDayOfWeek(departDate)}
+                {availableDepartDates.includes(departDate)?getVietnameseDayOfWeek(departDate):''}
               </span>
             </div>
 
             {tripType === "roundtrip" && (
               <div className={styles.inputBox}>
                 <span className={styles.inputLabel}>Ngày về</span>
-                <input
-                  type="date"
-                  aria-label="Ngày về"
-                  required
-                  min={earliestReturn > minimumDate ? earliestReturn : minimumDate}
-                  value={effectiveReturnDate}
-                  onChange={(e) => setReturnDate(e.target.value)}
-                  onBlur={(e) => { const earliest = earliestReturn > today() ? earliestReturn : today(); if (e.target.value && e.target.value < earliest) setReturnDate(earliest); }}
-                  className={styles.dateInput}
-                />
+                <AvailableDatePicker label="Ngày về" value={effectiveReturnDate} availableDates={availableReturnDates} minDate={earliestReturn>minimumDate?earliestReturn:minimumDate} disabled={loading} onChange={value=>{setReturnDate(value);setSearchError('');}}/>
                 <span className={styles.dayOfWeekText}>
-                  {getVietnameseDayOfWeek(effectiveReturnDate)}
+                  {availableReturnDates.includes(effectiveReturnDate)?getVietnameseDayOfWeek(effectiveReturnDate):''}
                 </span>
               </div>
             )}
@@ -466,10 +458,11 @@ function HomeContent({ initialFrom, initialTo }: { initialFrom: string; initialT
 
           </div>
 
+          {searchError&&<p role="alert" className={styles.searchError}>{searchError}</p>}
           <div className={styles.recentSection}>
             <div className={styles.recentTitle}>Tìm kiếm gần đây</div>
             <div className={styles.recentList}>
-              {recentSearches.filter(item => item.date >= minimumDate).map((item, idx) => (
+              {recentSearches.filter(item => item.date >= minimumDate&&liveTrips.some(trip=>trip.date===item.date&&matchesRouteSearch(trip.from,item.from)&&matchesRouteSearch(trip.to,item.to)&&trip.availableSeats>=ticketCount)).map((item, idx) => (
                 <button
                   key={idx}
                   type="button"
@@ -477,6 +470,7 @@ function HomeContent({ initialFrom, initialTo }: { initialFrom: string; initialT
                     setFromStation(item.from);
                     setToStation(item.to);
                     setDepartDate(item.date);
+                    setOutboundId('');setSearchError('');
                     setSearchedRoute({ from: item.from, to: item.to });
                     setShowResults(true);
                     scrollToResults();
