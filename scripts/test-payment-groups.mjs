@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {randomInt,randomUUID,createHmac} from 'node:crypto';
-import {readFile} from 'node:fs/promises';
+import {readFile,writeFile,mkdir} from 'node:fs/promises';
+import path from 'node:path';
 import {setTimeout as delay} from 'node:timers/promises';
 const require=createRequire(import.meta.url);require('@next/env').loadEnvConfig(process.cwd());
 const base=process.env.TEST_BASE_URL??'http://localhost:3100';
@@ -17,8 +18,8 @@ async function api(path,body,cookie=cookies[0],status=200){
  const data=await r.json();assert.equal(r.status,status,path+': '+JSON.stringify(data));return {data,cookie:r.headers.get('set-cookie')?.split(';')[0]};
 }
 async function book(seats){
- const q=(await api('/api/bookings',{action:'quote',trip:tag,seats})).data;
- const booked=(await api('/api/bookings',{action:'book',trip:tag,seats,expectedTotal:q.total,acknowledgedTickets:ids},cookies[0],201)).data.tickets;
+ const q=(await api('/api/bookings',{action:'quote',quantity:seats.length,trip:tag,seats})).data;
+ const booked=(await api('/api/bookings',{action:'book',quantity:seats.length,trip:tag,seats,expectedTotal:q.total,acknowledgedTickets:ids},cookies[0],201)).data.tickets;
  ids.push(...booked.map(t=>t.id));return booked;
 }
 let event=BigInt(Date.now())*100n;
@@ -28,6 +29,15 @@ async function webhook(payment,changes={},eventId=String(++event)){
  const signature='sha256='+createHmac('sha256',secret).update(timestamp+'.'+raw).digest('hex');
  const r=await fetch(base+'/api/webhooks/sepay',{method:'POST',headers:{'Content-Type':'application/json','x-sepay-timestamp':timestamp,'x-sepay-signature':signature},body:raw});
  assert.equal(r.status,201,await r.text());return eventId;
+}
+async function downloadPDF(id,cookie=cookies[0],status=200,capture) {
+ const response=await fetch(base+'/api/tickets/'+id+'/download',{headers:cookie?{cookie}:{}});assert.equal(response.status,status);
+ if(status!==200)return;
+ assert.equal(response.headers.get('content-type'),'application/pdf');assert.match(response.headers.get('content-disposition'),/^attachment; filename="Funtrip-.*\.pdf"$/);assert.equal(response.headers.get('cache-control'),'private, no-store');
+ const bytes=Buffer.from(await response.arrayBuffer());assert.equal(bytes.subarray(0,5).toString(),'%PDF-');
+ const document=await require('pdf-lib').PDFDocument.load(bytes);assert.ok(document.getPageCount()>=1);assert.equal(document.getAuthor(),'Funtrip');
+ if(capture&&process.env.TICKET_PDF_CAPTURE_DIR){await mkdir(process.env.TICKET_PDF_CAPTURE_DIR,{recursive:true});await writeFile(path.join(process.env.TICKET_PDF_CAPTURE_DIR,capture),bytes);}
+ return document;
 }
 const states=async selected=>(await db.query('SELECT trang_thai FROM public.ve WHERE ma_ve=ANY($1::text[]) ORDER BY ma_ve',[selected])).rows.map(t=>t.trang_thai);
 try{
@@ -40,6 +50,8 @@ try{
  await db.query("INSERT INTO public.phuong_tien(ma_xe,bien_so,loai_xe,so_cho,so_tang) VALUES($1::text,$1::text,'Ghế ngồi',20,1)",[tag]);
  await db.query("INSERT INTO public.chuyen_xe(ma_chuyen,ma_tuyen,ma_xe,ma_tai_xe,gio_xuat_ben,gio_den_du_kien) VALUES($1::text,$1::text,$1::text,$1::text,now()+interval '40 days',now()+interval '40 days 1 hour')",[tag]);
  await db.query("INSERT INTO public.gia_co_so(ma_gia,ma_tuyen,loai_xe,pham_vi_ghe,so_tien) VALUES($1::text,$1::text,'Ghế ngồi','Tất cả',3000)",[tag]);
+ for(const quantity of [0,-1,6,1.5,'2'])await api('/api/bookings',{action:'quote',trip:tag,seats:['01'],quantity},cookies[0],400);
+ for(const action of ['quote','book'])await api('/api/bookings',{action,trip:tag,seats:['01'],quantity:2,expectedTotal:3000},cookies[0],400);
  const booked=await book(['01','02']),pair=booked.map(t=>t.id),first=pair[0];
  const payment=(await api('/api/payments/'+first)).data;
  assert.deepEqual(payment.ticketIds,pair);assert.equal(payment.amount,booked.reduce((sum,t)=>sum+Number(t.price),0));
@@ -51,6 +63,7 @@ try{
  await api('/api/payments/'+first,undefined,cookies[1],403);
  await api('/api/payments/group',{tickets:[first]},cookies[0],409);
  await api('/api/payments/group',{tickets:[first,first]},cookies[0],400);
+ await downloadPDF(first,'',401);await downloadPDF(first,cookies[1],403);await downloadPDF(first,cookies[0],409);
  await webhook(payment,{accountNumber:'WRONG'});assert.deepEqual(await states(pair),['Chờ thanh toán','Chờ thanh toán']);
  await webhook(payment,{transferAmount:booked[0].price});assert.deepEqual(await states(pair),['Chờ thanh toán','Chờ thanh toán']);
  const repeated=String(++event);await Promise.all([webhook(payment,{},repeated),webhook(payment,{},repeated)]);
@@ -85,7 +98,7 @@ try{
  await db.query('INSERT INTO public.tuyen_duong(ma_tuyen,ten_tuyen,diem_di,diem_den,quang_duong_km,thoi_gian_phut) VALUES($1::text,$1::text,$2,$3,100,60)',[reverse,'Bến thử đến '+tag,'Bến thử đi '+tag]);
  await db.query("INSERT INTO public.phuong_tien(ma_xe,bien_so,loai_xe,so_cho,so_tang) VALUES($1::text,$1::text,'Ghế ngồi',20,1)",[reverse]);
  await db.query("INSERT INTO public.chuyen_xe(ma_chuyen,ma_tuyen,ma_xe,ma_tai_xe,gio_xuat_ben,gio_den_du_kien) SELECT $1::text,$1::text,$1::text,ma_tai_xe,gio_xuat_ben+interval '2 hours',gio_xuat_ben+interval '3 hours' FROM public.chuyen_xe WHERE ma_chuyen=$2",[reverse,tag]);
- const selection={trip:tag,seats:['12','13'],returnTrip:reverse,returnSeats:['01','02']};
+ const selection={quantity:2,trip:tag,seats:['12','13'],returnTrip:reverse,returnSeats:['01','02']};
  await db.query("UPDATE public.phuong_tien SET loai_xe='Limousine' WHERE ma_xe=$1",[reverse]);
  const invalid=(await api('/api/bookings',{action:'quote',...selection},cookies[0],409)).data;assert.match(invalid.message,/cùng loại ghế/);
  const invalidBook=(await api('/api/bookings',{action:'book',...selection,expectedTotal:1,acknowledgedTickets:ids},cookies[0],409)).data;assert.match(invalidBook.message,/cùng loại ghế/);
@@ -107,6 +120,9 @@ try{
  const rp=(await api('/api/payments/'+rt[0].id)).data;assert.equal(rp.amount,rq.total);assert.equal(rp.ticketIds.length,4);assert.equal(rp.passes.length,2);assert.ok(rp.passes.every(pair=>pair.length===2));
  assert.equal((await api('/api/payments/group',{tickets:rt.map(t=>t.id)})).data.reference,rp.reference);
  await webhook(rp);assert.deepEqual(await states(rt.map(t=>t.id)),Array(4).fill('Đã thanh toán'));
+ const pdf=await downloadPDF(rt[0].id,cookies[0],200,'round-trip.pdf');assert.ok(pdf.getTitle().includes(rt[0].id));
+ const reversePdf=await downloadPDF(rt[2].id);assert.equal(reversePdf.getTitle(),pdf.getTitle());
+ await downloadPDF(first,cookies[0],200,'one-way.pdf');
  const getQR=async id=>{const r=await fetch(base+'/api/tickets/'+id+'/qr',{headers:{cookie:cookies[0]}});assert.equal(r.status,200);return Buffer.from(await r.arrayBuffer());};
  assert.deepEqual(await getQR(rp.passes[0][0]),await getQR(rp.passes[0][1]),'Same QR for both directions of one passenger.');
  assert.notDeepEqual(await getQR(rp.passes[0][0]),await getQR(rp.passes[1][0]),'Different passengers get different round-trip QR.');

@@ -1,4 +1,5 @@
 "use client";
+import { MAX_BOOKING_QUANTITY } from '@/lib/booking-quantity';
 import { REFUND_NOTICE_HOURS } from '@/lib/refund-policy';
 import {CustomerTopbar, CustomerNav} from "../_components/CustomerHeader";
 
@@ -119,6 +120,7 @@ function HomeContent({ initialFrom, initialTo }: { initialFrom: string; initialT
   const [toStation, setToStation] = useState(initialTo);
   const [departDate, setDepartDate] = useState(today);
   const [returnDate, setReturnDate] = useState(today);
+  const [ticketCount,setTicketCount]=useState(1);
   const [outboundId,setOutboundId]=useState('');
   const outbound=tripType==='roundtrip'?liveTrips.find(t=>t.id===outboundId):undefined;
   const earliestReturn=outbound?vietnamDateAt(outbound.arriveAt):departDate;
@@ -239,7 +241,7 @@ function HomeContent({ initialFrom, initialTo }: { initialFrom: string; initialT
     const byRoute = liveTrips.filter(
       (t) => (outbound
         ? t.from===outbound.to&&t.to===outbound.from&&t.date===effectiveReturnDate&&journeyTime(t.departAt)>outbound.arriveAt&&sameRoundTripSeatType({type:outbound.busLabel},{type:t.busLabel})
-        : matchesRouteSearch(t.from,searchedRoute.from)&&matchesRouteSearch(t.to,searchedRoute.to)&&t.date===departDate) && t.availableSeats>0
+        : matchesRouteSearch(t.from,searchedRoute.from)&&matchesRouteSearch(t.to,searchedRoute.to)&&t.date===departDate) && t.availableSeats>=ticketCount
     );
 
     const filtered = byRoute.filter((trip) => {
@@ -449,6 +451,13 @@ function HomeContent({ initialFrom, initialTo }: { initialFrom: string; initialT
                 </span>
               </div>
             )}
+
+            <div className={styles.inputBox}>
+              <label htmlFor="search-ticket-count" className={styles.inputLabel}>Số vé</label>
+              <select id="search-ticket-count" value={ticketCount} onChange={event=>{setTicketCount(Number(event.target.value));setOutboundId('');}} className={styles.selectField}>
+                {Array.from({length:MAX_BOOKING_QUANTITY},(_,index)=>index+1).map(count=><option key={count} value={count}>{count}</option>)}
+              </select>
+            </div>
 
           </div>
 
@@ -803,6 +812,7 @@ function HomeContent({ initialFrom, initialTo }: { initialFrom: string; initialT
                             if(tripType==='roundtrip'&&!outbound){setOutboundId(trip.id);setReturnDate(returnDate<vietnamDateAt(trip.arriveAt)?vietnamDateAt(trip.arriveAt):returnDate);handleClearFilters();setExpandedCardTab(null);scrollToResults();return;}
                             const params = new URLSearchParams({
                               tripId: outbound?.id??trip.id,
+                              count: String(ticketCount),
                               from: trip.from,
                               to: trip.to,
                               fromStation: trip.fromStation,

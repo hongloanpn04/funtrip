@@ -1,0 +1,5 @@
+.wrapper { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+.button { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 10px 18px; border: 1px solid #1d56b8; border-radius: 999px; background: #fff; color: #1d56b8; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+.button:disabled { opacity: .6; cursor: wait; }
+.button:focus-visible { outline: 3px solid #93c5fd; outline-offset: 3px; }
+.error { max-width: 260px; color: #be123c; font-size: 13px; text-align: right; }

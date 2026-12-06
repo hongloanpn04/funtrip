@@ -1,4 +1,5 @@
 "use client";
+import { bookingQuantity,MAX_BOOKING_QUANTITY } from '@/lib/booking-quantity';
 import { REFUND_NOTICE_HOURS } from '@/lib/refund-policy';
 import {CustomerTopbar} from "../../_components/CustomerHeader";
 
@@ -24,7 +25,7 @@ interface SeatItem {
   status: "sold" | "available";
 }
 
-type BookingRequest = { action: 'book'; trip: string; seats: string[]; returnTrip?:string;returnSeats?:string[];voucher: string; expectedTotal: number };
+type BookingRequest = { action: 'book'; quantity:number; trip: string; seats: string[]; returnTrip?:string;returnSeats?:string[];voucher: string; expectedTotal: number };
 
 function formatVietnameseDate(dateStr: string): string {
   if (!dateStr) return "—";
@@ -39,7 +40,8 @@ function SeatBookingContent() {
 
   const { data, error: catalogueError, loading, refresh } = useCatalogue();
   const outboundId=searchParams.get('tripId')??'',returnTripId=searchParams.get('returnTripId')??'';
-  const bookingPath='/dat-ve?'+new URLSearchParams({tripId:outboundId,...(returnTripId?{returnTripId}:{})}).toString();
+  const quantity=bookingQuantity(searchParams.get('count'));
+  const bookingPath='/dat-ve?'+new URLSearchParams({tripId:outboundId,count:String(quantity),...(returnTripId?{returnTripId}:{})}).toString();
   const [activeLeg,setActiveLeg]=useState<'outbound'|'return'>('outbound');
   const tripId = outboundId;
   const trip = data.trips.find(t=>t.id===tripId);
@@ -57,7 +59,7 @@ function SeatBookingContent() {
   const [saving,setSaving] = useState(false);
   const pending = useRef(false);
   const [outboundSeats,setOutboundSeats]=useState<string[]>([]),[returnSeats,setReturnSeats]=useState<string[]>([]);
-  const bookingSelection={trip:outboundId,seats:outboundSeats,...(returnTripId?{returnTrip:returnTripId,returnSeats}:{})};
+  const bookingSelection={quantity,trip:outboundId,seats:outboundSeats,...(returnTripId?{returnTrip:returnTripId,returnSeats}:{})};
   const [seatWarning, setSeatWarning] = useState("");
   const [seatRefreshing,setSeatRefreshing]=useState(false);
   const seatLoadFailed=!!catalogueError;
@@ -103,16 +105,16 @@ function SeatBookingContent() {
   });
   const modalLeg=seatLegs.find(item=>item.leg===activeLeg)??seatLegs[0];
   const modalVehicle=modalLeg.bus;
-  const selectionKey = JSON.stringify([outboundSeats,returnSeats,outboundId,returnTripId]);
+  const selectionKey = JSON.stringify([quantity,outboundSeats,returnSeats,outboundId,returnTripId]);
   const seatKey = JSON.stringify([selectionKey,appliedVoucher]);
   const selectionUnavailable=outboundSeats.some(seat=>data.occupied.some(item=>item.trip===outboundId&&item.seat===seat))||returnSeats.some(seat=>data.occupied.some(item=>item.trip===returnTripId&&item.seat===seat));
   const price = pricing?.key===seatKey&&!seatRefreshing&&!seatLoadFailed&&!selectionUnavailable&&matchingSeatTypes ? pricing.value : undefined;
   const eligibleVouchers = pricing?.selectionKey===selectionKey ? pricing.value.vouchers ?? [] : [];
-  useEffect(()=>{if(!outboundSeats.length||(returnTripId&&returnSeats.length!==outboundSeats.length))return;const controller=new AbortController();
-    fetch('/api/bookings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'quote',trip:outboundId,seats:outboundSeats,...(returnTripId?{returnTrip:returnTripId,returnSeats}:{}),voucher:appliedVoucher}),signal:controller.signal})
+  useEffect(()=>{if(outboundSeats.length!==quantity||(returnTripId&&returnSeats.length!==quantity))return;const controller=new AbortController();
+    fetch('/api/bookings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'quote',quantity,trip:outboundId,seats:outboundSeats,...(returnTripId?{returnTrip:returnTripId,returnSeats}:{}),voucher:appliedVoucher}),signal:controller.signal})
       .then(async r=>{const value=await r.json();if(r.status===401){router.replace('/login?next='+encodeURIComponent(bookingPath));return;}if(!r.ok)throw Error(value.message);if(!controller.signal.aborted){setPricing({key:seatKey,selectionKey,value});setPricingError('');}})
       .catch(e=>{if(!controller.signal.aborted)setPricingError(e.message)});return()=>controller.abort();
-  },[seatKey,selectionKey,outboundSeats,returnSeats,outboundId,returnTripId,bookingPath,appliedVoucher,data.occupied,router]);
+  },[quantity,seatKey,selectionKey,outboundSeats,returnSeats,outboundId,returnTripId,bookingPath,appliedVoucher,data.occupied,router]);
   async function reloadSeats(){
     if(seatRefreshPending.current)return;
     seatRefreshPending.current=true;setSeatRefreshing(true);
@@ -121,7 +123,7 @@ function SeatBookingContent() {
   const handleToggleSeat = (seat: SeatItem,leg:'outbound'|'return') => {
     const selectedSeats=leg==='return'?returnSeats:outboundSeats;
     const setSelectedSeats=leg==='return'?setReturnSeats:setOutboundSeats;
-    if (saving||seatRefreshPending.current||seatLoadFailed||(leg==='return'&&!outboundSeats.length)||(seat.status === "sold"&&!selectedSeats.includes(seat.code))) return;
+    if (saving||seatRefreshPending.current||seatLoadFailed||(leg==='return'&&outboundSeats.length!==quantity)||(seat.status === "sold"&&!selectedSeats.includes(seat.code))) return;
     setSeatWarning("");
     setFormError("");
     setPricingError("");
@@ -133,8 +135,8 @@ function SeatBookingContent() {
       if(leg==='outbound'&&returnTripId)setReturnSeats(prev=>prev.filter((_,position)=>position!==index));
       return;
     }
-    const limit=leg==='return'&&returnTripId?outboundSeats.length:5;
-    if(selectedSeats.length>=limit){setSeatWarning(leg==='return'?`Lượt về cần chọn đúng ${outboundSeats.length} ghế như lượt đi.`:'Mỗi lượt được chọn tối đa 5 ghế.');return;}
+    const limit=quantity;
+    if(selectedSeats.length>=limit){setSeatWarning(`Bạn đã chọn ${quantity} vé. Vui lòng chọn đúng ${quantity} ghế${returnTripId?' cho mỗi chiều':''}.`);return;}
     if(leg==='outbound'&&returnTripId&&returnVehicle){
       const free=seatCodesByFloor(Number(returnVehicle.capacity),Number(returnVehicle.floors)).flat().filter(code=>!data.occupied.some(item=>item.trip===returnTripId&&item.seat===code)).length;
       if(outboundSeats.length>=free){setSeatWarning(`Chuyến về chỉ còn ${free} ghế. Vui lòng chọn chuyến về khác hoặc giảm số ghế lượt đi.`);return;}
@@ -151,8 +153,8 @@ function SeatBookingContent() {
     if(pending.current)return;
     setFormError("");
 
-    if (outboundSeats.length === 0 || (returnTripId&&returnSeats.length!==outboundSeats.length)) {
-      setFormError(returnTripId?'Chọn cùng số ghế cho lượt đi và lượt về.':'Vui lòng chọn ít nhất 1 vị trí ghế trên sơ đồ xe.');
+    if (outboundSeats.length !== quantity || (returnTripId&&returnSeats.length!==quantity)) {
+      setFormError(`Vui lòng chọn đủ ${quantity} ghế${returnTripId?' cho mỗi chiều':''} theo số vé đã chọn.`);
       return;
     }
     if (!fullName.trim()) {
@@ -205,7 +207,7 @@ function SeatBookingContent() {
       <button
         key={seat.code}
         type="button"
-        disabled={saving||seatRefreshing||seatLoadFailed||(item.leg==='return'&&!outboundSeats.length)||(isSold&&!isSelected)}
+        disabled={saving||seatRefreshing||seatLoadFailed||(item.leg==='return'&&outboundSeats.length!==quantity)||(isSold&&!isSelected)}
         onClick={() => handleToggleSeat(seat,item.leg)}
         style={{ gridRow: seat.row, gridColumn: seat.col }}
         className={`${styles.seatItem} ${stateClass}`}
@@ -242,8 +244,8 @@ function SeatBookingContent() {
               </div>
 
               {returnTripId&&<p className={styles.accountNote}>{item.journeyRoute?.from} → {item.journeyRoute?.to}<br />{item.journey?.depart.slice(11,16)} {formatVietnameseDate(item.journey?.depart.slice(0,10)??'')} · {item.id} · {item.bus?.type}</p>}
-              {returnTripId&&<p>{item.leg==='return'?`Đã chọn ${returnSeats.length}/${outboundSeats.length} ghế theo lượt đi`:`Đã chọn ${outboundSeats.length} ghế`}</p>}
-              {item.leg==='return'&&!outboundSeats.length&&<p>Chọn ghế lượt đi trước để chọn cùng số ghế lượt về.</p>}
+              <p>Đã chọn {item.seats.length}/{quantity} ghế{returnTripId?` ${item.label.toLowerCase()}`:''}</p>
+              {item.leg==='return'&&outboundSeats.length!==quantity&&<p>Chọn đủ ghế lượt đi trước khi chọn ghế lượt về.</p>}
               <div className={`${styles.decksAndLegendGrid} ${item.upper.length?'':styles.singleDeck}`}>
                 {/* Tầng dưới */}
                 <div className={styles.deckColumn}>
@@ -322,6 +324,12 @@ function SeatBookingContent() {
 
       {/* NỘI DUNG CHÍNH 2 CỘT */}
       <main className={styles.mainContainer}>
+        <div className={styles.quantityControl}>
+          <label htmlFor="booking-ticket-count">Số vé</label>
+          <select id="booking-ticket-count" value={quantity} disabled={saving||seatRefreshing} onChange={event=>{const params=new URLSearchParams(searchParams.toString());params.set('count',event.target.value);router.replace('/dat-ve?'+params.toString(),{scroll:false});}}>
+            {Array.from({length:MAX_BOOKING_QUANTITY},(_,index)=>index+1).map(count=><option key={count} value={count}>{count}</option>)}
+          </select>
+        </div>
               {(seatWarning||selectionUnavailable) && (
                 <div className={styles.warningBanner}>{seatWarning||'Một số ghế vừa được đặt. Vui lòng bỏ chọn ghế đó và chọn ghế còn trống.'}</div>
               )}
@@ -449,7 +457,7 @@ function SeatBookingContent() {
                     <strong>{grandTotal.toLocaleString("vi-VN")}đ</strong>
                   </div>
 
-                  <button type="submit" disabled={saving || !account || !hasEmail || !!accountError || !price || !outboundSeats.length} className={styles.paySubmitBtn}>
+                  <button type="submit" disabled={saving || !account || !hasEmail || !!accountError || !price || outboundSeats.length!==quantity || (!!returnTripId&&returnSeats.length!==quantity)} className={styles.paySubmitBtn}>
                     {saving ? 'Đang đặt vé...' : 'Thanh toán'}
                   </button>
                 </div>
@@ -598,7 +606,7 @@ function SeatBookingContent() {
 
 function SeatBookingRoute(){
   const params=useSearchParams();
-  return <SeatBookingContent key={JSON.stringify([params.get('tripId'),params.get('returnTripId')])}/>;
+  return <SeatBookingContent key={JSON.stringify([params.get('tripId'),params.get('returnTripId'),params.get('count')])}/>;
 }
 
 export default function SeatBookingPage() {

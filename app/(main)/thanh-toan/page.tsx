@@ -1,4 +1,5 @@
 "use client";
+import TicketDownloadButton from '../../_components/TicketDownloadButton';
 import {CustomerTopbar} from "../../_components/CustomerHeader";
 
 
@@ -214,6 +215,7 @@ function PaymentContent() {
                 </div>
 
                 <div className={styles.eTicketActions}>
+                  <TicketDownloadButton ticketId={bookingCode}/>
                   <Link href="/ve-cua-toi" className={styles.homeBackBtn}>
                     Vé của tôi
                   </Link>

@@ -6,6 +6,7 @@ import { eligibleBookingVouchers, mutateTicket, quote } from '@/server/tickets';
 import { paymentConfig } from '@/server/payments';
 import { expireUnpaidTickets } from '@/server/payment-expiry';
 import { sameDayBookings } from '@/server/booking-warning';
+import { MAX_BOOKING_QUANTITY } from '@/lib/booking-quantity';
 import { validateRoundTrip } from '@/server/round-trip';
 
 export async function POST(request: Request) {
@@ -16,6 +17,8 @@ export async function POST(request: Request) {
     if (!Array.isArray(body.seats) || body.seats.length < 1 || body.seats.length > 5) throw new ApiError('Chọn từ 1 đến 5 ghế.');
     const seats = body.seats.map((s: unknown) => text(s, 10));
     if (new Set(seats).size !== seats.length) throw new ApiError('Ghế bị trùng.');
+    if(body.quantity!==undefined&&(!Number.isInteger(body.quantity)||body.quantity<1||body.quantity>MAX_BOOKING_QUANTITY))throw new ApiError('Số vé phải từ 1 đến 5.');
+    if(body.quantity!==undefined&&seats.length!==body.quantity)throw new ApiError('Số ghế đã chọn phải bằng số vé cần đặt.');
     const returnTrip=body.returnTrip?text(body.returnTrip,20):'';
     const returnSeats=returnTrip&&Array.isArray(body.returnSeats)?body.returnSeats.map((s:unknown)=>text(s,10)):[];
     if(returnTrip&&(returnSeats.length<1||returnSeats.length>5||new Set(returnSeats).size!==returnSeats.length))throw new ApiError('Chọn từ 1 đến 5 ghế khác nhau cho lượt về.');

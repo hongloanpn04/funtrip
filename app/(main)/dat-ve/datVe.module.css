@@ -677,3 +677,6 @@
 @media (max-width: 600px) {
   .roundTripSeatMaps .decksAndLegendGrid { grid-template-columns: minmax(0, 1fr); }
 }
+
+.quantityControl { display: flex; align-items: center; gap: 14px; margin-bottom: 20px; color: #0f2964; font-weight: 700; }
+.quantityControl select { min-width: 100px; padding: 10px 14px; border: 1px solid #bfdbfe; border-radius: 10px; background: #fff; color: #0f2964; font: inherit; }
