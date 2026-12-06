@@ -66,7 +66,7 @@ export function Table({ headers, children, empty, paginate = false, pageSize = 6
 }
 
 export function Status({ value }: { value: string }) {
-  const tone = ['Đã hủy', 'Đã khóa', 'Chờ thanh toán'].includes(value) ? 'warn' : 'active';
+  const tone = ['Đã hủy', 'Đã khóa', 'Chờ thanh toán', 'Chờ hoàn tiền', 'Hoàn tiền cần đối soát'].includes(value) ? 'warn' : 'active';
   return <span className={`ft-status ${tone}`}><span />{value}</span>;
 }
 

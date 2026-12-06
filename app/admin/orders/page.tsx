@@ -14,6 +14,7 @@ import PaidCancellationDialog from '@/app/_components/PaidCancellationDialog';
 import {refundEligibility} from '@/lib/refund-policy';
 import {journeyTime} from '@/lib/round-trip';
 import {exchangeEligibility} from '@/lib/exchange-policy';
+import {ticketStatusLabel} from '@/lib/ticket-status';
 
 const bookingCalendar = new Intl.DateTimeFormat('sv-SE', {
   dateStyle: 'short',
@@ -171,7 +172,7 @@ export default function OrdersPage() {
             <td className="ft-id">{ticket.id}</td><td>{ticket.name}<small className="ft-secondary">{ticket.phone}</small></td>
             <td>{routeName(operations, trip?.route ?? '—')}<small className="ft-secondary">{ticket.trip}</small></td>
             <td>{bookingDate(ticket.booked)}</td><td>{trip ? dateTime(trip.depart) : '—'}</td>
-            <td>{ticket.seat}</td><td>{money(ticket.price)}</td><td><Status value={ticket.status} />{ticket.refundStatus && <small className="ft-secondary">{ticket.refundStatus === 'Chờ chuyển tiền' ? 'Đang chờ hoàn tiền' : ticket.refundStatus}</small>}{ticket.refunded && !ticket.refundStatus && <small className="ft-secondary">Hoàn tiền đã ghi nhận trước đây</small>}</td>
+            <td>{ticket.seat}</td><td>{money(ticket.price)}</td><td><Status value={ticketStatusLabel(ticket)} />{ticket.refundStatus && <small className="ft-secondary">{ticket.refundStatus === 'Chờ chuyển tiền' ? 'Đang chờ hoàn tiền' : ticket.refundStatus}</small>}{ticket.refunded && !ticket.refundStatus && <small className="ft-secondary">Hoàn tiền đã ghi nhận trước đây</small>}</td>
             <td><div className="ft-row-actions">
               <button onClick={() => openModal('Chi tiết vé', ticket)}>Chi tiết</button>
               {ticket.status === 'Chờ thanh toán' && <button onClick={() => setPaymentTicket(ticket)}>Thanh toán QR</button>}

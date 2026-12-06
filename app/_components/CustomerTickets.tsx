@@ -5,13 +5,13 @@ import PaidCancellationDialog from './PaidCancellationDialog';
 import {refundEligibility} from '@/lib/refund-policy';
 import CustomerExchangeDialog from './CustomerExchangeDialog';
 import {exchangeEligibility} from '@/lib/exchange-policy';
+import {ticketStatusLabel as statusLabel} from '@/lib/ticket-status';
 import {useRef,useState} from 'react';
 import {useRouter} from 'next/navigation';
 import {useCustomerTickets,remainingSeconds,countdown,type CustomerTicket} from './useCustomerTickets';
 import styles from './CustomerTickets.module.css';
 const money=(value:number)=>value.toLocaleString('vi-VN',{style:'currency',currency:'VND'});
 const dateTime=(value:string)=>new Intl.DateTimeFormat('vi-VN',{dateStyle:'short',timeStyle:'short',timeZone:'Asia/Ho_Chi_Minh'}).format(new Date(value));
-const statusLabel=(ticket:CustomerTicket)=>ticket.status==='Đã hủy'&&ticket.paymentCanceled?'Đã hủy thanh toán':ticket.status;
 function TicketCard({ticket,returnTicket,serverNow,onChanged}:{ticket:CustomerTicket;returnTicket?:CustomerTicket;serverNow:number;onChanged:()=>void}){
  const router=useRouter(),pending=useRef(false);
  const [canceling,setCanceling]=useState(false),[error,setError]=useState('');
@@ -21,7 +21,9 @@ function TicketCard({ticket,returnTicket,serverNow,onChanged}:{ticket:CustomerTi
  const seconds=remainingSeconds(ticket,serverNow),waiting=ticket.status==='Chờ thanh toán',payable=waiting&&!!ticket.expiresAt&&seconds>0;
  const expired=ticket.expiredByTimeout,paid=[ticket,returnTicket].some(t=>t&&['Đã thanh toán','Đã lên xe'].includes(t.status));
  const canceled=ticket.status==='Đã hủy'&&(!returnTicket||returnTicket.status==='Đã hủy');
- const label=returnTicket?(ticket.status==='Đã lên xe'&&returnTicket.status==='Đã lên xe'?'Đã hoàn thành':waiting?'Chờ thanh toán':canceled?(ticket.paymentCanceled&&returnTicket.paymentCanceled?'Đã hủy thanh toán':'Đã hủy'):'Khứ hồi'):statusLabel(ticket);
+ const legLabels=[ticket,...(returnTicket?[returnTicket]:[])].map(statusLabel);
+ const label=returnTicket?(legLabels.includes('Hoàn tiền cần đối soát')?'Hoàn tiền cần đối soát':legLabels.includes('Chờ hoàn tiền')?'Chờ hoàn tiền':legLabels.includes('Đã hoàn tiền')?(canceled?'Đã hoàn tiền':'Đã hoàn tiền một phần'):ticket.status==='Đã lên xe'&&returnTicket.status==='Đã lên xe'?'Đã hoàn thành':waiting?'Chờ thanh toán':canceled?(ticket.paymentCanceled&&returnTicket.paymentCanceled?'Đã hủy thanh toán':'Đã hủy'):'Khứ hồi'):statusLabel(ticket);
+ const refundWaiting=label==='Chờ hoàn tiền'||label==='Hoàn tiền cần đối soát',refundDone=label.startsWith('Đã hoàn tiền');
  async function cancelPayment(){
   if(pending.current)return;
   pending.current=true;setCanceling(true);setError('');
@@ -35,7 +37,7 @@ function TicketCard({ticket,returnTicket,serverNow,onChanged}:{ticket:CustomerTi
   finally{pending.current=false;setCanceling(false);}
  }
  return <article className={styles.card} aria-label={'Vé '+ticket.id}>
-  <div className={styles.cardTop}><strong className={styles.code}>{ticket.id}</strong><span className={canceled?styles.canceled:paid?styles.paid:styles.pending}>{label}</span></div>
+  <div className={styles.cardTop}><strong className={styles.code}>{ticket.id}</strong><span className={refundWaiting?styles.pending:refundDone?styles.paid:canceled?styles.canceled:paid?styles.paid:styles.pending}>{label}</span></div>
   <h3 className={styles.route}>{ticket.from} <span aria-hidden="true">→</span> {ticket.to}</h3>
   <p className={styles.meta}>{dateTime(ticket.departure)} · {ticket.trip} · Ghế {ticket.seat}</p><p className={styles.booked}>Ngày đặt: {ticket.booked}</p>
   {returnTicket&&<div><strong>Vé khứ hồi</strong><p className={styles.meta}>Lượt đi: {statusLabel(ticket)}</p><p className={styles.meta}>Lượt về: {returnTicket.from} → {returnTicket.to}<br/>{dateTime(returnTicket.departure)} · {returnTicket.trip} · Ghế {returnTicket.seat} · {statusLabel(returnTicket)}</p></div>}
