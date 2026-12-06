@@ -340,7 +340,7 @@ function PaymentContent() {
 
                   <div className={styles.summaryRow}>
                     <span className={styles.summaryLabel}>
-                      Tổng tiền lượt đi
+                      {roundTrip?(index===0?'Tổng tiền lượt đi':'Tổng tiền lượt về'):'Tổng tiền'}
                     </span>
                     <span className={styles.summaryValueGreen}>
                       {totalPrice.toLocaleString("vi-VN")}đ
@@ -355,7 +355,7 @@ function PaymentContent() {
                 <h3 className={styles.summaryTitle}>Chi tiết giá</h3>
                 <div className={styles.summaryList} style={{ marginTop: 14 }}>
                   <div className={styles.summaryRow}>
-                    <span className={styles.summaryLabel}>Giá vé lượt đi</span>
+                    <span className={styles.summaryLabel}>{roundTrip?'Tổng tiền hai chiều':'Tổng tiền vé'}</span>
                     <span className={styles.summaryValueHighlight}>
                       {totalPrice.toLocaleString("vi-VN")}đ
                     </span>

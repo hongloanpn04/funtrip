@@ -3,7 +3,7 @@ import { REFUND_NOTICE_HOURS } from '@/lib/refund-policy';
 import {CustomerTopbar} from "../../_components/CustomerHeader";
 
 
-import React, { useState, useMemo, useEffect, useRef, Suspense } from "react";
+import React, { useState, useEffect, useRef, Suspense } from "react";
 import Link from "next/link";
 import { useSearchParams, useRouter } from "next/navigation";
 import { useCatalogue, today } from '../useCatalogue';
@@ -41,30 +41,26 @@ function SeatBookingContent() {
   const outboundId=searchParams.get('tripId')??'',returnTripId=searchParams.get('returnTripId')??'';
   const bookingPath='/dat-ve?'+new URLSearchParams({tripId:outboundId,...(returnTripId?{returnTripId}:{})}).toString();
   const [activeLeg,setActiveLeg]=useState<'outbound'|'return'>('outbound');
-  const tripId = activeLeg==='return'&&returnTripId?returnTripId:outboundId;
+  const tripId = outboundId;
   const trip = data.trips.find(t=>t.id===tripId);
   const route = data.routes.find(r=>r.id===trip?.route);
-  const vehicle = data.vehicles.find(v=>v.id===trip?.vehicle);
   const outboundTrip=data.trips.find(t=>t.id===outboundId),returnTrip=data.trips.find(t=>t.id===returnTripId);
   const outboundVehicle=data.vehicles.find(v=>v.id===outboundTrip?.vehicle),returnVehicle=data.vehicles.find(v=>v.id===returnTrip?.vehicle);
   const matchingSeatTypes=!returnTripId||sameRoundTripSeatType(outboundVehicle?{type:outboundVehicle.type}:undefined,returnVehicle?{type:returnVehicle.type}:undefined);
   const from = route?.from ?? '', to = route?.to ?? '';
   const fromStation = from, toStation = to;
-  const departTime = trip?.depart.slice(11,16) ?? '', arriveTime = trip?.arrive.slice(11,16) ?? '';
+  const departTime = trip?.depart.slice(11,16) ?? '';
   const date = trip?.depart.slice(0,10) ?? today();
-  const busLabel = vehicle?.type ?? '';
-  const unitPrice = Number(trip?.base ?? 0) + Number(trip?.fee ?? 0);
   const [pricing, setPricing] = useState<{key:string;selectionKey:string;value:{total:number;base:number;fee:number;feeLabel:string|null;discount:number;vouchers:BookingVoucher[]}}>();
   const [appliedVoucher, setAppliedVoucher] = useState('');
 
   const [saving,setSaving] = useState(false);
   const pending = useRef(false);
   const [outboundSeats,setOutboundSeats]=useState<string[]>([]),[returnSeats,setReturnSeats]=useState<string[]>([]);
-  const selectedSeats=activeLeg==='return'?returnSeats:outboundSeats;
-  const setSelectedSeats=activeLeg==='return'?setReturnSeats:setOutboundSeats;
   const bookingSelection={trip:outboundId,seats:outboundSeats,...(returnTripId?{returnTrip:returnTripId,returnSeats}:{})};
   const [seatWarning, setSeatWarning] = useState("");
-  const [seatRefreshing,setSeatRefreshing]=useState(false),[seatLoadFailed,setSeatLoadFailed]=useState(false);
+  const [seatRefreshing,setSeatRefreshing]=useState(false);
+  const seatLoadFailed=!!catalogueError;
   const seatRefreshPending=useRef(false);
 
   // Thông tin hành khách
@@ -97,11 +93,16 @@ function SeatBookingContent() {
     null
   );
 
-  const availableSet = useMemo(() => new Set((vehicle ? seatCodesByFloor(Number(vehicle.capacity),Number(vehicle.floors)).flat() : []).filter(code=>!data.occupied.some(o=>o.trip===tripId&&o.seat===code))), [vehicle,data.occupied,tripId]);
-  const decks = vehicle ? seatCodesByFloor(Number(vehicle.capacity),Number(vehicle.floors)) : [];
-  const makeSeats = (codes:string[],deck:'lower'|'upper'):SeatItem[] => codes.map((code,i)=>({code,deck,row:Math.floor(i/3)+1,col:(i%3+1) as 1|2|3,status:availableSet.has(code)?'available':'sold'}));
-  const lowerDeckSeats = makeSeats(decks[0]??[],'lower');
-  const upperDeckSeats = makeSeats(decks[1]??[],'upper');
+  const seatLegs = [{id:outboundId,leg:'outbound' as const,label:'Lượt đi',seats:outboundSeats},...(returnTripId?[{id:returnTripId,leg:'return' as const,label:'Lượt về',seats:returnSeats}]:[])].map(item=>{
+    const journey=data.trips.find(t=>t.id===item.id);
+    const journeyRoute=data.routes.find(r=>r.id===journey?.route);
+    const bus=data.vehicles.find(v=>v.id===journey?.vehicle);
+    const decks=bus?seatCodesByFloor(Number(bus.capacity),Number(bus.floors)):[];
+    const makeSeats=(codes:string[],deck:'lower'|'upper'):SeatItem[]=>codes.map((code,i)=>({code,deck,row:Math.floor(i/3)+1,col:(i%3+1) as 1|2|3,status:data.occupied.some(o=>o.trip===item.id&&o.seat===code)?'sold':'available'}));
+    return {...item,journey,journeyRoute,bus,lower:makeSeats(decks[0]??[],'lower'),upper:makeSeats(decks[1]??[],'upper')};
+  });
+  const modalLeg=seatLegs.find(item=>item.leg===activeLeg)??seatLegs[0];
+  const modalVehicle=modalLeg.bus;
   const selectionKey = JSON.stringify([outboundSeats,returnSeats,outboundId,returnTripId]);
   const seatKey = JSON.stringify([selectionKey,appliedVoucher]);
   const selectionUnavailable=outboundSeats.some(seat=>data.occupied.some(item=>item.trip===outboundId&&item.seat===seat))||returnSeats.some(seat=>data.occupied.some(item=>item.trip===returnTripId&&item.seat===seat));
@@ -114,15 +115,13 @@ function SeatBookingContent() {
   },[seatKey,selectionKey,outboundSeats,returnSeats,outboundId,returnTripId,bookingPath,appliedVoucher,data.occupied,router]);
   async function reloadSeats(){
     if(seatRefreshPending.current)return;
-    seatRefreshPending.current=true;setSeatRefreshing(true);setSeatLoadFailed(false);
-    try{setSeatLoadFailed(!await refresh());}finally{seatRefreshPending.current=false;setSeatRefreshing(false);}
+    seatRefreshPending.current=true;setSeatRefreshing(true);
+    try{await refresh();}finally{seatRefreshPending.current=false;setSeatRefreshing(false);}
   }
-  function changeLeg(leg:'outbound'|'return'){
-    if(saving||seatRefreshPending.current||(leg==='return'&&!outboundSeats.length))return;
-    setActiveLeg(leg);setSeatWarning('');void reloadSeats();
-  }
-  const handleToggleSeat = (seat: SeatItem) => {
-    if (saving||seatRefreshPending.current||seatLoadFailed||(seat.status === "sold"&&!selectedSeats.includes(seat.code))) return;
+  const handleToggleSeat = (seat: SeatItem,leg:'outbound'|'return') => {
+    const selectedSeats=leg==='return'?returnSeats:outboundSeats;
+    const setSelectedSeats=leg==='return'?setReturnSeats:setOutboundSeats;
+    if (saving||seatRefreshPending.current||seatLoadFailed||(leg==='return'&&!outboundSeats.length)||(seat.status === "sold"&&!selectedSeats.includes(seat.code))) return;
     setSeatWarning("");
     setFormError("");
     setPricingError("");
@@ -131,12 +130,12 @@ function SeatBookingContent() {
     if(selectedSeats.includes(seat.code)){
       const index=selectedSeats.indexOf(seat.code);
       setSelectedSeats(prev=>prev.filter(code=>code!==seat.code));
-      if(activeLeg==='outbound'&&returnTripId)setReturnSeats(prev=>prev.filter((_,position)=>position!==index));
+      if(leg==='outbound'&&returnTripId)setReturnSeats(prev=>prev.filter((_,position)=>position!==index));
       return;
     }
-    const limit=activeLeg==='return'&&returnTripId?outboundSeats.length:5;
-    if(selectedSeats.length>=limit){setSeatWarning(activeLeg==='return'?`Lượt về cần chọn đúng ${outboundSeats.length} ghế như lượt đi.`:'Mỗi lượt được chọn tối đa 5 ghế.');return;}
-    if(activeLeg==='outbound'&&returnTripId&&returnVehicle){
+    const limit=leg==='return'&&returnTripId?outboundSeats.length:5;
+    if(selectedSeats.length>=limit){setSeatWarning(leg==='return'?`Lượt về cần chọn đúng ${outboundSeats.length} ghế như lượt đi.`:'Mỗi lượt được chọn tối đa 5 ghế.');return;}
+    if(leg==='outbound'&&returnTripId&&returnVehicle){
       const free=seatCodesByFloor(Number(returnVehicle.capacity),Number(returnVehicle.floors)).flat().filter(code=>!data.occupied.some(item=>item.trip===returnTripId&&item.seat===code)).length;
       if(outboundSeats.length>=free){setSeatWarning(`Chuyến về chỉ còn ${free} ghế. Vui lòng chọn chuyến về khác hoặc giảm số ghế lượt đi.`);return;}
     }
@@ -192,7 +191,9 @@ function SeatBookingContent() {
     finally{pending.current=false;setSaving(false);}
   };
 
-  const renderSeatButton = (seat: SeatItem) => {
+  const renderSeatButton = (seat: SeatItem,item:typeof seatLegs[number]) => {
+    const selectedSeats=item.seats;
+    const unitPrice=Number(item.journey?.base??0)+Number(item.journey?.fee??0);
     const isSelected = selectedSeats.includes(seat.code);
     const isSold = seat.status === "sold";
 
@@ -204,8 +205,8 @@ function SeatBookingContent() {
       <button
         key={seat.code}
         type="button"
-        disabled={saving||seatRefreshing||seatLoadFailed||(isSold&&!isSelected)}
-        onClick={() => handleToggleSeat(seat)}
+        disabled={saving||seatRefreshing||seatLoadFailed||(item.leg==='return'&&!outboundSeats.length)||(isSold&&!isSelected)}
+        onClick={() => handleToggleSeat(seat,item.leg)}
         style={{ gridRow: seat.row, gridColumn: seat.col }}
         className={`${styles.seatItem} ${stateClass}`}
         title={
@@ -261,53 +262,45 @@ function SeatBookingContent() {
 
       {/* NỘI DUNG CHÍNH 2 CỘT */}
       <main className={styles.mainContainer}>
-        {returnTripId&&<div className={styles.journeySelector} role="group" aria-label="Chọn ghế khứ hồi">
-          {[{id:outboundId,label:'Lượt đi',leg:'outbound' as const,seats:outboundSeats},{id:returnTripId,label:'Lượt về',leg:'return' as const,seats:returnSeats}].map(item=>{
-           const journey=data.trips.find(t=>t.id===item.id),journeyRoute=data.routes.find(r=>r.id===journey?.route);
-           return <button type="button" key={item.leg} aria-pressed={activeLeg===item.leg} disabled={saving||seatRefreshing||(item.leg==='return'&&!outboundSeats.length)} onClick={()=>changeLeg(item.leg)}>
-             <strong>{item.label}: {journeyRoute?.from} → {journeyRoute?.to}</strong>
-             <span>{journey?.depart.slice(11,16)} {formatVietnameseDate(journey?.depart.slice(0,10)??'')} · Ghế: {item.seats.join(', ')||'Chưa chọn'}</span>
-             <span>{item.leg==='return'?`Đã chọn ${returnSeats.length}/${outboundSeats.length} ghế theo lượt đi`:`Đã chọn ${outboundSeats.length} ghế`}</span>
-           </button>;
-          })}
-          <p>Lượt về tự theo số ghế lượt đi. Chọn vị trí còn trống trên sơ đồ của từng chuyến; vị trí hai chiều có thể khác nhau. Mỗi vé khứ hồi dùng chung một QR cho cả hai lượt.</p>
-        </div>}
         <div className={styles.bookingGrid}>
           {/* CỘT TRÁI: CHỌN GHẾ & THÔNG TIN KHÁCH HÀNG */}
           <div className={styles.leftColumn}>
             {/* KHỐI 1: SƠ ĐỒ CHỌN GHẾ */}
-            <section className={styles.cardBox}>
+              {(seatWarning||selectionUnavailable) && (
+                <div className={styles.warningBanner}>{seatWarning||'Một số ghế vừa được đặt. Vui lòng bỏ chọn ghế đó và chọn ghế còn trống.'}</div>
+              )}
+              {seatRefreshing&&<p role="status">Đang tải sơ đồ ghế...</p>}
+              {seatLoadFailed&&<div className={styles.warningBanner} role="alert">Không tải được sơ đồ ghế mới. <button type="button" onClick={()=>void reloadSeats()}>Thử lại</button></div>}
+
+            {seatLegs.map(item=><section key={item.leg} className={styles.cardBox} aria-label={`Sơ đồ ghế ${item.label.toLowerCase()}`}>
               <div className={styles.seatCardHeader}>
-                <h2 className={styles.cardTitle}>Chọn ghế{returnTripId?(activeLeg==='return'?' lượt về':' lượt đi'):''}</h2>
+                <h2 className={styles.cardTitle}>Chọn ghế{returnTripId?` ${item.label.toLowerCase()}`:''}</h2>
                 <button
                   type="button"
-                  onClick={() => setActiveModal("busInfo")}
+                  onClick={() => {setActiveLeg(item.leg);setActiveModal("busInfo");}}
                   className={styles.textLinkBlue}
                 >
                   Thông tin xe
                 </button>
               </div>
 
-              {(seatWarning||selectionUnavailable) && (
-                <div className={styles.warningBanner}>{seatWarning||'Một số ghế vừa được đặt. Vui lòng bỏ chọn ghế đó và chọn ghế còn trống.'}</div>
-              )}
-              {seatRefreshing&&<p role="status">Đang tải sơ đồ ghế của chuyến {tripId}...</p>}
-              {seatLoadFailed&&<div className={styles.warningBanner} role="alert">Không tải được sơ đồ ghế mới. <button type="button" onClick={()=>void reloadSeats()}>Thử lại</button></div>}
-
-              <div className={`${styles.decksAndLegendGrid} ${upperDeckSeats.length?'':styles.singleDeck}`}>
+              <p className={styles.accountNote}>{item.journeyRoute?.from} → {item.journeyRoute?.to}<br />{item.journey?.depart.slice(11,16)} {formatVietnameseDate(item.journey?.depart.slice(0,10)??'')} · {item.id} · {item.bus?.type}</p>
+              <p>{item.leg==='return'?`Đã chọn ${returnSeats.length}/${outboundSeats.length} ghế theo lượt đi`:`Đã chọn ${outboundSeats.length} ghế`}</p>
+              {item.leg==='return'&&!outboundSeats.length&&<p>Chọn ghế lượt đi trước để chọn cùng số ghế lượt về.</p>}
+              <div className={`${styles.decksAndLegendGrid} ${item.upper.length?'':styles.singleDeck}`}>
                 {/* Tầng dưới */}
                 <div className={styles.deckColumn}>
                   <div className={styles.deckTitle}>Tầng dưới</div>
                   <div className={styles.seatMatrix}>
-                    {lowerDeckSeats.map(renderSeatButton)}
+                    {item.lower.map(seat=>renderSeatButton(seat,item))}
                   </div>
                 </div>
 
                 {/* Tầng trên */}
-                {upperDeckSeats.length>0&&<div className={styles.deckColumn}>
+                {item.upper.length>0&&<div className={styles.deckColumn}>
                   <div className={styles.deckTitle}>Tầng trên</div>
                   <div className={styles.seatMatrix}>
-                    {upperDeckSeats.map(renderSeatButton)}
+                    {item.upper.map(seat=>renderSeatButton(seat,item))}
                   </div>
                 </div>}
 
@@ -333,7 +326,7 @@ function SeatBookingContent() {
                   </div>
                 </div>
               </div>
-            </section>
+            </section>)}
 
             {/* KHỐI 2: THÔNG TIN KHÁCH HÀNG */}
             <section className={styles.cardBox}>
@@ -413,7 +406,7 @@ function SeatBookingContent() {
 
                 <fieldset className={styles.vouchers} disabled={saving}>
                   <legend>Mã giảm giá</legend>
-                  {!selectedSeats.length ? <p>Chọn ghế để xem các mã giảm giá phù hợp.</p>
+                  {!outboundSeats.length ? <p>Chọn ghế để xem các mã giảm giá phù hợp.</p>
                     : eligibleVouchers.length ? <>
                       <p>Chọn một mã để áp dụng cho các vé đã chọn.</p>
                       <div className={styles.voucherList}>{eligibleVouchers.map(voucher => <label key={voucher.code} className={styles.voucherOption} data-selected={appliedVoucher===voucher.code}>
@@ -452,7 +445,7 @@ function SeatBookingContent() {
                     <strong>{grandTotal.toLocaleString("vi-VN")}đ</strong>
                   </div>
 
-                  <button type="submit" disabled={saving || !account || !hasEmail || !!accountError || !price || !selectedSeats.length} className={styles.paySubmitBtn}>
+                  <button type="submit" disabled={saving || !account || !hasEmail || !!accountError || !price || !outboundSeats.length} className={styles.paySubmitBtn}>
                     {saving ? 'Đang đặt vé...' : 'Thanh toán'}
                   </button>
                 </div>
@@ -462,58 +455,15 @@ function SeatBookingContent() {
 
           {/* CỘT PHẢI: THÔNG TIN CHUYẾN ĐI & CHI TIẾT GIÁ */}
           <aside className={styles.rightColumn}>
-            {/* Card 1: Thông tin chuyến đi */}
-            <div className={styles.summaryCard}>
-              <div className={styles.summaryHeader}>
-                <h3 className={styles.summaryTitle}>Thông tin chuyến đi</h3>
-                <button
-                  type="button"
-                  onClick={() => setActiveModal("busInfo")}
-                  className={styles.detailOrangeLink}
-                >
-                  Chi tiết
-                </button>
-              </div>
-
+            {seatLegs.map(item=><div className={styles.summaryCard} key={item.leg}>
+              <h3 className={styles.summaryTitle}>{returnTripId?item.label:'Thông tin chuyến đi'}</h3>
               <div className={styles.summaryList}>
-                <div className={styles.summaryRow}>
-                  <span className={styles.summaryLabel}>Tuyến xe</span>
-                  <span className={styles.summaryValue}>
-                    {from} - {toStation}
-                  </span>
-                </div>
-
-                <div className={styles.summaryRow}>
-                  <span className={styles.summaryLabel}>Thời gian xuất bến</span>
-                  <span className={styles.summaryValueGreen}>
-                    {departTime} {formatVietnameseDate(date)}
-                  </span>
-                </div>
-
-                <div className={styles.summaryRow}>
-                  <span className={styles.summaryLabel}>Số lượng ghế</span>
-                  <span className={styles.summaryValue}>
-                    {selectedSeats.length} Ghế
-                  </span>
-                </div>
-
-                <div className={styles.summaryRow}>
-                  <span className={styles.summaryLabel}>Số ghế</span>
-                  <span className={styles.summaryValueSeats}>
-                    {selectedSeats.length > 0
-                      ? selectedSeats.join(", ")
-                      : "Chưa chọn"}
-                  </span>
-                </div>
-
-                <div className={styles.summaryRow}>
-                  <span className={styles.summaryLabel}>{returnTripId?'Giá cơ sở cả hai chiều':'Giá cơ sở lượt đi'}</span>
-                  <span className={styles.summaryValueGreen}>
-                    {totalPrice.toLocaleString("vi-VN")}đ
-                  </span>
-                </div>
+                <div className={styles.summaryRow}><span className={styles.summaryLabel}>Tuyến xe</span><span className={styles.summaryValue}>{item.journeyRoute?.from} → {item.journeyRoute?.to}</span></div>
+                <div className={styles.summaryRow}><span className={styles.summaryLabel}>Thời gian xuất bến</span><span className={styles.summaryValueGreen}>{item.journey?.depart.slice(11,16)} {formatVietnameseDate(item.journey?.depart.slice(0,10)??'')}</span></div>
+                <div className={styles.summaryRow}><span className={styles.summaryLabel}>Số lượng ghế</span><span className={styles.summaryValue}>{item.seats.length} Ghế</span></div>
+                <div className={styles.summaryRow}><span className={styles.summaryLabel}>Số ghế</span><span className={styles.summaryValueSeats}>{item.seats.join(', ')||'Chưa chọn'}</span></div>
               </div>
-            </div>
+            </div>)}
 
             {/* Card 2: Chi tiết giá */}
             <div className={styles.summaryCard}>
@@ -582,19 +532,19 @@ function SeatBookingContent() {
                 </h3>
                 <ul className={styles.modalList}>
                   <li>
-                    <strong>Dòng xe:</strong> {busLabel} · {vehicle?.capacity} chỗ · {vehicle?.floors} tầng
+                    <strong>Dòng xe:</strong> {modalVehicle?.type} · {modalVehicle?.capacity} chỗ · {modalVehicle?.floors} tầng
                   </li>
                   <li>
                     <strong>Tiện ích trên xe:</strong> Wi-Fi tốc độ cao, cổng sạc
                     USB từng khoang, chăn đắp, nước suối &amp; khăn lạnh miễn phí.
                   </li>
                   <li>
-                    <strong>Giờ xuất bến:</strong> {departTime} tại{" "}
-                    {fromStation}
+                    <strong>Giờ xuất bến:</strong> {modalLeg.journey?.depart.slice(11,16)} tại{" "}
+                    {modalLeg.journeyRoute?.from}
                   </li>
                   <li>
-                    <strong>Giờ đến dự kiến:</strong> {arriveTime} tại{" "}
-                    {toStation}
+                    <strong>Giờ đến dự kiến:</strong> {modalLeg.journey?.arrive.slice(11,16)} tại{" "}
+                    {modalLeg.journeyRoute?.to}
                   </li>
                 </ul>
                 <button
