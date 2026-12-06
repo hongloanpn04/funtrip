@@ -678,5 +678,6 @@
   .roundTripSeatMaps .decksAndLegendGrid { grid-template-columns: minmax(0, 1fr); }
 }
 
-.quantityControl { display: flex; align-items: center; gap: 14px; margin-bottom: 20px; color: #0f2964; font-weight: 700; }
-.quantityControl select { min-width: 100px; padding: 10px 14px; border: 1px solid #bfdbfe; border-radius: 10px; background: #fff; color: #0f2964; font: inherit; }
+.quantityControl { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin-bottom: 20px; color: #0f2964; font-weight: 700; }
+.quantityControl select { appearance: none; min-width: 100px; padding: 10px 42px 10px 14px; border: 1px solid #bfdbfe; border-radius: 10px; background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%230f2964' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 14px center; color: #0f2964; font: inherit; }
+.quantityControl span { font-size: 14px; font-weight: 400; }

@@ -1,5 +1,4 @@
 "use client";
-import { MAX_BOOKING_QUANTITY } from '@/lib/booking-quantity';
 import { REFUND_NOTICE_HOURS } from '@/lib/refund-policy';
 import {CustomerTopbar, CustomerNav} from "../_components/CustomerHeader";
 
@@ -120,11 +119,16 @@ function HomeContent({ initialFrom, initialTo }: { initialFrom: string; initialT
   const [toStation, setToStation] = useState(initialTo);
   const [departDate, setDepartDate] = useState(today);
   const [returnDate, setReturnDate] = useState(today);
-  const [ticketCount,setTicketCount]=useState(1);
+  const [requestedTicketCount,setTicketCount]=useState(1);
   const [outboundId,setOutboundId]=useState('');
   const outbound=tripType==='roundtrip'?liveTrips.find(t=>t.id===outboundId):undefined;
   const earliestReturn=outbound?vietnamDateAt(outbound.arriveAt):departDate;
   const effectiveReturnDate=returnDate<earliestReturn?earliestReturn:returnDate;
+  const quantityTrips=liveTrips.filter(t=>outbound
+    ? t.from===outbound.to&&t.to===outbound.from&&t.date===effectiveReturnDate&&journeyTime(t.departAt)>outbound.arriveAt&&sameRoundTripSeatType({type:outbound.busLabel},{type:t.busLabel})
+    : matchesRouteSearch(t.from,fromStation)&&matchesRouteSearch(t.to,toStation)&&t.date===departDate);
+  const availableQuantity=Math.max(0,...quantityTrips.map(t=>outbound?Math.min(outbound.availableSeats,t.availableSeats):t.availableSeats));
+  const ticketCount=Math.min(requestedTicketCount,Math.max(1,availableQuantity));
   const minimumDate = today();
   const [promoPage, setPromoPage] = useState(0);
 
@@ -454,8 +458,9 @@ function HomeContent({ initialFrom, initialTo }: { initialFrom: string; initialT
 
             <div className={styles.inputBox}>
               <label htmlFor="search-ticket-count" className={styles.inputLabel}>Số vé</label>
-              <select id="search-ticket-count" value={ticketCount} onChange={event=>{setTicketCount(Number(event.target.value));setOutboundId('');}} className={styles.selectField}>
-                {Array.from({length:MAX_BOOKING_QUANTITY},(_,index)=>index+1).map(count=><option key={count} value={count}>{count}</option>)}
+              <select id="search-ticket-count" value={availableQuantity?ticketCount:0} disabled={loading||availableQuantity===0} onChange={event=>{setTicketCount(Number(event.target.value));setOutboundId('');}} className={styles.selectField}>
+                {availableQuantity===0&&<option value={0}>{loading?'Đang tải…':'Không còn ghế trống'}</option>}
+                {Array.from({length:availableQuantity},(_,index)=>index+1).map(count=><option key={count} value={count}>{count}</option>)}
               </select>
             </div>
 

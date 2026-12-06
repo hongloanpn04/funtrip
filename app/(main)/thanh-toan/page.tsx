@@ -26,7 +26,7 @@ function PaymentContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
 
-  const ids=(searchParams.get('tickets')??searchParams.get('ticket')??'').split(',').filter(id=>/^VE(?:[0-9]+|-[a-zA-Z0-9]+)$/.test(id)).slice(0,10);
+  const ids=(searchParams.get('tickets')??searchParams.get('ticket')??'').split(',').filter(id=>/^VE(?:[0-9]+|-[a-zA-Z0-9]+)$/.test(id));
   const bookingCode=ids[0]??'';
   const requestKey=ids.join(',');
   const [payment,setPayment]=useState<Payment>();

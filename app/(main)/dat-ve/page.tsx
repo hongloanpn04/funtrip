@@ -1,5 +1,5 @@
 "use client";
-import { bookingQuantity,MAX_BOOKING_QUANTITY } from '@/lib/booking-quantity';
+import { bookingQuantity } from '@/lib/booking-quantity';
 import { REFUND_NOTICE_HOURS } from '@/lib/refund-policy';
 import {CustomerTopbar} from "../../_components/CustomerHeader";
 
@@ -48,6 +48,8 @@ function SeatBookingContent() {
   const route = data.routes.find(r=>r.id===trip?.route);
   const outboundTrip=data.trips.find(t=>t.id===outboundId),returnTrip=data.trips.find(t=>t.id===returnTripId);
   const outboundVehicle=data.vehicles.find(v=>v.id===outboundTrip?.vehicle),returnVehicle=data.vehicles.find(v=>v.id===returnTrip?.vehicle);
+  const freeSeats=(id:string,vehicle:typeof outboundVehicle)=>vehicle?seatCodesByFloor(Number(vehicle.capacity),Number(vehicle.floors)).flat().filter(seat=>!data.occupied.some(item=>item.trip===id&&item.seat===seat)).length:0;
+  const availableQuantity=returnTripId?Math.min(freeSeats(outboundId,outboundVehicle),freeSeats(returnTripId,returnVehicle)):freeSeats(outboundId,outboundVehicle);
   const matchingSeatTypes=!returnTripId||sameRoundTripSeatType(outboundVehicle?{type:outboundVehicle.type}:undefined,returnVehicle?{type:returnVehicle.type}:undefined);
   const from = route?.from ?? '', to = route?.to ?? '';
   const fromStation = from, toStation = to;
@@ -326,9 +328,11 @@ function SeatBookingContent() {
       <main className={styles.mainContainer}>
         <div className={styles.quantityControl}>
           <label htmlFor="booking-ticket-count">Số vé</label>
-          <select id="booking-ticket-count" value={quantity} disabled={saving||seatRefreshing} onChange={event=>{const params=new URLSearchParams(searchParams.toString());params.set('count',event.target.value);router.replace('/dat-ve?'+params.toString(),{scroll:false});}}>
-            {Array.from({length:MAX_BOOKING_QUANTITY},(_,index)=>index+1).map(count=><option key={count} value={count}>{count}</option>)}
+          <select id="booking-ticket-count" value={quantity<=availableQuantity?quantity:0} disabled={saving||seatRefreshing||availableQuantity===0} onChange={event=>{const params=new URLSearchParams(searchParams.toString());params.set('count',event.target.value);router.replace('/dat-ve?'+params.toString(),{scroll:false});}}>
+            {quantity>availableQuantity&&<option value={0}>{availableQuantity?'Chọn lại số vé':'Hết ghế trống'}</option>}
+            {Array.from({length:availableQuantity},(_,index)=>index+1).map(count=><option key={count} value={count}>{count}</option>)}
           </select>
+          <span>Còn {availableQuantity} ghế trống{returnTripId?' cho mỗi chiều':''}</span>
         </div>
               {(seatWarning||selectionUnavailable) && (
                 <div className={styles.warningBanner}>{seatWarning||'Một số ghế vừa được đặt. Vui lòng bỏ chọn ghế đó và chọn ghế còn trống.'}</div>
@@ -457,7 +461,7 @@ function SeatBookingContent() {
                     <strong>{grandTotal.toLocaleString("vi-VN")}đ</strong>
                   </div>
 
-                  <button type="submit" disabled={saving || !account || !hasEmail || !!accountError || !price || outboundSeats.length!==quantity || (!!returnTripId&&returnSeats.length!==quantity)} className={styles.paySubmitBtn}>
+                  <button type="submit" disabled={saving || !account || !hasEmail || !!accountError || !price || quantity>availableQuantity || outboundSeats.length!==quantity || (!!returnTripId&&returnSeats.length!==quantity)} className={styles.paySubmitBtn}>
                     {saving ? 'Đang đặt vé...' : 'Thanh toán'}
                   </button>
                 </div>

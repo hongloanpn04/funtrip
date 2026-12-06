@@ -6,7 +6,6 @@ import { eligibleBookingVouchers, mutateTicket, quote } from '@/server/tickets';
 import { paymentConfig } from '@/server/payments';
 import { expireUnpaidTickets } from '@/server/payment-expiry';
 import { sameDayBookings } from '@/server/booking-warning';
-import { MAX_BOOKING_QUANTITY } from '@/lib/booking-quantity';
 import { validateRoundTrip } from '@/server/round-trip';
 
 export async function POST(request: Request) {
@@ -14,14 +13,14 @@ export async function POST(request: Request) {
     const user = await requireUser(request);
     const body = await request.json();
     const trip = text(body.trip, 20);
-    if (!Array.isArray(body.seats) || body.seats.length < 1 || body.seats.length > 5) throw new ApiError('Chọn từ 1 đến 5 ghế.');
+    if (!Array.isArray(body.seats) || body.seats.length < 1) throw new ApiError('Vui lòng chọn ghế.');
     const seats = body.seats.map((s: unknown) => text(s, 10));
     if (new Set(seats).size !== seats.length) throw new ApiError('Ghế bị trùng.');
-    if(body.quantity!==undefined&&(!Number.isInteger(body.quantity)||body.quantity<1||body.quantity>MAX_BOOKING_QUANTITY))throw new ApiError('Số vé phải từ 1 đến 5.');
+    if(body.quantity!==undefined&&(!Number.isSafeInteger(body.quantity)||body.quantity<1))throw new ApiError('Số vé phải là số nguyên dương.');
     if(body.quantity!==undefined&&seats.length!==body.quantity)throw new ApiError('Số ghế đã chọn phải bằng số vé cần đặt.');
     const returnTrip=body.returnTrip?text(body.returnTrip,20):'';
     const returnSeats=returnTrip&&Array.isArray(body.returnSeats)?body.returnSeats.map((s:unknown)=>text(s,10)):[];
-    if(returnTrip&&(returnSeats.length<1||returnSeats.length>5||new Set(returnSeats).size!==returnSeats.length))throw new ApiError('Chọn từ 1 đến 5 ghế khác nhau cho lượt về.');
+    if(returnTrip&&(returnSeats.length<1||new Set(returnSeats).size!==returnSeats.length))throw new ApiError('Vui lòng chọn các ghế khác nhau cho lượt về.');
     if(returnTrip&&returnSeats.length!==seats.length)throw new ApiError('Vui lòng chọn cùng số ghế cho lượt đi và lượt về.');
     const selections=[...seats.map((seat:string)=>({trip,seat})),...returnSeats.map((seat:string)=>({trip:returnTrip,seat}))];
     const voucher = String(body.voucher ?? '').trim();
@@ -31,6 +30,11 @@ export async function POST(request: Request) {
       await c.query('BEGIN');
       await c.query('LOCK TABLE public.tuyen_duong,public.tai_xe,public.phuong_tien,public.chuyen_xe,public.ve,public.ma_giam_gia IN SHARE ROW EXCLUSIVE MODE');
       if(returnTrip)await validateRoundTrip(c,trip,returnTrip);
+      for(const journey of [{id:trip,seats},...(returnTrip?[{id:returnTrip,seats:returnSeats}]:[])]){
+        const capacity=(await c.query(`SELECT p.so_cho-(SELECT count(*) FROM public.ve v WHERE v.ma_chuyen=c.ma_chuyen AND v.trang_thai<>'Đã hủy') AS available FROM public.chuyen_xe c JOIN public.phuong_tien p ON p.ma_xe=c.ma_xe WHERE c.ma_chuyen=$1`,[journey.id])).rows[0];
+        if(!capacity)throw new ApiError('Chuyến không tồn tại.');
+        if(journey.seats.length>Number(capacity.available))throw new ApiError('Số vé vượt quá số ghế còn trống của chuyến. Vui lòng chọn lại.',409);
+      }
       for(const selection of selections){
         const occupied=await c.query("SELECT 1 FROM public.ve WHERE ma_chuyen=$1 AND ma_ghe=$2 AND trang_thai<>'Đã hủy'",[selection.trip,selection.seat]);
         if(occupied.rowCount)throw new ApiError('Ghế vừa được đặt. Vui lòng chọn lại.',409);

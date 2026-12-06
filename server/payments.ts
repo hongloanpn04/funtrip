@@ -57,7 +57,7 @@ export async function paymentStatus(ticketId:string) {
 }
 // Also lets an existing pending multi-seat checkout move to one QR without changing its fares.
 export async function groupPayments(ids:string[],userId:string) {
- if(ids.length<1||ids.length>10||new Set(ids).size!==ids.length)throw new ApiError('Danh sách vé thanh toán không hợp lệ.');
+ if(ids.length<1||new Set(ids).size!==ids.length)throw new ApiError('Danh sách vé thanh toán không hợp lệ.');
  const c=await db.connect();
  try {
   await c.query('BEGIN');
