@@ -17,6 +17,11 @@ async function findDuplicate(client: PoolClient, from: string, to: string, exclu
   return rows[0] as { ma_tuyen: string } | undefined;
 }
 
+async function syncReverseMetrics(client:PoolClient,id:string,from:string,to:string,distance:number,duration:number){
+  await client.query(`UPDATE public.tuyen_duong SET quang_duong_km=$4,thoi_gian_phut=$5
+    WHERE ma_tuyen<>$1 AND lower(btrim(diem_di))=lower(btrim($3)) AND lower(btrim(diem_den))=lower(btrim($2))`,[id,from,to,distance,duration]);
+}
+
 async function handleGET() {
   try {
     const { rows } = await db.query(`
@@ -85,7 +90,7 @@ async function handlePOST(request: Request) {
       RETURNING *`,
       [id, name, from, to, distance, duration, status]
     );
-
+    await syncReverseMetrics(client,id,from,to,distance,duration);
     await client.query('COMMIT');
     return Response.json(rows[0], { status: 201 });
   } catch (error) {
@@ -197,6 +202,7 @@ async function handlePUT(request: Request) {
       );
     }
 
+    await syncReverseMetrics(client,originalId,from,to,distance,duration);
     await client.query('COMMIT');
     return Response.json(rows[0]);
   } catch (error) {

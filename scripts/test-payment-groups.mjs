@@ -86,12 +86,14 @@ try{
  await db.query("INSERT INTO public.phuong_tien(ma_xe,bien_so,loai_xe,so_cho,so_tang) VALUES($1::text,$1::text,'Ghế ngồi',20,1)",[reverse]);
  await db.query("INSERT INTO public.chuyen_xe(ma_chuyen,ma_tuyen,ma_xe,ma_tai_xe,gio_xuat_ben,gio_den_du_kien) SELECT $1::text,$1::text,$1::text,ma_tai_xe,gio_xuat_ben+interval '2 hours',gio_xuat_ben+interval '3 hours' FROM public.chuyen_xe WHERE ma_chuyen=$2",[reverse,tag]);
  const selection={trip:tag,seats:['12','13'],returnTrip:reverse,returnSeats:['01','02']};
- for(const [column,value] of [['loai_xe','Limousine'],['so_cho',19],['so_tang',2]]){
-  await db.query(`UPDATE public.phuong_tien SET ${column}=$2 WHERE ma_xe=$1`,[reverse,value]);
-  const invalid=(await api('/api/bookings',{action:'quote',...selection},cookies[0],409)).data;assert.match(invalid.message,/cùng loại xe/);
-  const invalidBook=(await api('/api/bookings',{action:'book',...selection,expectedTotal:1,acknowledgedTickets:ids},cookies[0],409)).data;assert.match(invalidBook.message,/cùng loại xe/);
-  await db.query("UPDATE public.phuong_tien SET loai_xe='Ghế ngồi',so_cho=20,so_tang=1 WHERE ma_xe=$1",[reverse]);
+ await db.query("UPDATE public.phuong_tien SET loai_xe='Limousine' WHERE ma_xe=$1",[reverse]);
+ const invalid=(await api('/api/bookings',{action:'quote',...selection},cookies[0],409)).data;assert.match(invalid.message,/cùng loại ghế/);
+ const invalidBook=(await api('/api/bookings',{action:'book',...selection,expectedTotal:1,acknowledgedTickets:ids},cookies[0],409)).data;assert.match(invalidBook.message,/cùng loại ghế/);
+ for(const [capacity,floors,returnSeats] of [[19,1,['01','02']],[20,2,['A01','A02']]]){
+  await db.query("UPDATE public.phuong_tien SET loai_xe='Ghế ngồi',so_cho=$2,so_tang=$3 WHERE ma_xe=$1",[reverse,capacity,floors]);
+  const allowed=(await api('/api/bookings',{action:'quote',...selection,returnSeats},cookies[0])).data;assert.ok(allowed.total>0,'Same seat category permits a different bus layout.');
  }
+ await db.query('UPDATE public.phuong_tien SET so_cho=24,so_tang=2 WHERE ma_xe=$1',[reverse]);selection.returnSeats=['A01','A02'];
  await api('/api/bookings',{action:'quote',...selection,returnSeats:['01']},cookies[0],400);
  await api('/api/bookings',{action:'quote',...selection,returnTrip:tag},cookies[0],409);
  await db.query("UPDATE public.chuyen_xe SET gio_xuat_ben=(SELECT gio_den_du_kien FROM public.chuyen_xe WHERE ma_chuyen=$2),gio_den_du_kien=(SELECT gio_den_du_kien+interval '1 hour' FROM public.chuyen_xe WHERE ma_chuyen=$2) WHERE ma_chuyen=$1",[reverse,tag]);
@@ -142,7 +144,7 @@ try{
   assert.equal((await api('/api/payments/'+retryTicket.id,undefined,registered.cookie)).data.emailStatus,'sent');
   const all=await emails();assert.ok(!all.some(mail=>mail.body.subject.includes(cancelIds[0])||mail.body.subject.includes(expiredIds[0])),'Canceled/expired payments never send tickets.');
  }
- console.log('PASS: round-trip reversed endpoints; same vehicle type/capacity/floors on a different bus; equal seat counts; equal-arrival rejection; overnight return; atomic two-leg pricing/booking/payment; same boarding QR across both legs; one scan per direction; wrong-trip and repeated-scan rejection.');
+ console.log('PASS: round-trip reversed endpoints; same seat category with different bus capacities/floors; equal seat counts; equal-arrival rejection; overnight return; atomic two-leg pricing/booking/payment; same boarding QR across both legs; one scan per direction; wrong-trip and repeated-scan rejection.');
  console.log('PASS: one total/reference for two seats; atomic confirmation; distinct boarding QR per seat; ownership; short transfer; duplicate/concurrent webhook; cancellation; expiry; late transfer; cancel/payment race; legacy pending grouping; single-seat compatibility. No real money transferred.');
 }finally{
  try{

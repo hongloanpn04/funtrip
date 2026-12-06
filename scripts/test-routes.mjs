@@ -28,6 +28,7 @@ async function request(body, expected, method = 'POST', auth = cookie) {
   return { status: response.status, value };
 }
 const edit = (id, body) => ({ ...body, id, originalId: id });
+const metrics=async id=>(await db.query('SELECT quang_duong_km::float8 AS distance,thoi_gian_phut AS duration FROM public.tuyen_duong WHERE ma_tuyen=$1',[id])).rows[0];
 
 try {
   const admin = (await db.query("SELECT ma_tai_khoan FROM public.tai_khoan WHERE vai_tro='Quản trị viên' AND NOT da_khoa LIMIT 1")).rows[0];
@@ -42,12 +43,24 @@ try {
     assert.ok(duplicate.message.includes(first.ma_tuyen), 'The error identifies the existing route.');
     assert.match(duplicate.message, /theo chiều này/);
   }
-  const reverse = (await request(entry(b, a), 201)).value;
+  const reverse = (await request({...entry(b,a),distance:'200',duration:'90'}, 201)).value;
   assert.notEqual(reverse.ma_tuyen, first.ma_tuyen);
   assert.equal(reverse.diem_di,b);assert.equal(reverse.diem_den,a);
+  assert.deepEqual(await metrics(first.ma_tuyen),{distance:200,duration:90},'Creating the reverse direction synchronizes its metrics.');
   await request(entry(a, '  ' + a.toUpperCase() + '  '), 400);
   const second = (await request(entry(c, d), 201)).value;
   await request(edit(first.ma_tuyen, { ...entry(a, b), name: 'Đã sửa tên tuyến', distance: '150' }), 200, 'PUT');
+  assert.deepEqual(await metrics(reverse.ma_tuyen),{distance:150,duration:120},'Forward edits update reverse distance and minutes.');
+  await request(edit(reverse.ma_tuyen,{...entry(b,a),distance:'175',duration:'95'}),200,'PUT');
+  assert.deepEqual(await metrics(first.ma_tuyen),{distance:175,duration:95},'Reverse edits update the forward direction.');
+  const concurrentEdits=await Promise.all([
+    request(edit(first.ma_tuyen,{...entry(a,b),distance:'225',duration:'180'}),200,'PUT'),
+    request(edit(reverse.ma_tuyen,{...entry(b,a),distance:'230',duration:'210'}),200,'PUT'),
+  ]);assert.ok(concurrentEdits.every(result=>result.status===200));
+  const consistent=await metrics(first.ma_tuyen);assert.deepEqual(await metrics(reverse.ma_tuyen),consistent);assert.ok((consistent.distance===225&&consistent.duration===180)||(consistent.distance===230&&consistent.duration===210));
+  await request(edit(first.ma_tuyen,{...entry(a,b),distance:'0',duration:'30'}),400,'PUT');
+  assert.deepEqual(await metrics(first.ma_tuyen),consistent);assert.deepEqual(await metrics(reverse.ma_tuyen),consistent);
+  assert.deepEqual(await metrics(second.ma_tuyen),{distance:100,duration:120},'Unrelated route metrics are not changed.');
   await request(edit(first.ma_tuyen, entry(b, a)), 409, 'PUT');
   await request(edit(second.ma_tuyen, entry(b, a)), 409, 'PUT');
   const original = (await db.query('SELECT diem_di,diem_den FROM public.tuyen_duong WHERE ma_tuyen=$1', [second.ma_tuyen])).rows[0];
@@ -69,7 +82,7 @@ try {
   await db.query('INSERT INTO public.tuyen_duong(ma_tuyen,ten_tuyen,diem_di,diem_den,quang_duong_km,thoi_gian_phut) VALUES($1,$2,$3,$4,100,120)', [legacyId, a + ' - ' + b, a, b]);
   await request(edit(first.ma_tuyen, { ...entry(a, b), distance: '175' }), 200, 'PUT');
   assert.equal((await db.query('SELECT count(*)::int AS n FROM public.tuyen_duong WHERE ma_tuyen=ANY($1::text[])', [[first.ma_tuyen, legacyId]])).rows[0].n, 2);
-  console.log('PASS: reverse routes get separate IDs and endpoints; duplicate same-direction routes blocked; case/outer whitespace ignored; reverse edits allowed only when unoccupied; concurrent reverse saves both succeed and concurrent same-direction saves are deduplicated; inactive routes included; existing metadata edits and legacy records preserved.');
+  console.log('PASS: two-way distance/duration synchronization on create and edit; atomic concurrent edits; invalid edits preserve both directions; unrelated routes preserved; separate directional IDs; duplicate checks; case/whitespace handling; inactive and legacy routes preserved.');
 } finally {
   try {
     if (ids.length) await db.query('DELETE FROM public.tuyen_duong WHERE ma_tuyen=ANY($1::text[])', [ids]);

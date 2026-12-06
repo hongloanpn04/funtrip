@@ -13,7 +13,7 @@ import type { User } from '@/server/auth';
 import type { SameDayBooking } from '@/lib/booking-warning';
 import type { BookingVoucher } from '@/lib/booking-vouchers';
 import SameDayBookingDialog from './SameDayBookingDialog';
-import {sameRoundTripVehicle} from '@/lib/round-trip';
+import {sameRoundTripSeatType} from '@/lib/round-trip';
 
 
 interface SeatItem {
@@ -47,7 +47,7 @@ function SeatBookingContent() {
   const vehicle = data.vehicles.find(v=>v.id===trip?.vehicle);
   const outboundTrip=data.trips.find(t=>t.id===outboundId),returnTrip=data.trips.find(t=>t.id===returnTripId);
   const outboundVehicle=data.vehicles.find(v=>v.id===outboundTrip?.vehicle),returnVehicle=data.vehicles.find(v=>v.id===returnTrip?.vehicle);
-  const matchingVehicles=!returnTripId||sameRoundTripVehicle(outboundVehicle?{type:outboundVehicle.type,capacity:outboundVehicle.capacity,floors:outboundVehicle.floors}:undefined,returnVehicle?{type:returnVehicle.type,capacity:returnVehicle.capacity,floors:returnVehicle.floors}:undefined);
+  const matchingSeatTypes=!returnTripId||sameRoundTripSeatType(outboundVehicle?{type:outboundVehicle.type}:undefined,returnVehicle?{type:returnVehicle.type}:undefined);
   const from = route?.from ?? '', to = route?.to ?? '';
   const fromStation = from, toStation = to;
   const departTime = trip?.depart.slice(11,16) ?? '', arriveTime = trip?.arrive.slice(11,16) ?? '';
@@ -105,7 +105,7 @@ function SeatBookingContent() {
   const selectionKey = JSON.stringify([outboundSeats,returnSeats,outboundId,returnTripId]);
   const seatKey = JSON.stringify([selectionKey,appliedVoucher]);
   const selectionUnavailable=outboundSeats.some(seat=>data.occupied.some(item=>item.trip===outboundId&&item.seat===seat))||returnSeats.some(seat=>data.occupied.some(item=>item.trip===returnTripId&&item.seat===seat));
-  const price = pricing?.key===seatKey&&!seatRefreshing&&!seatLoadFailed&&!selectionUnavailable&&matchingVehicles ? pricing.value : undefined;
+  const price = pricing?.key===seatKey&&!seatRefreshing&&!seatLoadFailed&&!selectionUnavailable&&matchingSeatTypes ? pricing.value : undefined;
   const eligibleVouchers = pricing?.selectionKey===selectionKey ? pricing.value.vouchers ?? [] : [];
   useEffect(()=>{if(!outboundSeats.length||(returnTripId&&returnSeats.length!==outboundSeats.length))return;const controller=new AbortController();
     fetch('/api/bookings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'quote',trip:outboundId,seats:outboundSeats,...(returnTripId?{returnTrip:returnTripId,returnSeats}:{}),voucher:appliedVoucher}),signal:controller.signal})
@@ -228,7 +228,7 @@ function SeatBookingContent() {
 
   if(loading)return <main className="ft-public-alert" role="status">Đang tải chuyến xe...</main>;
   if(!trip)return <main className="ft-public-alert"><p>{catalogueError || 'Chuyến không tồn tại hoặc đã ngừng đặt vé.'}</p><Link href="/">Chọn chuyến khác</Link></main>;
-  if(returnTripId&&!matchingVehicles)return <main className="ft-public-alert"><p>Chuyến về phải cùng loại xe, số ghế và số tầng với chuyến đi. Vui lòng chọn lại chuyến về.</p><Link href="/">Chọn chuyến khác</Link></main>;
+  if(returnTripId&&!matchingSeatTypes)return <main className="ft-public-alert"><p>Chuyến về phải cùng loại ghế với chuyến đi. Vui lòng chọn lại chuyến về.</p><Link href="/">Chọn chuyến khác</Link></main>;
   return (
     <div className={styles.pageWrapper}>
       {/* HEADER XANH NAVY ĐỒNG BỘ HỆ THỐNG */}
