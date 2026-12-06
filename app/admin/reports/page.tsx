@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Heading, Table } from '../_components/ui';
 import { money, routeName, sold } from '../_lib/data';
 import { useAdmin } from '../_lib/store';
+import { revenueWorkbook } from '@/lib/revenue-workbook';
 
 const periods = ['Ngày', 'Tuần', 'Tháng', 'Quý', 'Năm'];
 
@@ -27,6 +28,8 @@ export default function ReportsPage() {
   const [to, setTo] = useState('');
   const [route, setRoute] = useState('');
   const [tripId, setTripId] = useState('');
+  const [exporting,setExporting]=useState(false);
+  const [exportError,setExportError]=useState('');
   const invalidRange = Boolean(from && to && from > to);
   const trips = operations.trips.filter((trip) => !route || trip.route === route);
   const rows = trips.filter((trip) => {
@@ -54,25 +57,21 @@ export default function ReportsPage() {
   }
   const max = Math.max(1, ...chart.values());
 
-  function exportCsv() {
-    const lines = [
-      ['Tuyến', 'Mã chuyến', 'Ngày đi', 'Vé đã bán', 'Tổng số ghế', 'Tỷ lệ lấp đầy', 'Doanh thu (đồng)'],
-      ...rows.map((row) => [row.route, row.id, row.day, row.sold, row.seats, occupancy(row.seats, row.sold), row.revenue]),
-      ['Tổng cộng', '', '', total.sold, total.seats, occupancy(total.seats, total.sold), total.revenue],
-    ];
-    const csv = lines.map((line) => line.map((cell) => '"' + String(cell).replaceAll('"', '""') + '"').join(',')).join('\r\n');
-    const url = URL.createObjectURL(new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8' }));
-    const anchor = document.createElement('a');
-    anchor.href = url;
-    anchor.download = 'funtrip-bao-cao-doanh-thu.csv';
-    anchor.click();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  async function exportExcel() {
+    if(exporting)return;
+    setExporting(true);setExportError('');
+    try {
+      const {default:writeExcelFile}=await import('write-excel-file/browser');
+      await writeExcelFile(revenueWorkbook(rows),{sheet:'Báo cáo doanh thu',columns:[{width:48},{width:16},{width:16},{width:14},{width:16},{width:18},{width:24}],stickyRowsCount:1},{fontFamily:'Calibri',fontSize:11}).toFile('funtrip-bao-cao-doanh-thu.xlsx');
+    } catch {setExportError('Không thể tải báo cáo Excel. Vui lòng thử lại.');}
+    finally {setExporting(false);}
   }
 
   return <>
     <Heading title="Báo cáo doanh thu" description="Xem số vé bán, doanh thu và tỷ lệ lấp đầy theo ngày đi.">
-      <button className="ft-primary-button" disabled={!rows.length} onClick={exportCsv}>Tải Excel</button>
+      <button className="ft-primary-button" disabled={!rows.length||exporting} onClick={exportExcel}>{exporting?'Đang tạo Excel…':'Tải Excel'}</button>
     </Heading>
+    {exportError&&<p className="ft-notice is-error" role="alert">{exportError}</p>}
     <section className="ft-data-panel">
       <div className="ft-controls">
         <label className="ft-form-field"><span>Kỳ báo cáo</span><select value={period} onChange={(event) => setPeriod(event.target.value)}>{periods.map((item) => <option key={item}>{item}</option>)}</select></label>
