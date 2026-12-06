@@ -145,6 +145,15 @@ try{
  await api('/api/admin/tickets',{action:'pay',ticket:{id:manual[1].id}},cookies[1]);
  assert.deepEqual(await states(manual.map(t=>t.id)),['Đã thanh toán','Đã thanh toán'],'Admin confirmation also confirms the full checkout.');
  if(process.env.EMAIL_CAPTURE_PATH){const mail=await waitForMail(manual[0].id);assert.equal(mail.attachment.length,2);}
+ const refundAccount={bankBin:'970436',accountNumber:'00987654321',accountName:'KHACH THU',reason:'Khách hủy vé trước 12 tiếng'};
+ const cancelPaid=async id=>(await api('/api/tickets/'+id+'/cancel',refundAccount,cookies[0],201)).data;
+ const canceledPass=rp.passes[1];
+ await cancelPaid(canceledPass[1]);assert.deepEqual(await states(canceledPass),['Đã thanh toán','Đã hủy'],'Canceling the return leg leaves the outbound usable.');
+ assert.deepEqual(await getQR(canceledPass[0]),await getQR(canceledPass[1]),'A one-leg cancellation preserves the existing shared boarding QR.');
+ await cancelPaid(canceledPass[0]);assert.equal((await api('/api/payments/'+rt[0].id)).data.passes.length,1,'Fully canceled passenger passes are no longer issued.');
+ for(const item of manual)await cancelPaid(item.id);
+ const canceledCheckout=(await api('/api/payments/'+manual[0].id)).data;assert.equal(canceledCheckout.ticketStatus,'Đã hủy');assert.equal(canceledCheckout.status,'Đã thanh toán','Bank payment history remains paid after ticket cancellation.');assert.deepEqual(canceledCheckout.passes,[]);
+ await downloadPDF(manual[0].id,cookies[0],409);
  const pass=rp.passes[0];
  const unchangedQR=await getQR(pass[0]);
  await api('/api/admin/tickets',{action:'exchange',ticket:{id:pass[0],trip:tag,seat:'15'}},cookies[1]);
@@ -176,6 +185,7 @@ try{
  console.log('PASS: one total/reference for two seats; atomic confirmation; distinct boarding QR per seat; ownership; short transfer; duplicate/concurrent webhook; cancellation; expiry; late transfer; cancel/payment race; legacy pending grouping; single-seat compatibility. No real money transferred.');
 }finally{
  try{
+  if(ids.length){await db.query('DELETE FROM public.giao_dich_hoan_tien WHERE hoan_tien_id IN(SELECT id FROM public.hoan_tien WHERE ma_ve=ANY($1::text[]))',[ids]);await db.query('DELETE FROM public.hoan_tien WHERE ma_ve=ANY($1::text[])',[ids]);}
   if(ids.length){await db.query('DELETE FROM public.giao_dich_thanh_toan WHERE thanh_toan_id IN(SELECT id FROM public.thanh_toan WHERE ma_ve=ANY($1::text[]))',[ids]);await db.query('DELETE FROM public.thanh_toan WHERE ma_ve=ANY($1::text[])',[ids]);await db.query('DELETE FROM public.nhat_ky_ve WHERE ma_ve=ANY($1::text[])',[ids]);await db.query('DELETE FROM public.ve WHERE ma_ve=ANY($1::text[])',[ids]);}
   await db.query('DELETE FROM public.phien_dang_nhap WHERE ma_tai_khoan=ANY($1::text[])',[accounts]);await db.query('DELETE FROM public.tai_khoan WHERE ma_tai_khoan=ANY($1::text[])',[accounts]);
   await db.query('DELETE FROM public.gia_co_so WHERE ma_gia=$1',[tag]);await db.query('DELETE FROM public.chuyen_xe WHERE ma_chuyen=ANY($1::text[])',[[tag,tag+'R']]);await db.query('DELETE FROM public.phuong_tien WHERE ma_xe=ANY($1::text[])',[[tag,tag+'R']]);await db.query('DELETE FROM public.tai_xe WHERE ma_tai_xe=$1',[tag]);await db.query('DELETE FROM public.tuyen_duong WHERE ma_tuyen=ANY($1::text[])',[[tag,tag+'R']]);

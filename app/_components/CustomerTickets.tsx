@@ -1,6 +1,8 @@
 'use client';
 import Link from 'next/link';
 import TicketDownloadButton from './TicketDownloadButton';
+import PaidCancellationDialog from './PaidCancellationDialog';
+import {refundEligibility} from '@/lib/refund-policy';
 import {useRef,useState} from 'react';
 import {useRouter} from 'next/navigation';
 import {useCustomerTickets,remainingSeconds,countdown,type CustomerTicket} from './useCustomerTickets';
@@ -10,6 +12,7 @@ const dateTime=(value:string)=>new Intl.DateTimeFormat('vi-VN',{dateStyle:'short
 function TicketCard({ticket,returnTicket,serverNow,onChanged}:{ticket:CustomerTicket;returnTicket?:CustomerTicket;serverNow:number;onChanged:()=>void}){
  const router=useRouter(),pending=useRef(false);
  const [canceling,setCanceling]=useState(false),[error,setError]=useState('');
+ const [cancelTicket,setCancelTicket]=useState<CustomerTicket>(),[notice,setNotice]=useState('');
  const seconds=remainingSeconds(ticket,serverNow),waiting=ticket.status==='Chờ thanh toán',payable=waiting&&!!ticket.expiresAt&&seconds>0;
  const expired=ticket.expiredByTimeout,paid=[ticket,returnTicket].some(t=>t&&['Đã thanh toán','Đã lên xe'].includes(t.status));
  const label=returnTicket?(ticket.status==='Đã lên xe'&&returnTicket.status==='Đã lên xe'?'Đã hoàn thành':waiting?'Chờ thanh toán':ticket.status==='Đã hủy'&&returnTicket.status==='Đã hủy'?'Đã hủy':'Khứ hồi'):ticket.status;
@@ -31,10 +34,17 @@ function TicketCard({ticket,returnTicket,serverNow,onChanged}:{ticket:CustomerTi
   <p className={styles.meta}>{dateTime(ticket.departure)} · {ticket.trip} · Ghế {ticket.seat}</p><p className={styles.booked}>Ngày đặt: {ticket.booked}</p>
   {returnTicket&&<div><strong>Vé khứ hồi</strong><p className={styles.meta}>Lượt đi: {ticket.status}</p><p className={styles.meta}>Lượt về: {returnTicket.from} → {returnTicket.to}<br/>{dateTime(returnTicket.departure)} · {returnTicket.trip} · Ghế {returnTicket.seat} · {returnTicket.status}</p></div>}
   {ticket.refundStatus && <p className={styles.booked}>{ticket.refundStatus === 'Chờ chuyển tiền' ? 'Đang chờ hoàn tiền qua ngân hàng.' : ticket.refundStatus === 'Đã hoàn tiền' ? 'Đã hoàn tiền qua ngân hàng.' : 'Giao dịch hoàn tiền đang được kiểm tra, đối soát.'}</p>}
+  {returnTicket?.refundStatus&&<p className={styles.booked}>Hoàn tiền lượt về: {returnTicket.refundStatus==='Chờ chuyển tiền'?'Đang chờ chuyển tiền':returnTicket.refundStatus}</p>}
   <div className={styles.bottom}><div><span className={styles.passenger}>{ticket.name}</span><strong className={styles.price}>{money(ticket.price+(returnTicket?.price??0))}</strong></div>
    {payable?<div className={styles.payment}><div className={seconds<=60?styles.urgent:styles.timer}><span>Thanh toán trong</span><strong role="timer" aria-label={'Thời gian thanh toán còn lại vé '+ticket.id}>{countdown(seconds)}</strong></div><div className={styles.actions}><Link className={styles.primary} aria-disabled={canceling} onClick={event=>{if(pending.current)event.preventDefault();}} href={'/thanh-toan?tickets='+encodeURIComponent(ticket.id)}>Thanh toán</Link><button type="button" className={styles.cancel} disabled={canceling} onClick={()=>void cancelPayment()}>{canceling?'Đang hủy…':'Hủy thanh toán'}</button></div></div>:waiting?<p className={styles.expired}>{ticket.expiresAt?'Đã hết thời gian thanh toán. Đang cập nhật trạng thái hủy…':'Chưa có yêu cầu thanh toán.'}</p>:expired?<p className={styles.expired}>Đã hủy do hết thời gian thanh toán.</p>:paid?<div className={styles.actions}><TicketDownloadButton ticketId={ticket.id}/>{ticket.expiresAt&&<Link className={styles.secondary} href={'/thanh-toan?tickets='+encodeURIComponent(ticket.id)}>Xem vé</Link>}</div>:null}
   </div>
   {error&&<p role="alert" className={styles.expired}>{error}</p>}
+  {[ticket,...(returnTicket?[returnTicket]:[])].filter(item=>item.status==='Đã thanh toán'&&!item.refundStatus).map(item=>{
+    const eligibility=refundEligibility(item.status,!!item.refunded,item.departure,new Date(serverNow));
+    return <div key={item.id} className={styles.actions}><button type="button" className={styles.cancel} disabled={!eligibility.allowed||canceling} title={eligibility.reason??undefined} onClick={()=>setCancelTicket(item)}>{returnTicket?(item.id===ticket.id?'Hủy lượt đi':'Hủy lượt về'):'Hủy vé'}</button>{!eligibility.allowed&&<span className={styles.booked}>{eligibility.reason}</span>}</div>;
+  })}
+  {cancelTicket&&<PaidCancellationDialog ticket={cancelTicket} onClose={()=>setCancelTicket(undefined)} onSaved={message=>{setNotice(message);onChanged();}}/>}
+  {notice&&<p role="status" className={styles.booked}>{notice}</p>}
  </article>;
 }
 export default function CustomerTickets({compact=false}:{compact?:boolean}){

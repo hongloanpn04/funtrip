@@ -62,6 +62,7 @@ export default function RefundDialog({ ticket, onClose }: { ticket: Ticket; onCl
         <div className="ft-modal-actions"><button type="button" className="ft-outline-button" disabled={busy} onClick={onClose}>Đóng</button><button className="ft-primary-button" disabled={busy}>{busy ? 'Đang tạo…' : 'Tạo QR hoàn tiền'}</button></div>
       </form>}
       {refund && <>
+        {ticket.status==='Đã hủy'&&!refund.ticketRefunded&&<p className="ft-notice">Vé đã hủy và ghế đã được trả. Cần chuyển hoàn tiền cho khách theo yêu cầu dưới đây.</p>}
         <p className={'ft-notice' + (refund.status === 'Cần đối soát' ? ' is-error' : '')} role="status">{refund.status === 'Đã hoàn tiền' ? 'Ngân hàng đã ghi nhận giao dịch hoàn tiền. Vé đã hủy và ghế đã được trả.' : refund.status === 'Cần đối soát' ? 'Giao dịch hoàn tiền cần đối soát. Kiểm tra giao dịch ngân hàng trước khi chuyển thêm.' : 'Chờ chuyển tiền — chưa ghi nhận hoàn tiền.'}</p>
         {refund.status === 'Chờ chuyển tiền' && !refund.ticketRefunded && <>
           <div className="ft-refund-qr"><Image unoptimized src={'/api/admin/refunds/' + encodeURIComponent(ticket.id) + '/qr?v=' + imageVersion} alt={'QR hoàn tiền vé ' + ticket.id} width={220} height={220} onError={() => setImageError(true)}/></div>

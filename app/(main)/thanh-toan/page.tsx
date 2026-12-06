@@ -196,9 +196,9 @@ function PaymentContent() {
                     <Image unoptimized src={'/api/tickets/'+encodeURIComponent(bookingCode)+'/qr'} alt={'QR vé '+bookingCode} width={112} height={112}/>
                   </div>
                   <span className={styles.qrCaption}>
-                    {returnTicket?'Dùng mã này để soát lượt đi và lượt về':'Đưa mã này cho nhân viên khi lên xe'}
+                    {returnTicket?(issued.status==='Đã hủy'||returnTicket.status==='Đã hủy'?'QR chỉ áp dụng cho lượt chưa hủy':'Dùng mã này để soát lượt đi và lượt về'):'Đưa mã này cho nhân viên khi lên xe'}
                   </span>
-                  <span className={styles.paidStatusBadge}>ĐÃ THANH TOÁN</span>
+                  <span className={styles.paidStatusBadge}>{returnTicket?'Lượt đi: '+issued.status:issued.status}</span>
                 </div>
               </div>
               {returnTicket&&(()=>{const back=details?.operations.trips.find(t=>t.id===returnTicket.trip),backRoute=details?.operations.routes.find(r=>r.id===back?.route);return <div className={styles.returnPassDetails}>

@@ -52,8 +52,9 @@ export async function paymentStatus(ticketId:string) {
  const first=members.reduce((a,b)=>new Date(a.tao_luc).getTime()<new Date(b.tao_luc).getTime()?a:b);
  const paid=members.every(p=>['Đã thanh toán','Đã lên xe'].includes(p.ticket_status))||members.every(p=>p.trang_thai==='Đã thanh toán');
  const pending=members.every(p=>p.ticket_status==='Chờ thanh toán');
- const passes=boardingPasses(members.map(p=>({id:String(p.ma_ve),group:p.ma_nhom,pair:p.ma_ve_luot_di,order:Number(p.id)})));
- return {...paymentDto({...first,ma_thanh_toan:anchor.ma_nhom,so_tien:members.reduce((sum,p)=>sum+Number(p.so_tien),0),trang_thai:members.some(p=>p.trang_thai==='Cần đối soát')?'Cần đối soát':paid?'Đã thanh toán':'Chờ thanh toán'},paid?'Đã thanh toán':pending?'Chờ thanh toán':'Đã hủy'),ticketId,ticketIds:members.map(p=>String(p.ma_ve)),passes,emailStatus:paid?await ticketEmailStatus(ticketId):null};
+ const usable=members.some(p=>['Đã thanh toán','Đã lên xe'].includes(p.ticket_status));
+ const passes=boardingPasses(members.map(p=>({id:String(p.ma_ve),group:p.ma_nhom,pair:p.ma_ve_luot_di,order:Number(p.id)}))).filter(pass=>pass.some(id=>members.some(p=>p.ma_ve===id&&p.ticket_status!=='Đã hủy')));
+ return {...paymentDto({...first,ma_thanh_toan:anchor.ma_nhom,so_tien:members.reduce((sum,p)=>sum+Number(p.so_tien),0),trang_thai:members.some(p=>p.trang_thai==='Cần đối soát')?'Cần đối soát':paid?'Đã thanh toán':'Chờ thanh toán'},paid&&usable?'Đã thanh toán':pending?'Chờ thanh toán':'Đã hủy'),ticketId,ticketIds:members.map(p=>String(p.ma_ve)),passes,emailStatus:paid&&usable?await ticketEmailStatus(ticketId):null};
 }
 // Also lets an existing pending multi-seat checkout move to one QR without changing its fares.
 export async function groupPayments(ids:string[],userId:string) {

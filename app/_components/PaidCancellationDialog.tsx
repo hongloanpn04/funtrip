@@ -1,0 +1,38 @@
+'use client';
+import {useEffect,useRef,useState,type FormEvent} from 'react';
+import {refundBanks} from '@/lib/refund-banks';
+import styles from './PaidCancellationDialog.module.css';
+
+export type CancelableTicket={id:string;price:number;trip:string;seat:string};
+export default function PaidCancellationDialog({ticket,onClose,onSaved}:{ticket:CancelableTicket;onClose:()=>void;onSaved:(message:string)=>void}){
+  const dialog=useRef<HTMLDialogElement>(null),pending=useRef(false);
+  const [busy,setBusy]=useState(false),[error,setError]=useState('');
+  useEffect(()=>{const element=dialog.current;element?.showModal();return()=>element?.close();},[]);
+  async function submit(event:FormEvent<HTMLFormElement>){
+    event.preventDefault();if(pending.current)return;
+    const body=Object.fromEntries(new FormData(event.currentTarget));pending.current=true;setBusy(true);setError('');
+    try{
+      const response=await fetch('/api/tickets/'+encodeURIComponent(ticket.id)+'/cancel',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+      const data=await response.json();if(!response.ok)throw Error(data.message||'Không thể hủy vé.');
+      onSaved(data.message);onClose();
+    }catch(e){setError(e instanceof Error?e.message:'Không thể kết nối. Vui lòng kiểm tra trạng thái vé trước khi thử lại.');}
+    finally{pending.current=false;setBusy(false);}
+  }
+  return <dialog ref={dialog} className={styles.dialog} aria-labelledby="paid-cancellation-title" onCancel={event=>{event.preventDefault();if(!pending.current)onClose();}}>
+    <h2 id="paid-cancellation-title">Hủy vé {ticket.id}</h2>
+    <p>{ticket.trip} · Ghế {ticket.seat}</p>
+    <p className={styles.amount}>Số tiền được hoàn: <strong>{ticket.price.toLocaleString('vi-VN')}đ</strong></p>
+    <p>Chỉ hủy khi còn ít nhất 12 tiếng trước giờ khởi hành. Xác nhận hủy sẽ trả ghế ngay và gửi yêu cầu hoàn tiền đến quản trị viên.</p>
+    <p>Nhập tài khoản nhận tiền để quản trị viên chuyển hoàn:</p>
+    <form onSubmit={submit}>
+      <fieldset disabled={busy}>
+        <label>Ngân hàng nhận<select name="bankBin" required defaultValue=""><option value="">Chọn ngân hàng</option>{refundBanks.map(bank=><option key={bank.bin} value={bank.bin}>{bank.name}</option>)}</select></label>
+        <label>Số tài khoản nhận<input name="accountNumber" autoComplete="off" maxLength={19} pattern="[A-Za-z0-9]{1,19}" required/></label>
+        <label>Tên chủ tài khoản nhận<input name="accountName" maxLength={80} required autoComplete="off"/></label>
+        <label>Lý do hủy vé<textarea name="reason" maxLength={1000} required rows={2}/></label>
+      </fieldset>
+      {error&&<p role="alert" className={styles.error}>{error}</p>}
+      <div className={styles.actions}><button type="button" disabled={busy} onClick={onClose}>Đóng</button><button type="submit" disabled={busy}>{busy?'Đang hủy…':'Xác nhận hủy vé'}</button></div>
+    </form>
+  </dialog>;
+}

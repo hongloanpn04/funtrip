@@ -10,6 +10,9 @@ import AdminBookingForm from './AdminBookingForm';
 import PaymentDialog from './PaymentDialog';
 import RefundDialog from './RefundDialog';
 import CustomerContactFields from './CustomerContactFields';
+import PaidCancellationDialog from '@/app/_components/PaidCancellationDialog';
+import {refundEligibility} from '@/lib/refund-policy';
+import {journeyTime} from '@/lib/round-trip';
 
 const bookingCalendar = new Intl.DateTimeFormat('sv-SE', {
   dateStyle: 'short',
@@ -21,7 +24,7 @@ function bookingDate(value?: string) {
 }
 
 export default function OrdersPage() {
-  const { accounts, operations, tickets, logs, saveTicket, busy } = useAdmin();
+  const { accounts, operations, tickets, logs, saveTicket, busy, refresh } = useAdmin();
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState('');
   const [day, setDay] = useState('');
@@ -33,11 +36,14 @@ export default function OrdersPage() {
   const [bookingOpen, setBookingOpen] = useState(false);
   const [paymentTicket, setPaymentTicket] = useState<Ticket>();
   const [refundTicket, setRefundTicket] = useState<Ticket>();
+  const [cancelPaidTicket,setCancelPaidTicket]=useState<Ticket>();
+  const [onlyCancellationRequests,setOnlyCancellationRequests]=useState(false);
+  const cancellationRequests=tickets.filter(ticket=>ticket.status==='Đã hủy'&&ticket.refundStatus==='Chờ chuyển tiền');
   const tripOf = (ticket: Ticket) => operations.trips.find((trip) => trip.id === ticket.trip);
   const rows = tickets.filter((ticket) =>
     [ticket.id, ticket.phone, ticket.trip].some((value) => value.includes(query.trim().toUpperCase())) &&
     (!status || ticket.status === status) && (!day || tripOf(ticket)?.depart.startsWith(day)) &&
-    (!route || tripOf(ticket)?.route === route));
+    (!route || tripOf(ticket)?.route === route)&&(!onlyCancellationRequests||cancellationRequests.some(item=>item.id===ticket.id)));
   const selected = tickets.find(ticket => ticket.id === modal?.ticket?.id) ?? modal?.ticket;
   const issue = modal?.action === 'Xuất vé thủ công';
   const exchange = modal?.action === 'Đổi chuyến / ghế';
@@ -64,12 +70,14 @@ export default function OrdersPage() {
         <button className="ft-outline-button" aria-expanded={issue} disabled={busy} onClick={() => { if (!issue) openModal('Xuất vé thủ công'); }}>Xuất vé thủ công</button>
       </div>
     </Heading>
+    {cancellationRequests.length>0&&<div className="ft-notice" role="status">Có {cancellationRequests.length} yêu cầu hoàn tiền cho vé đã hủy đang chờ xử lý. <button type="button" className="ft-outline-button" onClick={()=>{setQuery('');setStatus('');setDay('');setRoute('');setOnlyCancellationRequests(true);}}>Xem yêu cầu hoàn tiền</button></div>}
     {bookingOpen && <AdminBookingForm onClose={() => setBookingOpen(false)} onSaved={ticket => {
       setBookingOpen(false); setQuery(ticket.id); setStatus(''); setDay(''); setRoute(''); setMessage('');
       setPaymentTicket(ticket);
     }} />}
     {paymentTicket && <PaymentDialog ticket={tickets.find(ticket => ticket.id === paymentTicket.id) ?? paymentTicket} onClose={() => setPaymentTicket(undefined)} />}
     {refundTicket && <RefundDialog ticket={tickets.find(ticket => ticket.id === refundTicket.id) ?? refundTicket} onClose={() => setRefundTicket(undefined)} />}
+    {cancelPaidTicket&&<PaidCancellationDialog ticket={cancelPaidTicket} onClose={()=>setCancelPaidTicket(undefined)} onSaved={message=>{setMessage(message);void refresh();setRefundTicket(cancelPaidTicket);}}/>}
     {modal && <Editor title={modal.action} onClose={() => setModal(undefined)}>
       <form onSubmit={async (event) => {
         event.preventDefault();
@@ -144,6 +152,7 @@ export default function OrdersPage() {
     </Editor>}
     <section className="ft-data-panel">
       <div className="ft-controls">
+        <label><input type="checkbox" checked={onlyCancellationRequests} onChange={event=>setOnlyCancellationRequests(event.target.checked)}/> Chỉ hiện yêu cầu hoàn tiền từ vé đã hủy</label>
         <label className="ft-form-field"><span>Mã vé, SĐT hoặc mã chuyến</span><input type="search" value={query} onChange={(event) => setQuery(event.target.value)} /></label>
         <label className="ft-form-field"><span>Tuyến xe</span><select value={route} onChange={(event) => setRoute(event.target.value)}><option value="">Tất cả tuyến</option>{operations.routes.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
         <label className="ft-form-field"><span>Ngày đi</span><input type="date" value={day} onChange={(event) => setDay(event.target.value)} /></label>
@@ -164,6 +173,7 @@ export default function OrdersPage() {
               {ticket.status === 'Chờ thanh toán' && <button onClick={() => openModal('Xác nhận thanh toán', ticket)}>Xác nhận thanh toán</button>}
               {!ticket.refundStatus && ['Đã thanh toán', 'Chờ thanh toán'].includes(ticket.status) && <button onClick={() => openModal('Đổi chuyến / ghế', ticket)}>Đổi chuyến / ghế</button>}
               {ticket.status === 'Chờ thanh toán' && <button className="danger" onClick={() => openModal('Hủy vé', ticket)}>Hủy vé</button>}
+              {ticket.status==='Đã thanh toán'&&!ticket.refundStatus&&(()=>{const eligibility=trip?refundEligibility(ticket.status,!!ticket.refunded,new Date(journeyTime(trip.depart)),new Date()):undefined;return <button className="danger" disabled={busy||!eligibility?.allowed} title={eligibility?.reason??undefined} onClick={()=>setCancelPaidTicket(ticket)}>Hủy vé</button>;})()}
               {(ticket.status === 'Đã thanh toán' || ticket.refundStatus) && <button className="danger" onClick={() => setRefundTicket(ticket)}>{ticket.refundStatus ? 'Xem hoàn tiền' : 'Hoàn tiền'}</button>}
             </div></td>
           </tr>;
