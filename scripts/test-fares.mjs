@@ -101,13 +101,19 @@ try {
   }
   await db.query("INSERT INTO public.ve(ma_ve,ma_chuyen,ten_hanh_khach,so_dien_thoai,ma_ghe,gia_co_so_chot,ma_khuyen_mai,tien_giam_chot,trang_thai) VALUES($1,$2,'Kiểm tra mã giảm giá','0901234567','B04',$3,$4,1000,'Đã thanh toán')",[voucherTicketId,tripIds[0],subtotal,'VT'+tag+'USED']);
   const options=(await quote(tripIds[0])).vouchers;
-  for(const suffix of ['PERCENT','FIXED','LIMITED','EXACT'])assert.ok(options.some(option=>option.code===voucherCodes[suffix]),suffix+' should be available.');
-  for(const suffix of ['MINIMUM','EXPIRED','FUTURE','USED','FREE'])assert.equal(options.some(option=>option.code===voucherCodes[suffix]),false,suffix+' should not be offered.');
+  for(const suffix of ['PERCENT','FIXED','LIMITED','EXACT','FREE'])assert.ok(options.some(option=>option.code===voucherCodes[suffix]),suffix+' should be available.');
+  for(const suffix of ['MINIMUM','EXPIRED','FUTURE','USED'])assert.equal(options.some(option=>option.code===voucherCodes[suffix]),false,suffix+' should not be offered.');
+  await request('/api/bookings',{action:'quote',trip:tripIds[0],seats:['A01'],voucher:voucherCodes.MINIMUM},'POST',400);
+  await request('/api/bookings',{action:'book',trip:tripIds[0],seats:['A01'],voucher:voucherCodes.MINIMUM,expectedTotal:0},'POST',400);
+  const exact=(await request('/api/bookings',{action:'quote',trip:tripIds[0],seats:['A01'],voucher:voucherCodes.EXACT})).value;
+  assert.equal(exact.discount,1000,'The exact minimum qualifies.');
   assert.equal(options.find(option=>option.code===voucherCodes.PERCENT).discount,Math.round(subtotal*.1));
   const discounted=(await request('/api/bookings',{action:'quote',trip:tripIds[0],seats:['A01'],voucher:voucherCodes.FIXED})).value;
   assert.equal(discounted.discount,1000);assert.equal(discounted.total,plain.total-1000);
   const multiple=(await request('/api/bookings',{action:'quote',trip:tripIds[0],seats:['A01','A02']})).value;
   assert.equal(multiple.vouchers.find(option=>option.code===voucherCodes.FIXED).discount,2000);
+  assert.equal(multiple.vouchers.some(option=>option.code===voucherCodes.MINIMUM),false,'Combining under-minimum tickets must not unlock a per-ticket voucher.');
+  await request('/api/bookings',{action:'quote',trip:tripIds[0],seats:['A01','A02'],voucher:voucherCodes.MINIMUM},'POST',400);
   assert.equal(multiple.vouchers.some(option=>option.code===voucherCodes.LIMITED),false,'Insufficient remaining uses for the chosen seats.');
   await request('/api/bookings',{action:'quote',trip:tripIds[0],seats:['A01','A02'],voucher:voucherCodes.LIMITED},'POST',409);
   await request('/api/bookings',{action:'quote',trip:tripIds[0],seats:['A01'],voucher:voucherCodes.EXPIRED},'POST',400);

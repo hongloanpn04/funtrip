@@ -47,10 +47,10 @@ ON CONFLICT (ma_phu_thu) DO NOTHING;
 
 INSERT INTO public.ma_giam_gia
     (ma_khuyen_mai, ma_voucher, loai_giam, gia_tri_giam,
-     gioi_han_luot, tu_ngay, den_ngay, dieu_kien)
+     gioi_han_luot, tu_ngay, den_ngay, dieu_kien, don_toi_thieu)
 VALUES
     ('KM001', 'FUNTRIP10', 'Phần trăm', 10,
-     100, '2026-12-01', '2026-12-31', 'Đơn từ 250.000 đồng')
+     100, '2026-12-01', '2026-12-31', 'Đơn từ 250.000 đồng', 250000)
 ON CONFLICT (ma_khuyen_mai) DO NOTHING;
 
 INSERT INTO public.ve
@@ -132,9 +132,9 @@ INSERT INTO public.phu_thu (ma_phu_thu,loai_phu_thu,tu_ngay,den_ngay,so_tien) VA
   ('PT002', 'Cao điểm cuối năm', '2026-12-01', '2026-12-31', 20000)
 ON CONFLICT DO NOTHING;
 
-INSERT INTO public.ma_giam_gia (ma_khuyen_mai,ma_voucher,loai_giam,gia_tri_giam,gioi_han_luot,tu_ngay,den_ngay,dieu_kien) VALUES
-  ('KM002', 'GIAM10', 'Phần trăm', 10, 100, '2026-11-01', '2026-12-31', 'Giảm 10% trên giá cơ sở cộng phụ thu'),
-  ('KM003', 'GIAM20K', 'Số tiền', 20000, 100, '2026-11-01', '2026-12-31', 'Đơn từ 100.000 đồng')
+INSERT INTO public.ma_giam_gia (ma_khuyen_mai,ma_voucher,loai_giam,gia_tri_giam,gioi_han_luot,tu_ngay,den_ngay,dieu_kien,don_toi_thieu) VALUES
+  ('KM002', 'GIAM10', 'Phần trăm', 10, 100, '2026-11-01', '2026-12-31', 'Giảm 10% trên giá cơ sở cộng phụ thu', 0),
+  ('KM003', 'GIAM20K', 'Số tiền', 20000, 100, '2026-11-01', '2026-12-31', 'Đơn từ 100.000 đồng', 100000)
 ON CONFLICT DO NOTHING;
 
 INSERT INTO public.chuyen_xe (ma_chuyen,ma_tuyen,ma_xe,ma_tai_xe,gio_xuat_ben,gio_den_du_kien,trang_thai) VALUES
