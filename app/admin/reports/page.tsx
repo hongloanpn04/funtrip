@@ -71,7 +71,7 @@ export default function ReportsPage() {
 
   return <>
     <Heading title="Báo cáo doanh thu" description="Xem số vé bán, doanh thu và tỷ lệ lấp đầy theo ngày đi.">
-      <button className="ft-primary-button" disabled={!rows.length} onClick={exportCsv}>Tải CSV cho Excel</button>
+      <button className="ft-primary-button" disabled={!rows.length} onClick={exportCsv}>Tải Excel</button>
     </Heading>
     <section className="ft-data-panel">
       <div className="ft-controls">
