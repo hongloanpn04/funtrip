@@ -663,6 +663,7 @@
 }
 .roundTripSeatMaps > .cardBox { background: transparent; border: 0; border-radius: 0; box-shadow: none; }
 .roundTripSeatMaps > .cardBox + .cardBox { border-left: 1px solid #dbeafe; }
+.seatMaps { margin-bottom: 0; min-width: 0; }
 .seatMaps > .cardBox, .roundTripSeatMaps > .cardBox { min-width: 0; }
 .roundTripSeatMaps .decksAndLegendGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 18px; }
 .roundTripSeatMaps .singleDeck { grid-template-columns: minmax(0, 1fr); }

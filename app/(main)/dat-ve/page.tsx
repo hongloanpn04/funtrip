@@ -227,48 +227,8 @@ function SeatBookingContent() {
     );
   };
 
-  if(loading)return <main className="ft-public-alert" role="status">Đang tải chuyến xe...</main>;
-  if(!trip)return <main className="ft-public-alert"><p>{catalogueError || 'Chuyến không tồn tại hoặc đã ngừng đặt vé.'}</p><Link href="/">Chọn chuyến khác</Link></main>;
-  if(returnTripId&&!matchingSeatTypes)return <main className="ft-public-alert"><p>Chuyến về phải cùng loại ghế với chuyến đi. Vui lòng chọn lại chuyến về.</p><Link href="/">Chọn chuyến khác</Link></main>;
-  return (
-    <div className={styles.pageWrapper}>
-      {/* HEADER XANH NAVY ĐỒNG BỘ HỆ THỐNG */}
-      <header className={styles.heroHeader}>
-        <CustomerTopbar />
-
-        {/* Thanh điều hướng hiển thị tuyến đang đặt */}
-        <div className={styles.routeBannerBar}>
-          <button
-            type="button"
-            onClick={() => router.back()}
-            className={styles.backBtn}
-          >
-            ← Quay lại
-          </button>
-
-          <div className={styles.routeBannerCenter}>
-            <h1 className={styles.routeBannerTitle}>
-              {from} - {to}
-            </h1>
-            <span className={styles.routeBannerSub}>
-              {formatVietnameseDate(date)} • {departTime} ({fromStation} →{" "}
-              {toStation})
-            </span>
-          </div>
-
-          <div className={styles.routeBannerSpacer} />
-        </div>
-      </header>
-
-      {/* NỘI DUNG CHÍNH 2 CỘT */}
-      <main className={styles.mainContainer}>
-              {(seatWarning||selectionUnavailable) && (
-                <div className={styles.warningBanner}>{seatWarning||'Một số ghế vừa được đặt. Vui lòng bỏ chọn ghế đó và chọn ghế còn trống.'}</div>
-              )}
-              {seatRefreshing&&<p role="status">Đang tải sơ đồ ghế...</p>}
-              {seatLoadFailed&&<div className={styles.warningBanner} role="alert">Không tải được sơ đồ ghế mới. <button type="button" onClick={()=>void reloadSeats()}>Thử lại</button></div>}
-
-        <div className={returnTripId?styles.roundTripSeatMaps:styles.seatMaps}>
+  const seatMapPanel=(
+    <div className={returnTripId?styles.roundTripSeatMaps:styles.seatMaps}>
             {seatLegs.map(item=><section key={item.leg} className={styles.cardBox} aria-label={`Sơ đồ ghế ${item.label.toLowerCase()}`}>
               <div className={styles.seatCardHeader}>
                 <h2 className={styles.cardTitle}>Chọn ghế{returnTripId?` ${item.label.toLowerCase()}`:''}</h2>
@@ -281,8 +241,8 @@ function SeatBookingContent() {
                 </button>
               </div>
 
-              <p className={styles.accountNote}>{item.journeyRoute?.from} → {item.journeyRoute?.to}<br />{item.journey?.depart.slice(11,16)} {formatVietnameseDate(item.journey?.depart.slice(0,10)??'')} · {item.id} · {item.bus?.type}</p>
-              <p>{item.leg==='return'?`Đã chọn ${returnSeats.length}/${outboundSeats.length} ghế theo lượt đi`:`Đã chọn ${outboundSeats.length} ghế`}</p>
+              {returnTripId&&<p className={styles.accountNote}>{item.journeyRoute?.from} → {item.journeyRoute?.to}<br />{item.journey?.depart.slice(11,16)} {formatVietnameseDate(item.journey?.depart.slice(0,10)??'')} · {item.id} · {item.bus?.type}</p>}
+              {returnTripId&&<p>{item.leg==='return'?`Đã chọn ${returnSeats.length}/${outboundSeats.length} ghế theo lượt đi`:`Đã chọn ${outboundSeats.length} ghế`}</p>}
               {item.leg==='return'&&!outboundSeats.length&&<p>Chọn ghế lượt đi trước để chọn cùng số ghế lượt về.</p>}
               <div className={`${styles.decksAndLegendGrid} ${item.upper.length?'':styles.singleDeck}`}>
                 {/* Tầng dưới */}
@@ -325,8 +285,53 @@ function SeatBookingContent() {
               </div>
             </section>)}
         </div>
+  );
+
+  if(loading)return <main className="ft-public-alert" role="status">Đang tải chuyến xe...</main>;
+  if(!trip)return <main className="ft-public-alert"><p>{catalogueError || 'Chuyến không tồn tại hoặc đã ngừng đặt vé.'}</p><Link href="/">Chọn chuyến khác</Link></main>;
+  if(returnTripId&&!matchingSeatTypes)return <main className="ft-public-alert"><p>Chuyến về phải cùng loại ghế với chuyến đi. Vui lòng chọn lại chuyến về.</p><Link href="/">Chọn chuyến khác</Link></main>;
+  return (
+    <div className={styles.pageWrapper}>
+      {/* HEADER XANH NAVY ĐỒNG BỘ HỆ THỐNG */}
+      <header className={styles.heroHeader}>
+        <CustomerTopbar />
+
+        {/* Thanh điều hướng hiển thị tuyến đang đặt */}
+        <div className={styles.routeBannerBar}>
+          <button
+            type="button"
+            onClick={() => router.back()}
+            className={styles.backBtn}
+          >
+            ← Quay lại
+          </button>
+
+          <div className={styles.routeBannerCenter}>
+            <h1 className={styles.routeBannerTitle}>
+              {from} - {to}
+            </h1>
+            <span className={styles.routeBannerSub}>
+              {formatVietnameseDate(date)} • {departTime} ({fromStation} →{" "}
+              {toStation})
+            </span>
+          </div>
+
+          <div className={styles.routeBannerSpacer} />
+        </div>
+      </header>
+
+      {/* NỘI DUNG CHÍNH 2 CỘT */}
+      <main className={styles.mainContainer}>
+              {(seatWarning||selectionUnavailable) && (
+                <div className={styles.warningBanner}>{seatWarning||'Một số ghế vừa được đặt. Vui lòng bỏ chọn ghế đó và chọn ghế còn trống.'}</div>
+              )}
+              {seatRefreshing&&<p role="status">Đang tải sơ đồ ghế...</p>}
+              {seatLoadFailed&&<div className={styles.warningBanner} role="alert">Không tải được sơ đồ ghế mới. <button type="button" onClick={()=>void reloadSeats()}>Thử lại</button></div>}
+
+        {returnTripId&&seatMapPanel}
         <div className={styles.bookingGrid}>
           <div className={styles.leftColumn}>
+            {!returnTripId&&seatMapPanel}
             {/* KHỐI 2: THÔNG TIN KHÁCH HÀNG */}
             <section className={styles.cardBox}>
               <div className={styles.customerCardHeader}>
