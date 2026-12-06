@@ -7,6 +7,7 @@ import { paymentConfig } from '@/server/payments';
 import { expireUnpaidTickets } from '@/server/payment-expiry';
 import { sameDayBookings } from '@/server/booking-warning';
 import { validateRoundTrip } from '@/server/round-trip';
+import { queueTicketEmail } from '@/server/ticket-email';
 
 export async function POST(request: Request) {
   try {
@@ -42,6 +43,7 @@ export async function POST(request: Request) {
       const prices = [];
       for (const selection of selections) prices.push(await quote(c, selection.trip, selection.seat, voucher));
       const total = prices.reduce((sum, q) => sum + q.total, 0);
+      if(prices.some(q=>!Number.isSafeInteger(q.total)||q.total<0)||!Number.isSafeInteger(total))throw new ApiError('Số tiền vé không hợp lệ.');
       const vouchers = await eligibleBookingVouchers(c, prices);
       if (voucher && !vouchers.some(option => option.code.toUpperCase()===voucher.toUpperCase())) throw new ApiError('Mã giảm giá không còn phù hợp với các vé đã chọn. Vui lòng chọn mã khác.', 409);
       if (body.action === 'quote') {
@@ -59,19 +61,27 @@ export async function POST(request: Request) {
         await c.query('ROLLBACK');
         return Response.json({ code: 'SAME_DAY_BOOKING', message: 'Bạn đã có vé khởi hành trong ngày này. Bạn có muốn tiếp tục đặt vé?', conflicts }, { status: 409 });
       }
-      const config = paymentConfig();
+      const freeBooking=total===0;
+      const config = freeBooking?{bank:'MIENPHI',account:'0',name:'Funtrip'}:paymentConfig();
       const groupReference = 'FT'+String(randomInt(100000000000,1000000000000));
       const tickets = [];
       for (let i=0; i<selections.length; i++) {
         const ticket = await mutateTicket(user, { action: 'create', voucher, expectedTotal: prices[i].total, ticket: selections[i] }, true, c);
         if(email) await c.query('UPDATE public.ve SET ghi_chu=$2 WHERE ma_ve=$1',[ticket.id,'Email liên hệ: '+email.slice(0,200)]);
-        if (Number(ticket.price) <= 0) throw new ApiError('Vé không có số tiền cần thanh toán QR.');
+        if (!Number.isSafeInteger(Number(ticket.price))||Number(ticket.price)<0) throw new ApiError('Số tiền vé không hợp lệ.');
         const passId=returnTrip?(i<seats.length?ticket.id:tickets[i-seats.length].id):null;
         await c.query('INSERT INTO public.thanh_toan(ma_ve,ma_thanh_toan,so_tien,ngan_hang,so_tai_khoan,ten_chu_tai_khoan,ma_nhom,ma_ve_luot_di) VALUES($1,$2,$3,$4,$5,$6,$7,$8)', [ticket.id,i===0?groupReference:'FT'+String(randomInt(100000000000,1000000000000)),ticket.price,config.bank,config.account,config.name,selections.length>1?groupReference:null,passId]);
         tickets.push(ticket);
       }
+      if(freeBooking){
+        const ids=tickets.map(ticket=>ticket.id);
+        await c.query("UPDATE public.ve SET trang_thai='Đã thanh toán' WHERE ma_ve=ANY($1::text[])",[ids]);
+        await c.query("UPDATE public.thanh_toan SET trang_thai='Đã thanh toán',thanh_toan_luc=now() WHERE ma_ve=ANY($1::text[])",[ids]);
+        await c.query('INSERT INTO public.nhat_ky_ve(ma_ve,hanh_dong,ma_nguoi_thao_tac) SELECT unnest($1::text[]),$2,$3',[ids,'Xác nhận đặt vé 0đ · Không cần chuyển khoản',user.id]);
+        await queueTicketEmail(c,tickets[0].id);
+      }
       await c.query('COMMIT');
-      return Response.json({ tickets }, { status: 201 });
+      return Response.json({ tickets:freeBooking?tickets.map(ticket=>({...ticket,status:'Đã thanh toán'})):tickets }, { status: 201 });
     } catch (e) { await c.query('ROLLBACK'); throw e; } finally { c.release(); }
   } catch (e) { return errorResponse(e); }
 }

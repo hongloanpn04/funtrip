@@ -22,13 +22,13 @@ export default function PaidCancellationDialog({ticket,onClose,onSaved}:{ticket:
     <h2 id="paid-cancellation-title">Hủy vé {ticket.id}</h2>
     <p>{ticket.trip} · Ghế {ticket.seat}</p>
     <p className={styles.amount}>Số tiền được hoàn: <strong>{ticket.price.toLocaleString('vi-VN')}đ</strong></p>
-    <p>Chỉ hủy khi còn ít nhất 12 tiếng trước giờ khởi hành. Xác nhận hủy sẽ trả ghế ngay và gửi yêu cầu hoàn tiền đến quản trị viên.</p>
-    <p>Nhập tài khoản nhận tiền để quản trị viên chuyển hoàn:</p>
+    <p>Chỉ hủy khi còn ít nhất 12 tiếng trước giờ khởi hành. {ticket.price===0?'Xác nhận hủy sẽ trả ghế ngay, không phát sinh hoàn tiền.':'Xác nhận hủy sẽ trả ghế ngay và gửi yêu cầu hoàn tiền đến quản trị viên.'}</p>
+    {ticket.price>0&&<p>Nhập tài khoản nhận tiền để quản trị viên chuyển hoàn:</p>}
     <form onSubmit={submit}>
       <fieldset disabled={busy}>
-        <label>Ngân hàng nhận<select name="bankBin" required defaultValue=""><option value="">Chọn ngân hàng</option>{refundBanks.map(bank=><option key={bank.bin} value={bank.bin}>{bank.name}</option>)}</select></label>
+        {ticket.price>0&&<><label>Ngân hàng nhận<select name="bankBin" required defaultValue=""><option value="">Chọn ngân hàng</option>{refundBanks.map(bank=><option key={bank.bin} value={bank.bin}>{bank.name}</option>)}</select></label>
         <label>Số tài khoản nhận<input name="accountNumber" autoComplete="off" maxLength={19} pattern="[A-Za-z0-9]{1,19}" required/></label>
-        <label>Tên chủ tài khoản nhận<input name="accountName" maxLength={80} required autoComplete="off"/></label>
+        <label>Tên chủ tài khoản nhận<input name="accountName" maxLength={80} required autoComplete="off"/></label></>}
         <label>Lý do hủy vé<textarea name="reason" maxLength={1000} required rows={2}/></label>
       </fieldset>
       {error&&<p role="alert" className={styles.error}>{error}</p>}

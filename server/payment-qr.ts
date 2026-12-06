@@ -4,6 +4,7 @@ export async function paymentQrResponse(id: string) {
   const payment = await paymentStatus(id);
   if (payment.ticketStatus !== 'Chờ thanh toán' || payment.status === 'Đã thanh toán') throw new ApiError('Vé không còn chờ thanh toán.',409);
   if (payment.expired) throw new ApiError('Đã hết thời gian thanh toán 10 phút.',409);
+  if (!Number.isSafeInteger(payment.amount)||payment.amount<=0) throw new ApiError('Vé 0đ không cần QR chuyển khoản.',409);
   const url = new URL('https://vietqr.app/img');
   url.search = new URLSearchParams({bank:String(payment.bank),acc:String(payment.accountNumber),amount:String(payment.amount),des:String(payment.reference)}).toString();
   const result=await fetch(url,{cache:'no-store',signal:AbortSignal.timeout(10000)});

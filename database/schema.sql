@@ -150,7 +150,7 @@ CREATE TABLE IF NOT EXISTS public.thanh_toan (
  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
  ma_ve varchar(30) NOT NULL REFERENCES public.ve(ma_ve),
  ma_thanh_toan varchar(30) NOT NULL UNIQUE,
- so_tien bigint NOT NULL CHECK(so_tien>0),
+ so_tien bigint NOT NULL CHECK(so_tien>=0),
  ngan_hang text NOT NULL,
  so_tai_khoan text NOT NULL,
  ten_chu_tai_khoan text NOT NULL,
@@ -159,6 +159,9 @@ CREATE TABLE IF NOT EXISTS public.thanh_toan (
  thanh_toan_luc timestamptz,
  UNIQUE(ma_ve)
 );
+-- Free bookings still need payment records for grouped boarding passes and email delivery.
+ALTER TABLE public.thanh_toan DROP CONSTRAINT IF EXISTS thanh_toan_so_tien_check;
+ALTER TABLE public.thanh_toan ADD CONSTRAINT thanh_toan_so_tien_check CHECK(so_tien>=0);
 CREATE TABLE IF NOT EXISTS public.giao_dich_thanh_toan (
  sepay_id bigint PRIMARY KEY,
  thanh_toan_id bigint NOT NULL REFERENCES public.thanh_toan(id),

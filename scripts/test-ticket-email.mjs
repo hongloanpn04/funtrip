@@ -16,7 +16,7 @@ try{
  server.stdout.on('data',data=>logs=(logs+data).slice(-5000));server.stderr.on('data',data=>logs=(logs+data).slice(-5000));
  let ready=false;for(let i=0;i<60;i++){try{if((await fetch(base+'/api/auth/recovery')).ok){ready=true;break;}}catch{}if(server.exitCode!==null)break;await delay(500);}
  assert.ok(ready,'Email test server did not start: '+logs);
- const child=spawn(process.execPath,['scripts/test-payment-groups.mjs'],{cwd:process.cwd(),windowsHide:true,env:{...process.env,TEST_BASE_URL:base,EMAIL_CAPTURE_PATH:capture},stdio:['ignore','inherit','inherit']});
+ const child=spawn(process.execPath,[process.env.TEST_SCRIPT||'scripts/test-payment-groups.mjs'],{cwd:process.cwd(),windowsHide:true,env:{...process.env,TEST_BASE_URL:base,EMAIL_CAPTURE_PATH:capture},stdio:['ignore','inherit','inherit']});
  const code=await new Promise((resolve,reject)=>{child.once('error',reject);child.once('exit',resolve);});assert.equal(code,0,'Payment/round-trip/email integration checks failed. '+logs);
  console.log('PASS: mocked Brevo delivery; QR attachments; persistent email job; retry after provider failure; one email per confirmed checkout; no real emails or money sent.');
 }finally{

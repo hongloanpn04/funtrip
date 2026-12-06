@@ -20,8 +20,7 @@ export async function eligibleBookingVouchers(c: PoolClient, prices: { base: num
      AND (SELECT count(*) FROM public.ve v WHERE v.ma_khuyen_mai=m.ma_khuyen_mai AND v.trang_thai<>'Đã hủy')+$2<=m.gioi_han_luot`,[Math.min(...subtotals),prices.length])).rows;
  return rows.flatMap(voucher=>{
   const discounts=subtotals.map(subtotal=>voucherDiscount(subtotal,voucher.kind,voucher.value));
-  // QR payments require a positive amount for each ticket.
-  if(discounts.some((discount,index)=>discount<=0||discount>=subtotals[index]))return [];
+  if(discounts.some(discount=>discount<=0))return [];
   return [{...voucher,discount:discounts.reduce((sum,value)=>sum+value,0)}];
  }).sort((a,b)=>b.discount-a.discount||a.code.localeCompare(b.code));
 }
@@ -102,6 +101,11 @@ export async function mutateTicket(user:User,body:Record<string,unknown>,custome
    log='Xác nhận thanh toán';
   }
   else if(action==='cancel') {
+   if(old.trang_thai==='Đã thanh toán'&&Number(old.gia_ve)===0){
+    const trip=(await c.query('SELECT gio_xuat_ben,trang_thai,clock_timestamp() AS server_now FROM public.chuyen_xe WHERE ma_chuyen=$1',[old.ma_chuyen])).rows[0];
+    if(!trip||trip.trang_thai!=='Đã lên lịch'||new Date(trip.gio_xuat_ben).getTime()-new Date(trip.server_now).getTime()<REFUND_NOTICE_HOURS*3600000)throw new ApiError(`Chỉ hủy vé trước giờ khởi hành ít nhất ${REFUND_NOTICE_HOURS} tiếng.`,409);
+    await c.query("UPDATE public.ve SET trang_thai='Đã hủy' WHERE ma_ve=$1",[id]);log='Hủy vé 0đ và trả ghế · Không phát sinh hoàn tiền';
+   }else{
    if(old.trang_thai!=='Chờ thanh toán')throw new ApiError('Trạng thái vé không cho phép thao tác này.',409);
    const payment=(await c.query('SELECT ma_nhom FROM public.thanh_toan WHERE ma_ve=$1',[id])).rows[0];
    const ids=payment?.ma_nhom?(await c.query('SELECT ma_ve FROM public.thanh_toan WHERE ma_nhom=$1 ORDER BY ma_ve',[payment.ma_nhom])).rows.map(p=>p.ma_ve):[id];
@@ -111,6 +115,7 @@ export async function mutateTicket(user:User,body:Record<string,unknown>,custome
    const others=ids.filter(other=>other!==id);
    if(others.length)await c.query('INSERT INTO public.nhat_ky_ve(ma_ve,hanh_dong,ma_nguoi_thao_tac) SELECT unnest($1::text[]),$2,$3',[others,'Hủy thanh toán chung cùng vé '+id,user.id]);
    log=ids.length>1?'Hủy toàn bộ vé trong lần thanh toán chung':'Hủy vé';
+   }
   } else if(action==='check-in') {
    if(old.trang_thai!=='Đã thanh toán')throw new ApiError('Vé chưa thanh toán, đã hủy hoặc đã được soát.',409);
    if(v.trip!==old.ma_chuyen)throw new ApiError('Vé thuộc chuyến khác.',409);
