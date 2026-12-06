@@ -11,6 +11,7 @@ import {useCustomerTickets,remainingSeconds,countdown,type CustomerTicket} from 
 import styles from './CustomerTickets.module.css';
 const money=(value:number)=>value.toLocaleString('vi-VN',{style:'currency',currency:'VND'});
 const dateTime=(value:string)=>new Intl.DateTimeFormat('vi-VN',{dateStyle:'short',timeStyle:'short',timeZone:'Asia/Ho_Chi_Minh'}).format(new Date(value));
+const statusLabel=(ticket:CustomerTicket)=>ticket.status==='Đã hủy'&&ticket.paymentCanceled?'Đã hủy thanh toán':ticket.status;
 function TicketCard({ticket,returnTicket,serverNow,onChanged}:{ticket:CustomerTicket;returnTicket?:CustomerTicket;serverNow:number;onChanged:()=>void}){
  const router=useRouter(),pending=useRef(false);
  const [canceling,setCanceling]=useState(false),[error,setError]=useState('');
@@ -19,7 +20,8 @@ function TicketCard({ticket,returnTicket,serverNow,onChanged}:{ticket:CustomerTi
  const notDeparted=(item:CustomerTicket)=>(!item.tripStatus||item.tripStatus==='Đã lên lịch')&&Date.parse(item.departure)>serverNow;
  const seconds=remainingSeconds(ticket,serverNow),waiting=ticket.status==='Chờ thanh toán',payable=waiting&&!!ticket.expiresAt&&seconds>0;
  const expired=ticket.expiredByTimeout,paid=[ticket,returnTicket].some(t=>t&&['Đã thanh toán','Đã lên xe'].includes(t.status));
- const label=returnTicket?(ticket.status==='Đã lên xe'&&returnTicket.status==='Đã lên xe'?'Đã hoàn thành':waiting?'Chờ thanh toán':ticket.status==='Đã hủy'&&returnTicket.status==='Đã hủy'?'Đã hủy':'Khứ hồi'):ticket.status;
+ const canceled=ticket.status==='Đã hủy'&&(!returnTicket||returnTicket.status==='Đã hủy');
+ const label=returnTicket?(ticket.status==='Đã lên xe'&&returnTicket.status==='Đã lên xe'?'Đã hoàn thành':waiting?'Chờ thanh toán':canceled?(ticket.paymentCanceled&&returnTicket.paymentCanceled?'Đã hủy thanh toán':'Đã hủy'):'Khứ hồi'):statusLabel(ticket);
  async function cancelPayment(){
   if(pending.current)return;
   pending.current=true;setCanceling(true);setError('');
@@ -33,10 +35,10 @@ function TicketCard({ticket,returnTicket,serverNow,onChanged}:{ticket:CustomerTi
   finally{pending.current=false;setCanceling(false);}
  }
  return <article className={styles.card} aria-label={'Vé '+ticket.id}>
-  <div className={styles.cardTop}><strong className={styles.code}>{ticket.id}</strong><span className={label==='Đã hủy'?styles.canceled:paid?styles.paid:styles.pending}>{label}</span></div>
+  <div className={styles.cardTop}><strong className={styles.code}>{ticket.id}</strong><span className={canceled?styles.canceled:paid?styles.paid:styles.pending}>{label}</span></div>
   <h3 className={styles.route}>{ticket.from} <span aria-hidden="true">→</span> {ticket.to}</h3>
   <p className={styles.meta}>{dateTime(ticket.departure)} · {ticket.trip} · Ghế {ticket.seat}</p><p className={styles.booked}>Ngày đặt: {ticket.booked}</p>
-  {returnTicket&&<div><strong>Vé khứ hồi</strong><p className={styles.meta}>Lượt đi: {ticket.status}</p><p className={styles.meta}>Lượt về: {returnTicket.from} → {returnTicket.to}<br/>{dateTime(returnTicket.departure)} · {returnTicket.trip} · Ghế {returnTicket.seat} · {returnTicket.status}</p></div>}
+  {returnTicket&&<div><strong>Vé khứ hồi</strong><p className={styles.meta}>Lượt đi: {statusLabel(ticket)}</p><p className={styles.meta}>Lượt về: {returnTicket.from} → {returnTicket.to}<br/>{dateTime(returnTicket.departure)} · {returnTicket.trip} · Ghế {returnTicket.seat} · {statusLabel(returnTicket)}</p></div>}
   {ticket.refundStatus && <p className={styles.booked}>{ticket.refundStatus === 'Chờ chuyển tiền' ? 'Đang chờ hoàn tiền qua ngân hàng.' : ticket.refundStatus === 'Đã hoàn tiền' ? 'Đã hoàn tiền qua ngân hàng.' : 'Giao dịch hoàn tiền đang được kiểm tra, đối soát.'}</p>}
   {returnTicket?.refundStatus&&<p className={styles.booked}>Hoàn tiền lượt về: {returnTicket.refundStatus==='Chờ chuyển tiền'?'Đang chờ chuyển tiền':returnTicket.refundStatus}</p>}
   <div className={styles.bottom}><div><span className={styles.passenger}>{ticket.name}</span><strong className={styles.price}>{money(ticket.price+(returnTicket?.price??0))}</strong></div>
