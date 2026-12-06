@@ -262,16 +262,13 @@ function SeatBookingContent() {
 
       {/* NỘI DUNG CHÍNH 2 CỘT */}
       <main className={styles.mainContainer}>
-        <div className={styles.bookingGrid}>
-          {/* CỘT TRÁI: CHỌN GHẾ & THÔNG TIN KHÁCH HÀNG */}
-          <div className={styles.leftColumn}>
-            {/* KHỐI 1: SƠ ĐỒ CHỌN GHẾ */}
               {(seatWarning||selectionUnavailable) && (
                 <div className={styles.warningBanner}>{seatWarning||'Một số ghế vừa được đặt. Vui lòng bỏ chọn ghế đó và chọn ghế còn trống.'}</div>
               )}
               {seatRefreshing&&<p role="status">Đang tải sơ đồ ghế...</p>}
               {seatLoadFailed&&<div className={styles.warningBanner} role="alert">Không tải được sơ đồ ghế mới. <button type="button" onClick={()=>void reloadSeats()}>Thử lại</button></div>}
 
+        <div className={returnTripId?styles.roundTripSeatMaps:styles.seatMaps}>
             {seatLegs.map(item=><section key={item.leg} className={styles.cardBox} aria-label={`Sơ đồ ghế ${item.label.toLowerCase()}`}>
               <div className={styles.seatCardHeader}>
                 <h2 className={styles.cardTitle}>Chọn ghế{returnTripId?` ${item.label.toLowerCase()}`:''}</h2>
@@ -327,7 +324,9 @@ function SeatBookingContent() {
                 </div>
               </div>
             </section>)}
-
+        </div>
+        <div className={styles.bookingGrid}>
+          <div className={styles.leftColumn}>
             {/* KHỐI 2: THÔNG TIN KHÁCH HÀNG */}
             <section className={styles.cardBox}>
               <div className={styles.customerCardHeader}>

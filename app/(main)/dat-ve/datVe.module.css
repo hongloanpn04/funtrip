@@ -646,3 +646,23 @@
  .routeBannerSpacer { display: none; }
  .routeBannerCenter, .bookingGrid > *, .summaryRow > * { min-width: 0; overflow-wrap: anywhere; }
 }
+
+/* Hai chiều đặt cạnh nhau trước thông tin khách hàng và thanh toán. */
+.seatMaps, .roundTripSeatMaps {
+  display: grid;
+  gap: 22px;
+  margin-bottom: 22px;
+}
+.roundTripSeatMaps { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+.seatMaps > .cardBox, .roundTripSeatMaps > .cardBox { min-width: 0; }
+.roundTripSeatMaps .decksAndLegendGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 18px; }
+.roundTripSeatMaps .singleDeck { grid-template-columns: minmax(0, 1fr); }
+.roundTripSeatMaps .legendColumn { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: center; gap: 16px; }
+.roundTripSeatMaps .legendItem { margin: 0; }
+.roundTripSeatMaps .seatCardHeader { flex-wrap: wrap; gap: 10px; }
+@media (max-width: 960px) {
+  .roundTripSeatMaps { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 600px) {
+  .roundTripSeatMaps .decksAndLegendGrid { grid-template-columns: minmax(0, 1fr); }
+}
