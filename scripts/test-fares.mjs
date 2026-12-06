@@ -15,6 +15,7 @@ const tag = Date.now().toString();
 const routeIds = 'ABCDEF'.split('').map(suffix => 'FR' + tag + suffix);
 const tripIds = ['FT' + tag + 'A', 'FT' + tag + 'B', 'FT' + tag + 'D'];
 const vehicleId = 'FV' + tag;
+const mixedFeeIds=['MX'+tag+'A','MX'+tag+'B'];
 const voucherIds = [], voucherTicketId = 'VF' + tag;
 let feeId = 'FEE' + tag;
 let weekendBeforeEdit = [];
@@ -69,6 +70,18 @@ try {
     assert.equal((await quote(id)).base, 160000, 'Both directions share the server quote.');
   }
   assert.equal(priced.trips.some(trip => trip.id === tripIds[2]), false);
+  const reverseBefore=(await db.query('SELECT gio_xuat_ben,gio_den_du_kien FROM public.chuyen_xe WHERE ma_chuyen=$1',[tripIds[1]])).rows[0];
+  try {
+    await db.query("UPDATE public.chuyen_xe SET gio_xuat_ben=(SELECT gio_xuat_ben+interval '1 day' FROM public.chuyen_xe WHERE ma_chuyen=$2),gio_den_du_kien=(SELECT gio_den_du_kien+interval '1 day' FROM public.chuyen_xe WHERE ma_chuyen=$2) WHERE ma_chuyen=$1",[tripIds[1],tripIds[0]]);
+    const highest=Number((await db.query('SELECT coalesce(max(so_tien),0) AS amount FROM public.phu_thu')).rows[0].amount)+123;
+    for(const [index,label] of ['Phụ thu lượt đi thử','Phụ thu lượt về thử'].entries())await db.query("INSERT INTO public.phu_thu(ma_phu_thu,loai_phu_thu,tu_ngay,den_ngay,so_tien) SELECT $1,$2,(gio_xuat_ben AT TIME ZONE 'Asia/Ho_Chi_Minh')::date,(gio_xuat_ben AT TIME ZONE 'Asia/Ho_Chi_Minh')::date,$3 FROM public.chuyen_xe WHERE ma_chuyen=$4",[mixedFeeIds[index],label,highest,tripIds[index]]);
+    const mixed=(await request('/api/bookings',{action:'quote',trip:tripIds[0],seats:['A01'],returnTrip:tripIds[1],returnSeats:['A01']})).value;
+    assert.equal(mixed.fee,highest*2);
+    assert.ok(mixed.feeLabel.includes('Phụ thu lượt đi thử')&&mixed.feeLabel.includes('Phụ thu lượt về thử'),'Round-trip surcharge label must describe both legs.');
+  } finally {
+    await db.query('DELETE FROM public.phu_thu WHERE ma_phu_thu=ANY($1::text[])',[mixedFeeIds]);
+    await db.query('UPDATE public.chuyen_xe SET gio_xuat_ben=$2,gio_den_du_kien=$3 WHERE ma_chuyen=$1',[tripIds[1],reverseBefore.gio_xuat_ben,reverseBefore.gio_den_du_kien]);
+  }
   const plain=await quote(tripIds[0]),subtotal=plain.base+plain.fee;
   await db.query("UPDATE public.chuyen_xe SET gio_xuat_ben=now()+interval '121 days',gio_den_du_kien=now()+interval '121 days 2 hours' WHERE ma_chuyen=$1",[tripIds[2]]);
   const isolatedDate=(await db.query("SELECT (gio_xuat_ben AT TIME ZONE 'Asia/Ho_Chi_Minh')::date::text AS date FROM public.chuyen_xe WHERE ma_chuyen=$1",[tripIds[2]])).rows[0].date;

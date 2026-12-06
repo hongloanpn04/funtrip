@@ -9,6 +9,7 @@ import { surchargeAppliesSql } from './surcharges';
 import { ticketContactName } from './customer-contact';
 import { validateRoundTrip } from './round-trip';
 import { queueTicketEmail } from './ticket-email';
+import { REFUND_NOTICE_HOURS } from '@/lib/refund-policy';
 
 export async function eligibleBookingVouchers(c: PoolClient, prices: { base: number; fee: number }[]): Promise<BookingVoucher[]> {
  const subtotals=prices.map(price=>price.base+price.fee);
@@ -118,6 +119,8 @@ export async function mutateTicket(user:User,body:Record<string,unknown>,custome
    await c.query("UPDATE public.ve SET trang_thai='Đã lên xe',thoi_diem_soat=now() WHERE ma_ve=$1",[id]);log='Xác nhận lên xe';
   } else if(action==='exchange') {
    if(!['Đã thanh toán','Chờ thanh toán'].includes(old.trang_thai))throw new ApiError('Vé không được phép đổi.',409);
+   const originalTrip=(await c.query('SELECT gio_xuat_ben,clock_timestamp() AS server_now FROM public.chuyen_xe WHERE ma_chuyen=$1',[old.ma_chuyen])).rows[0];
+   if(!originalTrip||new Date(originalTrip.gio_xuat_ben).getTime()-new Date(originalTrip.server_now).getTime()<REFUND_NOTICE_HOURS*3600000)throw new ApiError(`Chỉ hỗ trợ đổi chuyến hoặc ghế trước giờ khởi hành ít nhất ${REFUND_NOTICE_HOURS} tiếng. Vé đã quá hạn đổi.`,409);
    const trip=text(v.trip,20),seat=text(v.seat,10);if(trip===old.ma_chuyen&&seat===old.ma_ghe)throw new ApiError('Chọn chuyến hoặc ghế khác.');
    const pass=(await c.query('SELECT ma_ve_luot_di FROM public.thanh_toan WHERE ma_ve=$1',[id])).rows[0];
    if(pass?.ma_ve_luot_di){

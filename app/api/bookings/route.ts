@@ -39,7 +39,7 @@ export async function POST(request: Request) {
       if (voucher && !vouchers.some(option => option.code.toUpperCase()===voucher.toUpperCase())) throw new ApiError('Mã giảm giá không còn phù hợp với các vé đã chọn. Vui lòng chọn mã khác.', 409);
       if (body.action === 'quote') {
         await c.query('ROLLBACK');
-        return Response.json({ total, base: prices.reduce((s,q)=>s+q.base,0), fee: prices.reduce((s,q)=>s+q.fee,0), feeLabel: prices.find(q=>q.fee>0)?.feeLabel??null, discount: prices.reduce((s,q)=>s+q.discount,0), vouchers });
+        return Response.json({ total, base: prices.reduce((s,q)=>s+q.base,0), fee: prices.reduce((s,q)=>s+q.fee,0), feeLabel: [...new Set(prices.flatMap(q=>q.fee>0&&q.feeLabel?[q.feeLabel]:[]))].join(' / ')||null, discount: prices.reduce((s,q)=>s+q.discount,0), vouchers });
       }
       if (body.action !== 'book') throw new ApiError('Thao tác không hợp lệ.');
       if (Number(body.expectedTotal) !== total) throw new ApiError('Giá vé đã thay đổi. Vui lòng kiểm tra lại.', 409);

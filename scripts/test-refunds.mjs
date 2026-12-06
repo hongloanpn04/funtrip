@@ -40,6 +40,13 @@ try {
   await db.query("INSERT INTO public.tai_xe(ma_tai_xe,ho_ten,so_dien_thoai,hang_bang_lai) VALUES($1,'Tài xế thử','0901234567','E')", [tag]);
   await db.query("INSERT INTO public.phuong_tien(ma_xe,bien_so,loai_xe,so_cho) VALUES($1,$2,'Ghế ngồi',20)", [tag, tag]);
   for (const [id, hours] of [[tag, 48], [tag + 'L', 1]]) await db.query('INSERT INTO public.chuyen_xe(ma_chuyen,ma_tuyen,ma_xe,ma_tai_xe,gio_xuat_ben,gio_den_du_kien) VALUES($1,$2,$2,$2,clock_timestamp()+$3::int*interval \'1 hour\',clock_timestamp()+($3::int+2)*interval \'1 hour\')', [id, tag, hours]);
+  await db.query("INSERT INTO public.gia_co_so(ma_gia,ma_tuyen,loai_xe,pham_vi_ghe,so_tien) VALUES($1,$1,'Ghế ngồi','Tất cả',3000)",[tag]);
+  const lateExchange=await ticket('XL','Đã thanh toán',tag+'L');
+  await api('/api/admin/tickets',{action:'exchange',ticket:{id:lateExchange,trip:tag,seat:'20'}},409);
+  assert.equal((await db.query('SELECT ma_chuyen FROM public.ve WHERE ma_ve=$1',[lateExchange])).rows[0].ma_chuyen,tag+'L','Late exchange must preserve original trip.');
+  const timelyExchange=await ticket('XE');
+  await api('/api/admin/tickets',{action:'exchange',ticket:{id:timelyExchange,trip:tag,seat:'19'}});
+  assert.equal((await db.query('SELECT ma_ghe FROM public.ve WHERE ma_ve=$1',[timelyExchange])).rows[0].ma_ghe,'19');
   const primary = await ticket('A'), wrongAmount = await ticket('B'), wrongTime = await ticket('C'), parallel = await ticket('D');
   const pending = await ticket('P', 'Chờ thanh toán'), boarded = await ticket('E', 'Đã lên xe'), canceled = await ticket('X', 'Đã hủy'), oldRefund = await ticket('O'), late = await ticket('L', 'Đã thanh toán', tag + 'L');
   await db.query('UPDATE public.ve SET da_hoan_tien=true WHERE ma_ve=$1', [oldRefund]);
@@ -97,6 +104,7 @@ try {
       await db.query('DELETE FROM public.hoan_tien WHERE ma_ve=ANY($1::text[])', [ticketIds]);
       await db.query('DELETE FROM public.nhat_ky_ve WHERE ma_ve=ANY($1::text[])', [ticketIds]); await db.query('DELETE FROM public.ve WHERE ma_ve=ANY($1::text[])', [ticketIds]);
     }
+    await db.query('DELETE FROM public.gia_co_so WHERE ma_gia=$1',[tag]);
     await db.query('DELETE FROM public.chuyen_xe WHERE ma_chuyen=ANY($1::text[])', [[tag, tag + 'L']]);
     await db.query('DELETE FROM public.phuong_tien WHERE ma_xe=$1', [tag]); await db.query('DELETE FROM public.tai_xe WHERE ma_tai_xe=$1', [tag]); await db.query('DELETE FROM public.tuyen_duong WHERE ma_tuyen=$1', [tag]);
     if (tokens.length) await db.query('DELETE FROM public.phien_dang_nhap WHERE token_hash=ANY($1::text[])', [tokens]);
