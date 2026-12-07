@@ -7,3 +7,7 @@
 .paidBottom{flex-direction:column;align-items:flex-start;gap:14px}.ticketActions{justify-content:flex-end;flex:none;margin-left:auto;align-self:flex-end}
 
 .ticketFooter{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-top:14px}.changeGroup{display:grid;gap:12px;min-width:0}.ticketFooter .changeActions{margin-top:0;text-align:left}.changeGroup .actions{justify-content:flex-start}@media(max-width:600px){.changeGroup{width:100%}.ticketFooter .ticketActions{flex:none}}
+
+.refundBothButton{justify-self:start}
+
+.ticketFooter{margin-left:-8px}.changeGroup{justify-items:start}.ticketFooter button,.ticketFooter a{box-sizing:border-box;min-height:44px;padding:11px 18px;font-size:14px;line-height:20px}.ticketFooter .actions{gap:10px}

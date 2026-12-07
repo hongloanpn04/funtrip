@@ -51,7 +51,7 @@ function TicketCard({ticket,returnTicket,serverNow,onChanged}:{ticket:CustomerTi
   {error&&<p role="alert" className={styles.expired}>{error}</p>}
   <div className={styles.ticketFooter}>
   <div className={styles.changeGroup}>
-  {canRequestBoth&&<button type="button" className={styles.exchange} onClick={()=>{setRefundPair(returnTicket);setCancelTicket(ticket);}}>Yêu cầu hoàn tiền cả hai lượt</button>}
+  {canRequestBoth&&<button type="button" className={`${styles.exchange} ${styles.refundBothButton}`} onClick={()=>{setRefundPair(returnTicket);setCancelTicket(ticket);}}>Yêu cầu hoàn tiền</button>}
   {[ticket,...(returnTicket?[returnTicket]:[])].filter(item=>!canRequestBoth&&item.latePaymentReceived&&!item.refunded&&!item.refundStatus).map(item=><div className={styles.changeActions} key={'late-'+item.id}>
     <p className={styles.meta}>{returnTicket?(item.id===ticket.id?'Lượt đi: ':'Lượt về: '):''}Đã nhận {money(item.price)} sau khi hủy thanh toán. Vé đã hủy và ghế đã được trả.</p>
     <button type="button" className={styles.exchange} onClick={()=>{setRefundPair(undefined);setCancelTicket(item);}}>Yêu cầu hoàn tiền{returnTicket?(item.id===ticket.id?' lượt đi':' lượt về'):''}</button>
