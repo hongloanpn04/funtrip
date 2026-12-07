@@ -48,7 +48,6 @@ function TicketCard({ticket,returnTicket,serverNow,onChanged}:{ticket:CustomerTi
   </div>
   {error&&<p role="alert" className={styles.expired}>{error}</p>}
   <div className={styles.ticketFooter}>
-  {paid?<div className={`${styles.actions} ${styles.ticketActions}`}><TicketDownloadButton ticketId={ticket.id}/>{ticket.expiresAt&&<Link className={styles.secondary} href={'/thanh-toan?tickets='+encodeURIComponent(ticket.id)}>Xem vé</Link>}</div>:null}
   <div className={styles.changeGroup}>
   {[ticket,...(returnTicket?[returnTicket]:[])].filter(item=>item.status==='Đã thanh toán'&&!item.refundStatus&&notDeparted(item)).map(item=>{
     const eligibility=refundEligibility(item.status,!!item.refunded,item.departure,new Date(serverNow));
@@ -58,7 +57,9 @@ function TicketCard({ticket,returnTicket,serverNow,onChanged}:{ticket:CustomerTi
       <button type="button" className={styles.cancel} disabled={!eligibility.allowed||canceling} onClick={()=>setCancelTicket(item)}>{returnTicket?(item.id===ticket.id?'Hủy lượt đi':'Hủy lượt về'):'Hủy vé'}</button>
     </div>{!eligibility.allowed&&<p className={styles.booked}>{item.refunded?'Vé đã hoàn tiền không được đổi/hủy.':'Đã quá hạn đổi/hủy vé — cần thực hiện trước giờ khởi hành ít nhất 12 tiếng.'}</p>}</div>;
   })}
-  </div></div>
+  </div>
+  {paid?<div className={`${styles.actions} ${styles.ticketActions}`}><TicketDownloadButton ticketId={ticket.id}/>{ticket.expiresAt&&<Link className={styles.secondary} href={'/thanh-toan?tickets='+encodeURIComponent(ticket.id)}>Xem vé</Link>}</div>:null}
+  </div>
   {cancelTicket&&<PaidCancellationDialog ticket={cancelTicket} onClose={()=>setCancelTicket(undefined)} onSaved={message=>{setNotice(message);onChanged();}}/>}
   {exchangeTicket&&<CustomerExchangeDialog ticketId={exchangeTicket.id} onClose={()=>setExchangeTicket(undefined)} onSaved={message=>{setNotice(message);onChanged();}}/>}
   {notice&&<p role="status" className={styles.booked}>{notice}</p>}
