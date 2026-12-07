@@ -22,7 +22,7 @@ function TicketCard({ticket,returnTicket,serverNow,onChanged}:{ticket:CustomerTi
  const expired=ticket.expiredByTimeout,paid=[ticket,returnTicket].some(t=>t&&['Đã thanh toán','Đã lên xe'].includes(t.status));
  const canceled=ticket.status==='Đã hủy'&&(!returnTicket||returnTicket.status==='Đã hủy');
  const legLabels=[ticket,...(returnTicket?[returnTicket]:[])].map(statusLabel);
- const label=returnTicket?(legLabels.includes('Hoàn tiền cần đối soát')?'Hoàn tiền cần đối soát':legLabels.includes('Chờ hoàn tiền')?'Chờ hoàn tiền':legLabels.includes('Đã hoàn tiền')?(canceled?'Đã hoàn tiền':'Đã hoàn tiền một phần'):ticket.status==='Đã lên xe'&&returnTicket.status==='Đã lên xe'?'Đã hoàn thành':waiting?'Chờ thanh toán':canceled?(ticket.paymentCanceled&&returnTicket.paymentCanceled?'Đã hủy thanh toán':'Đã hủy'):'Khứ hồi'):statusLabel(ticket);
+ const label=returnTicket?(legLabels.includes('Hoàn tiền cần đối soát')?'Hoàn tiền cần đối soát':legLabels.includes('Chờ hoàn tiền')?'Chờ hoàn tiền':legLabels.includes('Đã nhận tiền sau khi hủy')?'Đã nhận tiền sau khi hủy':legLabels.includes('Đã hoàn tiền')?(canceled?'Đã hoàn tiền':'Đã hoàn tiền một phần'):ticket.status==='Đã lên xe'&&returnTicket.status==='Đã lên xe'?'Đã hoàn thành':waiting?'Chờ thanh toán':canceled?(ticket.paymentCanceled&&returnTicket.paymentCanceled?'Đã hủy thanh toán':'Đã hủy'):'Khứ hồi'):statusLabel(ticket);
  const refundWaiting=label==='Chờ hoàn tiền'||label==='Hoàn tiền cần đối soát',refundDone=label.startsWith('Đã hoàn tiền');
  async function cancelPayment(){
   if(pending.current)return;
@@ -37,18 +37,23 @@ function TicketCard({ticket,returnTicket,serverNow,onChanged}:{ticket:CustomerTi
   finally{pending.current=false;setCanceling(false);}
  }
  return <article className={styles.card} aria-label={'Vé '+ticket.id}>
-  <div className={styles.cardTop}><strong className={styles.code}>{ticket.id}</strong><span className={refundWaiting?styles.pending:refundDone?styles.paid:canceled?styles.canceled:paid?styles.paid:styles.pending}>{label}</span></div>
+  <div className={styles.cardTop}><strong className={styles.code}>{ticket.id}</strong><span className={refundWaiting||label==='Đã nhận tiền sau khi hủy'?styles.pending:refundDone?styles.paid:canceled?styles.canceled:paid?styles.paid:styles.pending}>{label}</span></div>
   <h3 className={styles.route}>{ticket.from} <span aria-hidden="true">→</span> {ticket.to}</h3>
   <p className={styles.meta}>{dateTime(ticket.departure)} · {ticket.trip} · Ghế {ticket.seat}</p><p className={styles.booked}>Ngày đặt: {ticket.booked}</p>
   {returnTicket&&<div><strong>Vé khứ hồi</strong><p className={styles.meta}>Lượt đi: {statusLabel(ticket)}</p><p className={styles.meta}>Lượt về: {returnTicket.from} → {returnTicket.to}<br/>{dateTime(returnTicket.departure)} · {returnTicket.trip} · Ghế {returnTicket.seat} · {statusLabel(returnTicket)}</p></div>}
   {ticket.refundStatus && <p className={styles.booked}>{ticket.refundStatus === 'Chờ chuyển tiền' ? 'Đang chờ hoàn tiền qua ngân hàng.' : ticket.refundStatus === 'Đã hoàn tiền' ? 'Đã hoàn tiền qua ngân hàng.' : 'Giao dịch hoàn tiền đang được kiểm tra, đối soát.'}</p>}
   {returnTicket?.refundStatus&&<p className={styles.booked}>Hoàn tiền lượt về: {returnTicket.refundStatus==='Chờ chuyển tiền'?'Đang chờ chuyển tiền':returnTicket.refundStatus}</p>}
   <div className={`${styles.bottom} ${paid?styles.paidBottom:""}`}><div><span className={styles.passenger}>{ticket.name}</span><strong className={styles.price}>{money(ticket.price+(returnTicket?.price??0))}</strong></div>
-   {payable?<div className={styles.payment}><div className={seconds<=60?styles.urgent:styles.timer}><span>Thanh toán trong</span><strong role="timer" aria-label={'Thời gian thanh toán còn lại vé '+ticket.id}>{countdown(seconds)}</strong></div><div className={styles.actions}><Link className={styles.primary} aria-disabled={canceling} onClick={event=>{if(pending.current)event.preventDefault();}} href={'/thanh-toan?tickets='+encodeURIComponent(ticket.id)}>Thanh toán</Link><button type="button" className={styles.cancel} disabled={canceling} onClick={()=>void cancelPayment()}>{canceling?'Đang hủy…':'Hủy thanh toán'}</button></div></div>:waiting?<p className={styles.expired}>{ticket.expiresAt?'Đã hết thời gian thanh toán. Đang cập nhật trạng thái hủy…':'Chưa có yêu cầu thanh toán.'}</p>:expired?<p className={styles.expired}>Đã hủy do hết thời gian thanh toán.</p>:null}
+   {payable?<div className={styles.payment}><div className={seconds<=60?styles.urgent:styles.timer}><span>Thanh toán trong</span><strong role="timer" aria-label={'Thời gian thanh toán còn lại vé '+ticket.id}>{countdown(seconds)}</strong></div><div className={styles.actions}><Link className={styles.primary} aria-disabled={canceling} onClick={event=>{if(pending.current)event.preventDefault();}} href={'/thanh-toan?tickets='+encodeURIComponent(ticket.id)}>Thanh toán</Link><button type="button" className={styles.cancel} disabled={canceling} onClick={()=>void cancelPayment()}>{canceling?'Đang hủy…':'Hủy thanh toán'}</button></div></div>:waiting?<p className={styles.expired}>{ticket.expiresAt?'Đã hết thời gian thanh toán. Đang cập nhật trạng thái hủy…':'Chưa có yêu cầu thanh toán.'}</p>:expired&&!ticket.latePaymentReceived?<p className={styles.expired}>Đã hủy do hết thời gian thanh toán.</p>:null}
   </div>
   {error&&<p role="alert" className={styles.expired}>{error}</p>}
   <div className={styles.ticketFooter}>
   <div className={styles.changeGroup}>
+  {[ticket,...(returnTicket?[returnTicket]:[])].filter(item=>item.latePaymentReceived&&!item.refunded&&!item.refundStatus).map(item=><div className={styles.changeActions} key={'late-'+item.id}>
+    <p className={styles.meta}>{returnTicket?(item.id===ticket.id?'Lượt đi: ':'Lượt về: '):''}Đã nhận {money(item.price)} sau khi hủy thanh toán. Vé đã hủy và ghế đã được trả.</p>
+    <button type="button" className={styles.exchange} onClick={()=>setCancelTicket(item)}>Yêu cầu hoàn tiền{returnTicket?(item.id===ticket.id?' lượt đi':' lượt về'):''}</button>
+  </div>)}
+
   {[ticket,...(returnTicket?[returnTicket]:[])].filter(item=>item.status==='Đã thanh toán'&&!item.refundStatus&&notDeparted(item)).map(item=>{
     const eligibility=refundEligibility(item.status,!!item.refunded,item.departure,new Date(serverNow));
     const canExchange=exchangeEligibility(item.status,!!item.refunded,item.departure,new Date(serverNow));
@@ -60,7 +65,7 @@ function TicketCard({ticket,returnTicket,serverNow,onChanged}:{ticket:CustomerTi
   </div>
   {paid?<div className={`${styles.actions} ${styles.ticketActions}`}><TicketDownloadButton ticketId={ticket.id}/>{ticket.expiresAt&&<Link className={styles.secondary} href={'/thanh-toan?tickets='+encodeURIComponent(ticket.id)}>Xem vé</Link>}</div>:null}
   </div>
-  {cancelTicket&&<PaidCancellationDialog ticket={cancelTicket} onClose={()=>setCancelTicket(undefined)} onSaved={message=>{setNotice(message);onChanged();}}/>}
+  {cancelTicket&&<PaidCancellationDialog lateRefund={!!cancelTicket.latePaymentReceived} ticket={cancelTicket} onClose={()=>setCancelTicket(undefined)} onSaved={message=>{setNotice(message);onChanged();}}/>}
   {exchangeTicket&&<CustomerExchangeDialog ticketId={exchangeTicket.id} onClose={()=>setExchangeTicket(undefined)} onSaved={message=>{setNotice(message);onChanged();}}/>}
   {notice&&<p role="status" className={styles.booked}>{notice}</p>}
  </article>;

@@ -4,7 +4,7 @@ export const statuses = ['Chờ thanh toán', 'Đã thanh toán', 'Đã lên xe'
 export type Ticket = {
   id: string; name: string; phone: string; trip: string; seat: string;
   price: number; status: (typeof statuses)[number]; booked: string;
-  checked?: string; refunded?: boolean; note?: string; refundStatus?: string | null;
+  checked?: string; refunded?: boolean; note?: string; refundStatus?: string | null; latePaymentReceived?: boolean;
 };
 export const money = (amount: number) => amount.toLocaleString('vi-VN', { style: 'currency', currency: 'VND' });
 export const dateTime = (value: string) => new Intl.DateTimeFormat('vi-VN', {

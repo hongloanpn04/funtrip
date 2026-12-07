@@ -120,12 +120,53 @@ try {
   await webhook(outgoing(first.reference)); assert.equal((await state(primary)).da_hoan_tien, true); assert.equal((await api('/api/admin/refunds/' + primary)).refund.status, 'Cần đối soát');
   const adminState = await api('/api/admin/state'); assert.equal(adminState.tickets.find(ticket => ticket.id === primary).refunded, true);
   const customerHistory = await api('/api/customer/tickets', undefined, 200, customerCookie); assert.equal(customerHistory.tickets.find(ticket => ticket.id === primary).refunded, true);
+  // A saved bank QR can still be paid after checkout cancellation.
+  // Use signed fixture webhooks only; never send a real bank transfer.
+  const lateA=await ticket('LA','Đã hủy'),lateB=await ticket('LB','Đã hủy');
+  const refA='FT'+String(700000000000+Date.now()%100000000000);
+  const refB='FT'+String(Number(refA.slice(2))+1);
+  await db.query(`INSERT INTO public.thanh_toan(ma_ve,ma_thanh_toan,ma_nhom,so_tien,ngan_hang,so_tai_khoan,ten_chu_tai_khoan) VALUES($1,$2,$2,3000,$3,$4,'LOCAL TEST'),($5,$6,$2,3000,$3,$4,'LOCAL TEST')`,[lateA,refA,process.env.SEPAY_BANK,process.env.SEPAY_ACCOUNT_NUMBER,lateB,refB]);
+  const requestPath=id=>'/api/tickets/'+encodeURIComponent(id)+'/refund-request';
+  await api(requestPath(lateA),input(lateA),409,customerCookie);
+  const incoming={...outgoing(refA),transferType:'in',transferAmount:6000};
+  await webhook(incoming,false);
+  await api(requestPath(lateA),input(lateA),409,customerCookie);
+  await webhook(incoming);await webhook(incoming); // retries must not double the receipt
+  let lateHistory=(await api('/api/customer/tickets',undefined,200,customerCookie)).tickets;
+  assert.ok(lateHistory.find(t=>t.id===lateA).latePaymentReceived);
+  assert.ok(lateHistory.find(t=>t.id===lateB).latePaymentReceived);
+  const lateAdmin=(await api('/api/admin/state')).tickets.find(t=>t.id===lateA);
+  assert.equal(lateAdmin.latePaymentReceived,true);
+  await api(requestPath(lateA),input(lateA),401,'');
+  await db.query('UPDATE public.ve SET ma_khach_hang=$2 WHERE ma_ve=$1',[lateA,adminId]);
+  await api(requestPath(lateA),input(lateA),403,customerCookie);
+  await db.query('UPDATE public.ve SET ma_khach_hang=$2 WHERE ma_ve=$1',[lateA,customerId]);
+  // Late-payment recovery is not a paid-ticket cancellation: the 12-hour limit does not apply.
+  await db.query(`UPDATE public.chuyen_xe SET gio_xuat_ben=clock_timestamp()-interval '2 hours',gio_den_du_kien=clock_timestamp()-interval '1 hour' WHERE ma_chuyen=$1`,[tag]);
+  const lateRequests=await Promise.all([api(requestPath(lateA),{...input(lateA),amount:1},null,customerCookie),api(requestPath(lateA),input(lateA),null,customerCookie)]);
+  assert.ok(lateRequests.every(r=>r.refundStatus==='Chờ chuyển tiền'));
+  const lateRefund=(await api('/api/admin/refunds/'+lateA)).refund;
+  assert.equal(lateRefund.amount,3000);assert.equal(lateRefund.reason,'Chuyển tiền sau khi hủy thanh toán');
+  assert.equal((await db.query('SELECT count(*)::int n FROM public.hoan_tien WHERE ma_ve=$1',[lateA])).rows[0].n,1);
+  await api(requestPath(lateA),{...input(lateA),accountNumber:'111111'},409,customerCookie);
+  await webhook(outgoing(lateRefund.reference));
+  assert.deepEqual(await state(lateA),{trang_thai:'Đã hủy',da_hoan_tien:true});
+  lateHistory=(await api('/api/customer/tickets',undefined,200,customerCookie)).tickets;
+  assert.equal(lateHistory.find(t=>t.id===lateA).refundStatus,'Đã hoàn tiền');
+  assert.equal(lateHistory.find(t=>t.id===lateB).refunded,false);
+  await api(requestPath(lateA),input(lateA),409,customerCookie);
+  await webhook({...incoming,id:String(Number(incoming.id)+500),referenceCode:tag+'-extra',transferAmount:1});
+  await api(requestPath(lateB),input(lateB),409,customerCookie); // extra/mismatched receipts need reconciliation
+  assert.equal((await state(lateB)).trang_thai,'Đã hủy');
+  console.log('PASS: verified late grouped payment; customer ownership/auth; unsigned webhook rejected; no receipt cannot request; fixed per-ticket amounts; concurrency/dedup; no cutoff for late receipt; refund confirmation on both sides; repeated transfers require reconciliation; canceled seats never restored.');
   console.log('PASS: refund eligibility and deadlines; admin authorization; fixed server amount and recipient; stable retry/concurrent requests; QR decoded with recipient/amount/reference; no premature refund or ticket cancellation; pending refund blocks exchange/check-in; signed outgoing matching and dedup; incorrect transfers require reconciliation; history reflects confirmed refund. No money transferred.');
 } finally {
   try {
     if (ticketIds.length) {
       await db.query('DELETE FROM public.giao_dich_hoan_tien WHERE hoan_tien_id IN (SELECT id FROM public.hoan_tien WHERE ma_ve=ANY($1::text[]))', [ticketIds]);
       await db.query('DELETE FROM public.hoan_tien WHERE ma_ve=ANY($1::text[])', [ticketIds]);
+      await db.query('DELETE FROM public.giao_dich_thanh_toan WHERE thanh_toan_id IN (SELECT id FROM public.thanh_toan WHERE ma_ve=ANY($1::text[]))',[ticketIds]);
+      await db.query('DELETE FROM public.thanh_toan WHERE ma_ve=ANY($1::text[])',[ticketIds]);
       await db.query('DELETE FROM public.nhat_ky_ve WHERE ma_ve=ANY($1::text[])', [ticketIds]); await db.query('DELETE FROM public.ve WHERE ma_ve=ANY($1::text[])', [ticketIds]);
     }
     await db.query('DELETE FROM public.gia_co_so WHERE ma_gia=$1',[tag]);

@@ -1,3 +1,4 @@
+import {latePaymentSql} from '@/server/late-payment';
 import {requireUser} from '@/server/auth';
 import {db} from '@/server/db';
 import {expireUnpaidTickets} from '@/server/payment-expiry';
@@ -9,6 +10,8 @@ export async function GET(request:Request){
   await expireUnpaidTickets();
   const {rows}=await db.query(`
    SELECT v.ma_ve AS id,v.ten_hanh_khach AS name,v.ma_chuyen AS trip,v.ma_ghe AS seat,
+    ${latePaymentSql('v.ma_ve')} AS "latePaymentReceived",
+    (SELECT a.so_dien_thoai FROM public.tai_khoan a WHERE a.ma_tai_khoan=v.ma_khach_hang) AS phone,
     v.gia_ve::float8 AS price,v.trang_thai AS status,v.da_hoan_tien AS refunded,
     v.trang_thai='Đã hủy' AND p.id IS NOT NULL AND p.thanh_toan_luc IS NULL AND p.trang_thai<>'Đã thanh toán'
       AND NOT v.da_hoan_tien AND NOT EXISTS(SELECT 1 FROM public.hoan_tien h WHERE h.ma_ve=v.ma_ve) AS "paymentCanceled",

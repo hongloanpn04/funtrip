@@ -74,6 +74,7 @@ export default function OrdersPage() {
         <button className="ft-outline-button" aria-expanded={issue} disabled={busy} onClick={() => { if (!issue) openModal('Xuất vé thủ công'); }}>Xuất vé thủ công</button>
       </div>
     </Heading>
+    {tickets.some(ticket=>ticket.latePaymentReceived&&!ticket.refundStatus&&!ticket.refunded)&&<div className="ft-notice" role="status">Có giao dịch nhận tiền sau khi hủy thanh toán. Chờ khách gửi thông tin nhận hoàn tiền.</div>}
     {cancellationRequests.length>0&&<div className="ft-notice" role="status">Có {cancellationRequests.length} yêu cầu hoàn tiền cho vé đã hủy đang chờ xử lý. <button type="button" className="ft-outline-button" onClick={()=>{setQuery('');setStatus('');setDay('');setRoute('');setOnlyCancellationRequests(true);}}>Xem yêu cầu hoàn tiền</button></div>}
     {bookingOpen && <AdminBookingForm onClose={() => setBookingOpen(false)} onSaved={ticket => {
       setBookingOpen(false); setQuery(ticket.id); setStatus(''); setDay(''); setRoute(''); setMessage('');
@@ -172,7 +173,7 @@ export default function OrdersPage() {
             <td className="ft-id">{ticket.id}</td><td>{ticket.name}<small className="ft-secondary">{ticket.phone}</small></td>
             <td>{routeName(operations, trip?.route ?? '—')}<small className="ft-secondary">{ticket.trip}</small></td>
             <td>{bookingDate(ticket.booked)}</td><td>{trip ? dateTime(trip.depart) : '—'}</td>
-            <td>{ticket.seat}</td><td>{money(ticket.price)}</td><td><Status value={ticketStatusLabel(ticket)} />{ticket.refundStatus && <small className="ft-secondary">{ticket.refundStatus === 'Chờ chuyển tiền' ? 'Đang chờ hoàn tiền' : ticket.refundStatus}</small>}{ticket.refunded && !ticket.refundStatus && <small className="ft-secondary">Hoàn tiền đã ghi nhận trước đây</small>}</td>
+            <td>{ticket.seat}</td><td>{money(ticket.price)}</td><td><Status value={ticketStatusLabel(ticket)} />{ticket.latePaymentReceived&&<small className="ft-secondary">Chuyển tiền sau khi hủy thanh toán{!ticket.refundStatus&&!ticket.refunded?' · Chờ khách gửi thông tin nhận hoàn tiền':''}</small>}{ticket.refundStatus && <small className="ft-secondary">{ticket.refundStatus === 'Chờ chuyển tiền' ? 'Đang chờ hoàn tiền' : ticket.refundStatus}</small>}{ticket.refunded && !ticket.refundStatus && <small className="ft-secondary">Hoàn tiền đã ghi nhận trước đây</small>}</td>
             <td><div className="ft-row-actions">
               <button onClick={() => openModal('Chi tiết vé', ticket)}>Chi tiết</button>
               {ticket.status === 'Chờ thanh toán' && <button onClick={() => setPaymentTicket(ticket)}>Thanh toán QR</button>}

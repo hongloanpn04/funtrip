@@ -5,6 +5,7 @@ import { paymentConfig } from './payments';
 import { refundBanks, bankIdentity } from '@/lib/refund-banks';
 import type { Refund } from '@/lib/refunds';
 import { refundEligibility } from '@/lib/refund-policy';
+import { latePaymentSql } from './late-payment';
 
 const selectRefund = `r.id,r.ma_ve AS "ticketId",r.ma_hoan AS reference,r.so_tien::float8 AS amount,
  r.ngan_hang_nhan AS "bankBin",r.ten_ngan_hang AS "bankName",r.so_tai_khoan_nhan AS "accountNumber",r.ten_nguoi_nhan AS "accountName",
@@ -19,7 +20,7 @@ export async function readRefund(ticketId: string) {
   return { ticket, refund: refund ?? null, eligibility: refundEligibility(ticket.status, ticket.refunded, ticket.departure, ticket.server_now) };
 }
 
-export async function createRefund(actor: string, body: Record<string, unknown>, options: {ownerId?:string;cancelPaid?:boolean} = {}) {
+export async function createRefund(actor: string, body: Record<string, unknown>, options: {ownerId?:string;cancelPaid?:boolean;latePayment?:boolean} = {}) {
   const ticketId = text(body.ticketId, 30), bankBin = text(body.bankBin, 6);
   const bank = refundBanks.find(item => item.bin === bankBin);
   if (!bank) throw new ApiError('Vui lòng chọn ngân hàng nhận hoàn tiền hợp lệ.');
@@ -36,6 +37,10 @@ export async function createRefund(actor: string, body: Record<string, unknown>,
     if (!ticket) throw new ApiError('Không tìm thấy vé.', 404);
     if(options.ownerId&&ticket.ma_khach_hang!==options.ownerId)throw new ApiError('Bạn không có quyền hủy vé này.',403);
     if(options.cancelPaid&&ticket.trang_thai!=='Đã hủy'&&ticket.trip_status!=='Đã lên lịch')throw new ApiError('Không thể hủy vé của chuyến đã khởi hành, hoàn thành hoặc bị hủy.',409);
+    if(options.latePayment){
+      const received=(await client.query(`SELECT ${latePaymentSql('$1')} AS received`,[ticketId])).rows[0]?.received;
+      if(ticket.trang_thai!=='Đã hủy'||ticket.da_hoan_tien||!received)throw new ApiError('Chưa có giao dịch chuyển tiền sau khi hủy đủ điều kiện hoàn tự động. Vui lòng liên hệ quản trị viên để đối soát.',409);
+    }
     const previous = (await client.query('SELECT * FROM public.hoan_tien WHERE ma_ve=$1', [ticketId])).rows[0];
     if (previous) {
       if (previous.ngan_hang_nhan !== bank.bin || previous.so_tai_khoan_nhan !== accountNumber || previous.ten_nguoi_nhan !== accountName || previous.ly_do !== reason) throw new ApiError('Vé đã có yêu cầu hoàn tiền. Mở yêu cầu hiện có để kiểm tra, không tạo thêm lệnh chuyển.', 409);
@@ -47,7 +52,7 @@ export async function createRefund(actor: string, body: Record<string, unknown>,
       }
     } else {
       const eligibility = refundEligibility(ticket.trang_thai, ticket.da_hoan_tien, ticket.departure, ticket.server_now);
-      if (!eligibility.allowed) throw new ApiError(eligibility.reason!, 409);
+      if (!options.latePayment && !eligibility.allowed) throw new ApiError(eligibility.reason!, 409);
       const amount = Number(ticket.gia_ve);
       if (!Number.isSafeInteger(amount) || amount <= 0) throw new ApiError('Vé không có số tiền hợp lệ để hoàn.');
       const reference = 'RF' + String(randomInt(100000000000, 1000000000000));
@@ -95,7 +100,9 @@ export async function receiveRefundTransfer(body: Record<string, unknown>) {
     const dateValue = String(body.transactionDate ?? '');
     const transactionTime = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(dateValue) ? Date.parse(dateValue.replace(' ', 'T') + '+07:00') : NaN;
     let issue = '';
-    if (!Number.isFinite(transactionTime) || transactionTime < new Date(refund.tao_luc).getTime() - 120000 || transactionTime > Date.now() + 300000) issue = 'Thời điểm giao dịch không phù hợp với yêu cầu hoàn tiền.';
+    const lateReceiptValid=refund.ly_do!=='Chuyển tiền sau khi hủy thanh toán'||(await client.query(`SELECT ${latePaymentSql('$1')} AS received`,[ticket.ma_ve])).rows[0]?.received;
+    if(!lateReceiptValid)issue='Giao dịch tiền vào đã thay đổi; cần đối soát trước khi ghi nhận hoàn tiền.';
+    else if (!Number.isFinite(transactionTime) || transactionTime < new Date(refund.tao_luc).getTime() - 120000 || transactionTime > Date.now() + 300000) issue = 'Thời điểm giao dịch không phù hợp với yêu cầu hoàn tiền.';
     else if (amount !== Number(refund.so_tien) || amount !== Number(ticket.gia_ve)) issue = 'Số tiền chuyển ra không khớp số tiền cần hoàn.';
     else if (prior.rowCount || refund.trang_thai !== 'Chờ chuyển tiền' || ticket.da_hoan_tien || !['Đã thanh toán','Đã hủy'].includes(ticket.trang_thai)) issue = 'Có giao dịch trước đó hoặc trạng thái vé đã thay đổi; cần đối soát trước khi ghi nhận.';
     const bankReference = String(body.referenceCode ?? '').trim() || null;
