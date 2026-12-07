@@ -158,6 +158,25 @@ try {
   await webhook({...incoming,id:String(Number(incoming.id)+500),referenceCode:tag+'-extra',transferAmount:1});
   await api(requestPath(lateB),input(lateB),409,customerCookie); // extra/mismatched receipts need reconciliation
   assert.equal((await state(lateB)).trang_thai,'Đã hủy');
+  const bothA=await ticket('BA','Đã hủy'),bothB=await ticket('BB','Đã hủy');
+  const refC='FT'+String(Number(refA.slice(2))+2),refD='FT'+String(Number(refA.slice(2))+3);
+  await db.query(`INSERT INTO public.thanh_toan(ma_ve,ma_thanh_toan,ma_nhom,ma_ve_luot_di,so_tien,ngan_hang,so_tai_khoan,ten_chu_tai_khoan) VALUES($1,$2,$2,$1,3000,$3,$4,'LOCAL TEST'),($5,$6,$2,$1,3000,$3,$4,'LOCAL TEST')`,[bothA,refC,process.env.SEPAY_BANK,process.env.SEPAY_ACCOUNT_NUMBER,bothB,refD]);
+  await webhook({...outgoing(refC),transferType:'in',transferAmount:6000});
+  const bothBody={...input(bothA),bothLegs:true,amount:1};
+  await api(requestPath(lateB),bothBody,409,customerCookie); // unrelated single ticket cannot become a pair
+  await db.query('UPDATE public.ve SET ma_khach_hang=$2 WHERE ma_ve=$1',[bothB,adminId]);
+  await api(requestPath(bothA),bothBody,403,customerCookie);
+  assert.equal((await db.query('SELECT count(*)::int n FROM public.hoan_tien WHERE ma_ve=ANY($1::text[])',[[bothA,bothB]])).rows[0].n,0,'One invalid leg rolls back both requests.');
+  await db.query('UPDATE public.ve SET ma_khach_hang=$2 WHERE ma_ve=$1',[bothB,customerId]);
+  const together=await Promise.all([api(requestPath(bothA),bothBody,null,customerCookie),api(requestPath(bothA),bothBody,null,customerCookie)]);
+  assert.ok(together.every(r=>r.refundStatus==='Chờ chuyển tiền'));
+  const bothRefunds=(await db.query('SELECT * FROM public.hoan_tien WHERE ma_ve=ANY($1::text[]) ORDER BY ma_ve',[[bothA,bothB]])).rows;
+  assert.equal(bothRefunds.length,2);assert.equal(bothRefunds.reduce((sum,r)=>sum+Number(r.so_tien),0),6000);
+  assert.ok(bothRefunds.every(r=>r.so_tai_khoan_nhan===bothBody.accountNumber&&r.ten_nguoi_nhan===bothBody.accountName));
+  await api(requestPath(bothA),{...bothBody,accountNumber:'111111'},409,customerCookie);
+  for(const r of bothRefunds)await webhook(outgoing(r.ma_hoan));
+  assert.equal((await state(bothA)).da_hoan_tien,true);assert.equal((await state(bothB)).da_hoan_tien,true);
+  console.log('PASS: one form creates both paired refund requests atomically; ownership on both legs; failed second leg leaves no request; shared recipient and server amounts; concurrent retries do not duplicate; outgoing confirmations remain per leg.');
   console.log('PASS: verified late grouped payment; customer ownership/auth; unsigned webhook rejected; no receipt cannot request; fixed per-ticket amounts; concurrency/dedup; no cutoff for late receipt; refund confirmation on both sides; repeated transfers require reconciliation; canceled seats never restored.');
   console.log('PASS: refund eligibility and deadlines; admin authorization; fixed server amount and recipient; stable retry/concurrent requests; QR decoded with recipient/amount/reference; no premature refund or ticket cancellation; pending refund blocks exchange/check-in; signed outgoing matching and dedup; incorrect transfers require reconciliation; history reflects confirmed refund. No money transferred.');
 } finally {

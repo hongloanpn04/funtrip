@@ -17,6 +17,8 @@ function TicketCard({ticket,returnTicket,serverNow,onChanged}:{ticket:CustomerTi
  const [canceling,setCanceling]=useState(false),[error,setError]=useState('');
  const [cancelTicket,setCancelTicket]=useState<CustomerTicket>(),[notice,setNotice]=useState('');
  const [exchangeTicket,setExchangeTicket]=useState<CustomerTicket>();
+ const [refundPair,setRefundPair]=useState<CustomerTicket>();
+ const canRequestBoth=!!returnTicket&&[ticket,returnTicket].every(item=>item.latePaymentReceived&&!item.refunded&&!item.refundStatus);
  const notDeparted=(item:CustomerTicket)=>(!item.tripStatus||item.tripStatus==='Đã lên lịch')&&Date.parse(item.departure)>serverNow;
  const seconds=remainingSeconds(ticket,serverNow),waiting=ticket.status==='Chờ thanh toán',payable=waiting&&!!ticket.expiresAt&&seconds>0;
  const expired=ticket.expiredByTimeout,paid=[ticket,returnTicket].some(t=>t&&['Đã thanh toán','Đã lên xe'].includes(t.status));
@@ -49,9 +51,10 @@ function TicketCard({ticket,returnTicket,serverNow,onChanged}:{ticket:CustomerTi
   {error&&<p role="alert" className={styles.expired}>{error}</p>}
   <div className={styles.ticketFooter}>
   <div className={styles.changeGroup}>
-  {[ticket,...(returnTicket?[returnTicket]:[])].filter(item=>item.latePaymentReceived&&!item.refunded&&!item.refundStatus).map(item=><div className={styles.changeActions} key={'late-'+item.id}>
+  {canRequestBoth&&<button type="button" className={styles.exchange} onClick={()=>{setRefundPair(returnTicket);setCancelTicket(ticket);}}>Yêu cầu hoàn tiền cả hai lượt</button>}
+  {[ticket,...(returnTicket?[returnTicket]:[])].filter(item=>!canRequestBoth&&item.latePaymentReceived&&!item.refunded&&!item.refundStatus).map(item=><div className={styles.changeActions} key={'late-'+item.id}>
     <p className={styles.meta}>{returnTicket?(item.id===ticket.id?'Lượt đi: ':'Lượt về: '):''}Đã nhận {money(item.price)} sau khi hủy thanh toán. Vé đã hủy và ghế đã được trả.</p>
-    <button type="button" className={styles.exchange} onClick={()=>setCancelTicket(item)}>Yêu cầu hoàn tiền{returnTicket?(item.id===ticket.id?' lượt đi':' lượt về'):''}</button>
+    <button type="button" className={styles.exchange} onClick={()=>{setRefundPair(undefined);setCancelTicket(item);}}>Yêu cầu hoàn tiền{returnTicket?(item.id===ticket.id?' lượt đi':' lượt về'):''}</button>
   </div>)}
 
   {[ticket,...(returnTicket?[returnTicket]:[])].filter(item=>item.status==='Đã thanh toán'&&!item.refundStatus&&notDeparted(item)).map(item=>{
@@ -65,7 +68,7 @@ function TicketCard({ticket,returnTicket,serverNow,onChanged}:{ticket:CustomerTi
   </div>
   {paid?<div className={`${styles.actions} ${styles.ticketActions}`}><TicketDownloadButton ticketId={ticket.id}/>{ticket.expiresAt&&<Link className={styles.secondary} href={'/thanh-toan?tickets='+encodeURIComponent(ticket.id)}>Xem vé</Link>}</div>:null}
   </div>
-  {cancelTicket&&<PaidCancellationDialog lateRefund={!!cancelTicket.latePaymentReceived} ticket={cancelTicket} onClose={()=>setCancelTicket(undefined)} onSaved={message=>{setNotice(message);onChanged();}}/>}
+  {cancelTicket&&<PaidCancellationDialog returnTicket={refundPair} lateRefund={!!cancelTicket.latePaymentReceived} ticket={cancelTicket} onClose={()=>{setCancelTicket(undefined);setRefundPair(undefined);}} onSaved={message=>{setNotice(message);onChanged();}}/>}
   {exchangeTicket&&<CustomerExchangeDialog ticketId={exchangeTicket.id} onClose={()=>setExchangeTicket(undefined)} onSaved={message=>{setNotice(message);onChanged();}}/>}
   {notice&&<p role="status" className={styles.booked}>{notice}</p>}
  </article>;

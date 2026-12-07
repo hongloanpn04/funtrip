@@ -4,7 +4,7 @@ import {refundBanks} from '@/lib/refund-banks';
 import styles from './PaidCancellationDialog.module.css';
 
 export type CancelableTicket={id:string;price:number;trip:string;seat:string;phone?:string};
-export default function PaidCancellationDialog({ticket,onClose,onSaved,lateRefund=false}:{lateRefund?:boolean;ticket:CancelableTicket;onClose:()=>void;onSaved:(message:string)=>void}){
+export default function PaidCancellationDialog({ticket,onClose,onSaved,lateRefund=false,returnTicket}:{lateRefund?:boolean;returnTicket?:CancelableTicket;ticket:CancelableTicket;onClose:()=>void;onSaved:(message:string)=>void}){
   const dialog=useRef<HTMLDialogElement>(null),pending=useRef(false);
   const [busy,setBusy]=useState(false),[error,setError]=useState('');
   useEffect(()=>{const element=dialog.current;element?.showModal();return()=>element?.close();},[]);
@@ -12,16 +12,16 @@ export default function PaidCancellationDialog({ticket,onClose,onSaved,lateRefun
     event.preventDefault();if(pending.current)return;
     const body=Object.fromEntries(new FormData(event.currentTarget));pending.current=true;setBusy(true);setError('');
     try{
-      const response=await fetch('/api/tickets/'+encodeURIComponent(ticket.id)+(lateRefund?'/refund-request':'/cancel'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+      const response=await fetch('/api/tickets/'+encodeURIComponent(ticket.id)+(lateRefund?'/refund-request':'/cancel'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,bothLegs:!!returnTicket})});
       const data=await response.json();if(!response.ok)throw Error(data.message||(lateRefund?'Không thể gửi yêu cầu hoàn tiền.':'Không thể hủy vé.'));
       onSaved(data.message);onClose();
     }catch(e){setError(e instanceof Error?e.message:'Không thể kết nối. Vui lòng kiểm tra trạng thái vé trước khi thử lại.');}
     finally{pending.current=false;setBusy(false);}
   }
   return <dialog ref={dialog} className={styles.dialog} aria-labelledby="paid-cancellation-title" onCancel={event=>{event.preventDefault();if(!pending.current)onClose();}}>
-    <h2 id="paid-cancellation-title">{lateRefund?'Yêu cầu hoàn tiền ·':'Hủy vé'} {ticket.id}</h2>
-    <p>{ticket.trip} · Ghế {ticket.seat}</p>
-    <p className={styles.amount}>Số tiền được hoàn: <strong>{ticket.price.toLocaleString('vi-VN')}đ</strong></p>
+    <h2 id="paid-cancellation-title">{lateRefund?(returnTicket?'Yêu cầu hoàn tiền cả hai lượt ·':'Yêu cầu hoàn tiền ·'):'Hủy vé'} {ticket.id}</h2>
+    <p>{returnTicket?'Lượt đi: ':''}{ticket.trip} · Ghế {ticket.seat}</p>{returnTicket&&<p>Lượt về: {returnTicket.trip} · Ghế {returnTicket.seat}</p>}
+    <p className={styles.amount}>Số tiền được hoàn: <strong>{(ticket.price+(returnTicket?.price??0)).toLocaleString('vi-VN')}đ</strong></p>
     {lateRefund?<><p>Đã nhận tiền sau khi hủy thanh toán. Vé vẫn bị hủy và ghế đã được trả.</p><p>Số điện thoại liên hệ: {ticket.phone||'Theo tài khoản khách hàng'}</p></>:<p>Chỉ hủy khi còn ít nhất 12 tiếng trước giờ khởi hành. {ticket.price===0?'Xác nhận hủy sẽ trả ghế ngay, không phát sinh hoàn tiền.':'Xác nhận hủy sẽ trả ghế ngay và gửi yêu cầu hoàn tiền đến quản trị viên.'}</p>}
     {ticket.price>0&&<p>Nhập tài khoản nhận tiền để quản trị viên chuyển hoàn:</p>}
     <form onSubmit={submit}>

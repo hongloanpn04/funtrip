@@ -6,6 +6,8 @@ import { refundBanks, bankIdentity } from '@/lib/refund-banks';
 import type { Refund } from '@/lib/refunds';
 import { refundEligibility } from '@/lib/refund-policy';
 import { latePaymentSql } from './late-payment';
+import type { PoolClient } from 'pg';
+import { boardingPasses, type PassLeg } from '@/lib/boarding-pass';
 
 const selectRefund = `r.id,r.ma_ve AS "ticketId",r.ma_hoan AS reference,r.so_tien::float8 AS amount,
  r.ngan_hang_nhan AS "bankBin",r.ten_ngan_hang AS "bankName",r.so_tai_khoan_nhan AS "accountNumber",r.ten_nguoi_nhan AS "accountName",
@@ -20,7 +22,8 @@ export async function readRefund(ticketId: string) {
   return { ticket, refund: refund ?? null, eligibility: refundEligibility(ticket.status, ticket.refunded, ticket.departure, ticket.server_now) };
 }
 
-export async function createRefund(actor: string, body: Record<string, unknown>, options: {ownerId?:string;cancelPaid?:boolean;latePayment?:boolean} = {}) {
+type RefundOptions={ownerId?:string;cancelPaid?:boolean;latePayment?:boolean};
+async function createRefundWithClient(actor: string, body: Record<string, unknown>, options: RefundOptions, client:PoolClient) {
   const ticketId = text(body.ticketId, 30), bankBin = text(body.bankBin, 6);
   const bank = refundBanks.find(item => item.bin === bankBin);
   if (!bank) throw new ApiError('Vui lòng chọn ngân hàng nhận hoàn tiền hợp lệ.');
@@ -28,46 +31,65 @@ export async function createRefund(actor: string, body: Record<string, unknown>,
   if (!/^[A-Za-z0-9]{1,19}$/.test(accountNumber)) throw new ApiError('Số tài khoản nhận chỉ gồm chữ và số, tối đa 19 ký tự.');
   const config = paymentConfig();
   if (bankIdentity(config.bank) === bank.bin && accountNumber.toLowerCase() === config.account.toLowerCase()) throw new ApiError('Tài khoản nhận hoàn phải là tài khoản của khách, khác tài khoản thu tiền.');
-  const client = await db.connect();
   let reused = false;
-  try {
+  await client.query('LOCK TABLE public.ve IN SHARE ROW EXCLUSIVE MODE');
+  const ticket = (await client.query('SELECT v.*,c.gio_xuat_ben AS departure,c.trang_thai AS trip_status,clock_timestamp() AS server_now FROM public.ve v JOIN public.chuyen_xe c ON c.ma_chuyen=v.ma_chuyen WHERE v.ma_ve=$1 FOR UPDATE OF v', [ticketId])).rows[0];
+  if (!ticket) throw new ApiError('Không tìm thấy vé.', 404);
+  if(options.ownerId&&ticket.ma_khach_hang!==options.ownerId)throw new ApiError('Bạn không có quyền hủy vé này.',403);
+  if(options.cancelPaid&&ticket.trang_thai!=='Đã hủy'&&ticket.trip_status!=='Đã lên lịch')throw new ApiError('Không thể hủy vé của chuyến đã khởi hành, hoàn thành hoặc bị hủy.',409);
+  if(options.latePayment){
+    const received=(await client.query(`SELECT ${latePaymentSql('$1')} AS received`,[ticketId])).rows[0]?.received;
+    if(ticket.trang_thai!=='Đã hủy'||ticket.da_hoan_tien||!received)throw new ApiError('Chưa có giao dịch chuyển tiền sau khi hủy đủ điều kiện hoàn tự động. Vui lòng liên hệ quản trị viên để đối soát.',409);
+  }
+  const previous = (await client.query('SELECT * FROM public.hoan_tien WHERE ma_ve=$1', [ticketId])).rows[0];
+  if (previous) {
+    if (previous.ngan_hang_nhan !== bank.bin || previous.so_tai_khoan_nhan !== accountNumber || previous.ten_nguoi_nhan !== accountName || previous.ly_do !== reason) throw new ApiError('Vé đã có yêu cầu hoàn tiền. Mở yêu cầu hiện có để kiểm tra, không tạo thêm lệnh chuyển.', 409);
+    reused = true;
+    if(options.cancelPaid&&ticket.trang_thai!=='Đã hủy'){
+      if(previous.trang_thai!=='Chờ chuyển tiền')throw new ApiError('Yêu cầu hoàn tiền cần được kiểm tra trước khi hủy vé.',409);
+      const eligibility=refundEligibility(ticket.trang_thai,ticket.da_hoan_tien,ticket.departure,ticket.server_now);
+      if(!eligibility.allowed)throw new ApiError(eligibility.reason!,409);
+    }
+  } else {
+    const eligibility = refundEligibility(ticket.trang_thai, ticket.da_hoan_tien, ticket.departure, ticket.server_now);
+    if (!options.latePayment && !eligibility.allowed) throw new ApiError(eligibility.reason!, 409);
+    const amount = Number(ticket.gia_ve);
+    if (!Number.isSafeInteger(amount) || amount <= 0) throw new ApiError('Vé không có số tiền hợp lệ để hoàn.');
+    const reference = 'RF' + String(randomInt(100000000000, 1000000000000));
+    await client.query(`INSERT INTO public.hoan_tien(id,ma_ve,ma_hoan,so_tien,ngan_hang_nhan,ten_ngan_hang,so_tai_khoan_nhan,ten_nguoi_nhan,ngan_hang_gui,so_tai_khoan_gui,ly_do,ma_nguoi_tao)
+      VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`, [randomUUID(), ticketId, reference, amount, bank.bin, bank.name, accountNumber, accountName, config.bank, config.account, reason, actor]);
+    await client.query('INSERT INTO public.nhat_ky_ve(ma_ve,hanh_dong,ma_nguoi_thao_tac) VALUES($1,$2,$3)', [ticketId, 'Tạo QR hoàn tiền · ' + reference + ' · Chờ giao dịch ngân hàng', actor]);
+  }
+  if(options.cancelPaid&&ticket.trang_thai==='Đã thanh toán'){
+    await client.query("UPDATE public.ve SET trang_thai='Đã hủy',ghi_chu=concat_ws(E'\\n',nullif(ghi_chu,''),$2::text) WHERE ma_ve=$1",[ticketId,'Hủy vé đã thanh toán · Chờ hoàn tiền · '+reason]);
+    await client.query('INSERT INTO public.nhat_ky_ve(ma_ve,hanh_dong,ma_nguoi_thao_tac) VALUES($1,$2,$3)',[ticketId,'Hủy vé đã thanh toán và trả ghế · Chờ hoàn tiền',actor]);
+  }
+  return reused;
+}
+
+export async function createRefund(actor:string,body:Record<string,unknown>,options:RefundOptions={}) {
+  const client=await db.connect();let reused=false;
+  try{await client.query('BEGIN');reused=await createRefundWithClient(actor,body,options,client);await client.query('COMMIT');}
+  catch(error){await client.query('ROLLBACK');throw error;}finally{client.release();}
+  return {...await readRefund(text(body.ticketId,30)),reused};
+}
+
+export async function requestRoundTripRefund(actor:string,body:Record<string,unknown>) {
+  const ticketId=text(body.ticketId,30),client=await db.connect();let reused=true;
+  try{
     await client.query('BEGIN');
     await client.query('LOCK TABLE public.ve IN SHARE ROW EXCLUSIVE MODE');
-    const ticket = (await client.query('SELECT v.*,c.gio_xuat_ben AS departure,c.trang_thai AS trip_status,clock_timestamp() AS server_now FROM public.ve v JOIN public.chuyen_xe c ON c.ma_chuyen=v.ma_chuyen WHERE v.ma_ve=$1 FOR UPDATE OF v', [ticketId])).rows[0];
-    if (!ticket) throw new ApiError('Không tìm thấy vé.', 404);
-    if(options.ownerId&&ticket.ma_khach_hang!==options.ownerId)throw new ApiError('Bạn không có quyền hủy vé này.',403);
-    if(options.cancelPaid&&ticket.trang_thai!=='Đã hủy'&&ticket.trip_status!=='Đã lên lịch')throw new ApiError('Không thể hủy vé của chuyến đã khởi hành, hoàn thành hoặc bị hủy.',409);
-    if(options.latePayment){
-      const received=(await client.query(`SELECT ${latePaymentSql('$1')} AS received`,[ticketId])).rows[0]?.received;
-      if(ticket.trang_thai!=='Đã hủy'||ticket.da_hoan_tien||!received)throw new ApiError('Chưa có giao dịch chuyển tiền sau khi hủy đủ điều kiện hoàn tự động. Vui lòng liên hệ quản trị viên để đối soát.',409);
-    }
-    const previous = (await client.query('SELECT * FROM public.hoan_tien WHERE ma_ve=$1', [ticketId])).rows[0];
-    if (previous) {
-      if (previous.ngan_hang_nhan !== bank.bin || previous.so_tai_khoan_nhan !== accountNumber || previous.ten_nguoi_nhan !== accountName || previous.ly_do !== reason) throw new ApiError('Vé đã có yêu cầu hoàn tiền. Mở yêu cầu hiện có để kiểm tra, không tạo thêm lệnh chuyển.', 409);
-      reused = true;
-      if(options.cancelPaid&&ticket.trang_thai!=='Đã hủy'){
-        if(previous.trang_thai!=='Chờ chuyển tiền')throw new ApiError('Yêu cầu hoàn tiền cần được kiểm tra trước khi hủy vé.',409);
-        const eligibility=refundEligibility(ticket.trang_thai,ticket.da_hoan_tien,ticket.departure,ticket.server_now);
-        if(!eligibility.allowed)throw new ApiError(eligibility.reason!,409);
-      }
-    } else {
-      const eligibility = refundEligibility(ticket.trang_thai, ticket.da_hoan_tien, ticket.departure, ticket.server_now);
-      if (!options.latePayment && !eligibility.allowed) throw new ApiError(eligibility.reason!, 409);
-      const amount = Number(ticket.gia_ve);
-      if (!Number.isSafeInteger(amount) || amount <= 0) throw new ApiError('Vé không có số tiền hợp lệ để hoàn.');
-      const reference = 'RF' + String(randomInt(100000000000, 1000000000000));
-      await client.query(`INSERT INTO public.hoan_tien(id,ma_ve,ma_hoan,so_tien,ngan_hang_nhan,ten_ngan_hang,so_tai_khoan_nhan,ten_nguoi_nhan,ngan_hang_gui,so_tai_khoan_gui,ly_do,ma_nguoi_tao)
-        VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`, [randomUUID(), ticketId, reference, amount, bank.bin, bank.name, accountNumber, accountName, config.bank, config.account, reason, actor]);
-      await client.query('INSERT INTO public.nhat_ky_ve(ma_ve,hanh_dong,ma_nguoi_thao_tac) VALUES($1,$2,$3)', [ticketId, 'Tạo QR hoàn tiền · ' + reference + ' · Chờ giao dịch ngân hàng', actor]);
-    }
-    if(options.cancelPaid&&ticket.trang_thai==='Đã thanh toán'){
-      await client.query("UPDATE public.ve SET trang_thai='Đã hủy',ghi_chu=concat_ws(E'\\n',nullif(ghi_chu,''),$2::text) WHERE ma_ve=$1",[ticketId,'Hủy vé đã thanh toán · Chờ hoàn tiền · '+reason]);
-      await client.query('INSERT INTO public.nhat_ky_ve(ma_ve,hanh_dong,ma_nguoi_thao_tac) VALUES($1,$2,$3)',[ticketId,'Hủy vé đã thanh toán và trả ghế · Chờ hoàn tiền',actor]);
+    const {rows}=await client.query(`SELECT p.ma_ve AS id,p.ma_nhom AS "group",p.id::float8 AS "order",p.ma_ve_luot_di AS pair
+      FROM public.thanh_toan p WHERE p.ma_ve=$1 OR p.ma_nhom=(SELECT ma_nhom FROM public.thanh_toan WHERE ma_ve=$1) ORDER BY p.id`,[ticketId]);
+    const pair=boardingPasses(rows as PassLeg[]).find(pass=>pass.includes(ticketId));
+    if(!pair||pair.length!==2)throw new ApiError('Không tìm thấy hai lượt của vé khứ hồi.',409);
+    for(const id of [...pair].sort()){
+      const existing=await createRefundWithClient(actor,{...body,ticketId:id,reason:'Chuyển tiền sau khi hủy thanh toán'},{latePayment:true,ownerId:actor},client);
+      reused=existing&&reused;
     }
     await client.query('COMMIT');
-  } catch (error) { await client.query('ROLLBACK'); throw error; }
-  finally { client.release(); }
-  return { ...await readRefund(ticketId), reused };
+  }catch(error){await client.query('ROLLBACK');throw error;}finally{client.release();}
+  return {...await readRefund(ticketId),reused};
 }
 
 export async function refundQrResponse(ticketId: string) {
