@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
+import { TicketDownloads } from './_components/TicketDownloads';
 
 const nunito = localFont({
   src: "./admin/_fonts/Nunito.ttf",
@@ -21,7 +22,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="vi"
       className={`${nunito.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body className="min-h-full flex flex-col"><TicketDownloads>{children}</TicketDownloads></body>
     </html>
   );
 }
