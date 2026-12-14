@@ -4,8 +4,9 @@ import {CustomerTopbar, CustomerNav} from "../_components/CustomerHeader";
 
 import React, { useState, useEffect } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { matchesRouteSearch } from '@/lib/route-search';
+import { matchesRouteSearch, normalizeRouteSearch } from '@/lib/route-search';
 import { journeyArrival, journeyTime, vietnamDateAt, sameRoundTripSeatType } from '@/lib/round-trip';
 import { useCatalogue, today } from './useCatalogue';
 import AvailableDatePicker from '../_components/AvailableDatePicker';
@@ -115,22 +116,42 @@ function HomeContent({ initialFrom, initialTo }: { initialFrom: string; initialT
     image: origin.includes('Miền Đông') ? '/images/funtrip/tp-hcm.jpg' : origin.includes('Miền Tây') ? '/images/funtrip/tp-hcm-2.jpg' : origin.includes('Đà Nẵng') ? daNangImage.src : '/images/funtrip/ha-noi-city.jpg',
     destinations: data.routes.filter(r => r.from === origin).slice(0,3).map(r => {const t = liveTrips.find(t => t.from === r.from && t.to === r.to);return {to:r.to,info:`${r.distance} km - ${Number(r.duration)/60} giờ`,price:t ? `${t.price.toLocaleString('vi-VN')}đ` : 'Xem lịch trình'};})}));
 
+  // Destination shortcuts: only show places a route actually reaches, with live trip data.
+  const JOURNEY_CARDS = JOURNEY_PHOTOS.map(photo => {
+    const upcoming = liveTrips.filter(t => matchesRouteSearch(t.to, photo.name) && t.date >= today());
+    const prices = upcoming.map(t => t.price).filter(p => p > 0);
+    return { ...photo, reachable: data.routes.some(r => matchesRouteSearch(r.to, photo.name)), tripCount: upcoming.length, minPrice: prices.length ? Math.min(...prices) : null };
+  }).filter(card => card.reachable);
+
   const [tripType, setTripType] = useState<"oneway" | "roundtrip">("oneway");
   const [fromStation, setFromStation] = useState(initialFrom);
   const [toStation, setToStation] = useState(initialTo);
-  const [departDate, setDepartDate] = useState(today);
+  // Every station connects to every other station in both directions; a station is never offered as its own destination.
+  const ORIGINS=STATIONS.filter(station=>station!==toStation);
+  const DESTINATIONS=STATIONS.filter(station=>station!==fromStation);
+  const sameStation=Boolean(fromStation)&&normalizeRouteSearch(fromStation)===normalizeRouteSearch(toStation);
+  const [chosenDepartDate, setDepartDate] = useState(today);
   const [returnDate, setReturnDate] = useState(today);
   const [requestedTicketCount,setTicketCount]=useState(1);
   const [outboundId,setOutboundId]=useState('');
+  const minimumDate = today();
   const outbound=tripType==='roundtrip'?liveTrips.find(t=>t.id===outboundId):undefined;
+  // A chosen date with no open trip (default today, a date that sold out, or yesterday after midnight)
+  // falls forward to the nearest date that still has a trip on this route.
+  const isReturnOf=(out:BusTrip,back:BusTrip)=>back.from===out.to&&back.to===out.from&&journeyTime(back.departAt)>out.arriveAt&&sameRoundTripSeatType({type:out.busLabel},{type:back.busLabel});
+  const openRouteTrips=liveTrips.filter(t=>matchesRouteSearch(t.from,fromStation)&&matchesRouteSearch(t.to,toStation)&&t.availableSeats>0&&t.date>=minimumDate);
+  const openDepartDates=[...new Set(openRouteTrips.map(t=>t.date))].sort();
+  const departDate=openDepartDates.includes(chosenDepartDate)?chosenDepartDate:(openDepartDates.find(d=>d>=chosenDepartDate)??openDepartDates[0]??chosenDepartDate);
   const earliestReturn=outbound?vietnamDateAt(outbound.arriveAt):departDate;
-  const effectiveReturnDate=returnDate<earliestReturn?earliestReturn:returnDate;
+  const requestedReturnDate=returnDate<earliestReturn?earliestReturn:returnDate;
+  const returnOutbounds=outbound?[outbound]:openRouteTrips.filter(t=>t.date===departDate);
+  const openReturnDates=[...new Set(liveTrips.filter(t=>t.availableSeats>0&&t.date>=requestedReturnDate&&returnOutbounds.some(out=>isReturnOf(out,t))).map(t=>t.date))].sort();
+  const effectiveReturnDate=openReturnDates[0]&&!openReturnDates.includes(requestedReturnDate)?openReturnDates[0]:requestedReturnDate;
   const quantityTrips=liveTrips.filter(t=>outbound
     ? t.from===outbound.to&&t.to===outbound.from&&t.date===effectiveReturnDate&&journeyTime(t.departAt)>outbound.arriveAt&&sameRoundTripSeatType({type:outbound.busLabel},{type:t.busLabel})
     : matchesRouteSearch(t.from,fromStation)&&matchesRouteSearch(t.to,toStation)&&t.date===departDate);
   const availableQuantity=Math.max(0,...quantityTrips.map(t=>outbound?Math.min(outbound.availableSeats,t.availableSeats):t.availableSeats));
   const ticketCount=Math.min(requestedTicketCount,Math.max(1,availableQuantity));
-  const minimumDate = today();
   const departureChoices=liveTrips.filter(t=>matchesRouteSearch(t.from,fromStation)&&matchesRouteSearch(t.to,toStation)&&t.availableSeats>=ticketCount&&t.date>=minimumDate);
   const availableDepartDates=[...new Set(departureChoices.map(t=>t.date))];
   const outboundChoices=outbound?[outbound]:departureChoices.filter(t=>t.date===departDate);
@@ -195,6 +216,7 @@ function HomeContent({ initialFrom, initialTo }: { initialFrom: string; initialT
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
+    if (sameStation) { setSearchError('Điểm đi và điểm đến phải khác nhau.'); return; }
     if (!availableDepartDates.includes(departDate)) { setSearchError('Vui lòng chọn ngày đi có chuyến đang mở và còn đủ ghế.'); return; }
     if(tripType==='roundtrip'&&!availableReturnDates.includes(effectiveReturnDate)){setSearchError('Vui lòng chọn ngày về có chuyến phù hợp sau khi lượt đi đến nơi.');return;}
     setSearchError('');
@@ -329,7 +351,7 @@ function HomeContent({ initialFrom, initialTo }: { initialFrom: string; initialT
         {loading && <p role="status">Đang tải lịch trình...</p>}
         <div className={styles.promoBanner}>
           {BANNER_IMAGE ? (
-            <Image width={bannerImage.width} height={bannerImage.height} sizes="(max-width: 1160px) 100vw, 1120px" loading="eager" fetchPriority="high"
+            <Image width={bannerImage.width} height={bannerImage.height} sizes="(max-width: 972px) 100vw, 940px" loading="eager" fetchPriority="high"
               src={BANNER_IMAGE}
               alt="FunTrip - Đặt vé xe khách"
               className={styles.bannerFullImg}
@@ -394,8 +416,8 @@ function HomeContent({ initialFrom, initialTo }: { initialFrom: string; initialT
                   className={styles.selectField}
                 >
                   <option value="">Tất cả bến xe</option>
-                  {fromStation && !STATIONS.includes(fromStation) && <option value={fromStation}>{fromStation}</option>}
-                  {STATIONS.map((station) => (
+                  {fromStation && !ORIGINS.includes(fromStation) && <option value={fromStation}>{fromStation}</option>}
+                  {ORIGINS.map((station) => (
                     <option key={station} value={station}>
                       {station}
                     </option>
@@ -420,8 +442,8 @@ function HomeContent({ initialFrom, initialTo }: { initialFrom: string; initialT
                   className={styles.selectField}
                 >
                   <option value="">Tất cả bến xe</option>
-                  {toStation && !STATIONS.includes(toStation) && <option value={toStation}>{toStation}</option>}
-                  {STATIONS.map((station) => (
+                  {toStation && !DESTINATIONS.includes(toStation) && <option value={toStation}>{toStation}</option>}
+                  {DESTINATIONS.map((station) => (
                     <option key={station} value={station}>
                       {station}
                     </option>
@@ -451,7 +473,7 @@ function HomeContent({ initialFrom, initialTo }: { initialFrom: string; initialT
             <div className={styles.inputBox}>
               <label htmlFor="search-ticket-count" className={styles.inputLabel}>Số vé</label>
               <select id="search-ticket-count" value={availableQuantity?ticketCount:0} disabled={loading||availableQuantity===0} onChange={event=>{setTicketCount(Number(event.target.value));setOutboundId('');}} className={styles.selectField}>
-                {availableQuantity===0&&<option value={0}>{loading?'Đang tải…':'Không còn ghế trống'}</option>}
+                {availableQuantity===0&&<option value={0}>{loading?'Đang tải…':quantityTrips.length?'Không còn ghế trống':'Chưa có chuyến phù hợp'}</option>}
                 {Array.from({length:availableQuantity},(_,index)=>index+1).map(count=><option key={count} value={count}>{count}</option>)}
               </select>
             </div>
@@ -928,10 +950,32 @@ function HomeContent({ initialFrom, initialTo }: { initialFrom: string; initialT
         </div>
       </section>
 
-      <section className={styles.journeySection} aria-labelledby="journey-title">
-        <div className={styles.journeyHeading}><span className={styles.journeyEyebrow}>ĐI LÀ VUI, VỀ LÀ NHỚ!</span><h2 id="journey-title" className={styles.sectionTitle}>MỖI CHUYẾN ĐI, MỘT NIỀM VUI</h2><p className={styles.sectionSubtitle}>Cùng Funtrip khám phá những điểm đến thân thương.</p></div>
-        <div className={styles.journeyGrid}>{JOURNEY_PHOTOS.map(photo=><figure key={photo.name} className={styles.journeyCard}><Image fetchPriority="low" src={photo.image} alt={photo.name} width={600} height={800} sizes="(max-width: 600px) 50vw, 25vw"/><figcaption><span>{photo.caption}</span><h3>{photo.name}</h3></figcaption></figure>)}</div>
-      </section>
+      {!loading && JOURNEY_CARDS.length > 0 && (
+        <section className={styles.journeySection} aria-labelledby="journey-title">
+          <div className={styles.journeyHeading}>
+            <h2 id="journey-title" className={styles.sectionTitle}>Đặt nhanh theo điểm đến</h2>
+            <p className={styles.sectionSubtitle}>Giá thấp nhất trong các chuyến sắp chạy.</p>
+          </div>
+          <ul className={styles.journeyGrid}>
+            {JOURNEY_CARDS.map(card => (
+              <li key={card.name}>
+                <Link href={`/lich-trinh?${new URLSearchParams({ to: card.name })}`} className={styles.journeyCard}>
+                  <Image fetchPriority="low" src={card.image} alt="" width={600} height={450} sizes="(max-width: 700px) 50vw, 33vw" />
+                  <div className={styles.journeyBody}>
+                    <h3>{card.name}</h3>
+                    <span className={styles.journeyMeta}>
+                      {card.tripCount === 0
+                        ? 'Chưa có chuyến sắp tới'
+                        : `${card.minPrice !== null ? `Từ ${card.minPrice.toLocaleString('vi-VN')}đ · ` : ''}${card.tripCount} chuyến sắp tới`}
+                    </span>
+                    <span className={styles.journeyLink} aria-hidden="true">Xem lịch trình →</span>
+                  </div>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </div>
   );
 }

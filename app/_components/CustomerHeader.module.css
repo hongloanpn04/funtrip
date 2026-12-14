@@ -27,7 +27,7 @@
   box-shadow: 0 5px 18px rgba(7, 24, 59, 0.15);
 }
 
-.brandLink:focus-visible { outline: 3px solid #7dd3fc; outline-offset: 4px; }
+.brandLink:focus-visible { outline: 3px solid var(--ft-focus-on-dark); outline-offset: 4px; }
 
 .authAction {
   min-width: 0;
@@ -43,7 +43,7 @@
   color: #0f2964;
   text-decoration: none;
   border: none;
-  border-radius: 999px;
+  border-radius: var(--ft-r-md);
   padding: 8px 16px;
   font-size: 13px;
   font-weight: 700;
@@ -51,13 +51,11 @@
   align-items: center;
   gap: 8px;
   cursor: pointer;
-  box-shadow: 0 2px 8px rgba(11, 31, 77, 0.15);
-  transition: transform 0.15s ease, box-shadow 0.15s ease;
+  transition: background-color 0.15s ease;
 }
 
 .loginBtn:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgba(11, 31, 77, 0.22);
+  background-color: #e8f0fd;
 }
 
 .avatarIcon {
@@ -65,7 +63,7 @@
   height: 22px;
   border-radius: 50%;
   background-color: #dbeafe;
-  color: #1d56b8;
+  color: var(--ft-blue);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -94,6 +92,13 @@
 
 .navItem:hover {
   color: #ffffff;
+}
+
+/* Nav and login sit on the navy header: use the light ring. */
+.navItem:focus-visible,
+.loginBtn:focus-visible {
+  outline: 3px solid var(--ft-focus-on-dark);
+  outline-offset: 3px;
 }
 
 .navItemActive {

@@ -2,12 +2,11 @@
   min-height: 100vh;
   background-color: #f4f7fb;
   color: #0f172a;
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
 }
 
 /* 1. HEADER XANH NAVY */
 .heroHeader {
-  background: linear-gradient(135deg, #0b1f4d 0%, #153e8a 55%, #2563eb 100%);
+  background: var(--ft-navy);
   color: #ffffff;
   padding-bottom: 18px;
 }
@@ -25,7 +24,7 @@
   background: rgba(255, 255, 255, 0.14);
   border: 1px solid rgba(255, 255, 255, 0.28);
   color: #ffffff;
-  border-radius: 999px;
+  border-radius: var(--ft-r-md);
   padding: 7px 14px;
   font-size: 13px;
   font-weight: 600;
@@ -35,6 +34,11 @@
 
 .backBtn:hover {
   background: rgba(255, 255, 255, 0.24);
+}
+
+.backBtn:focus-visible {
+  outline: 3px solid var(--ft-focus-on-dark);
+  outline-offset: 3px;
 }
 
 .routeBannerCenter {
@@ -83,7 +87,6 @@
   border: 1px solid #dbeafe;
   border-radius: 16px;
   padding: 24px 26px;
-  box-shadow: 0 6px 20px rgba(15, 41, 100, 0.05);
 }
 
 .cardTitle {
@@ -125,7 +128,6 @@
   border: 1px solid #dbeafe;
   border-radius: 16px;
   padding: 20px 22px;
-  box-shadow: 0 6px 20px rgba(15, 41, 100, 0.05);
 }
 
 .summaryHeader {
@@ -148,7 +150,7 @@
 
 .codeTag {
   background-color: #eff6ff;
-  color: #1d56b8;
+  color: var(--ft-blue);
   border: 1px solid #bfdbfe;
   font-size: 12px;
   font-weight: 800;
@@ -193,7 +195,7 @@
 }
 
 .summaryValueSeats {
-  color: #1d56b8;
+  color: var(--ft-blue);
   font-weight: 700;
   text-align: right;
 }
@@ -222,11 +224,10 @@
   border: 1.5px solid #bfdbfe;
   border-radius: 18px;
   overflow: hidden;
-  box-shadow: 0 12px 32px rgba(15, 41, 100, 0.09);
 }
 
 .eTicketTop {
-  background: linear-gradient(90deg, #0f2964 0%, #1d56b8 100%);
+  background: var(--ft-navy);
   color: #ffffff;
   padding: 20px 28px;
   display: flex;
@@ -300,7 +301,7 @@
 
 .ticketValBlue {
   font-size: 14.5px;
-  color: #1d56b8;
+  color: var(--ft-blue);
 }
 
 .ticketValOrange {
@@ -371,10 +372,10 @@
 }
 
 .homeBackBtn {
-  background: linear-gradient(90deg, #0f2964 0%, #1d56b8 100%);
+  background: var(--ft-blue);
   color: #ffffff;
   text-decoration: none;
-  border-radius: 999px;
+  border-radius: var(--ft-r-md);
   padding: 10px 24px;
   font-size: 13.5px;
   font-weight: 700;
@@ -432,4 +433,4 @@
  .eTicketFooter > div:first-child, .eTicketActions { flex-wrap: wrap; }
 }
 
-.qrCancelButton{background:#fff;color:#be123c;border:1px solid #fecdd3;border-radius:10px;padding:10px 18px;cursor:pointer;font:inherit}.qrCancelButton:hover{background:#fff1f2}.qrCancelButton:disabled{opacity:.6;cursor:wait}.qrCancelButton:focus-visible{outline:3px solid #fda4af;outline-offset:3px}
+.qrCancelButton{background:#fff;color:#be123c;border:1px solid #fecdd3;border-radius:10px;padding:10px 18px;cursor:pointer;font:inherit}.qrCancelButton:hover{background:#fff1f2}.qrCancelButton:disabled{opacity:.6;cursor:wait}.qrCancelButton:focus-visible{outline:3px solid var(--ft-focus-danger);outline-offset:3px}

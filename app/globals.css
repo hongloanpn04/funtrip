@@ -5,6 +5,29 @@
   --foreground: #171717;
   --ft-heading-font: var(--ft-body-font);
   --ft-heading-weight: 900;
+
+  /* Design tokens: use these instead of raw values in new or edited CSS. */
+  --ft-navy: #132951;
+  --ft-blue: #1d56b8;
+  --ft-blue-hover: #16449a;
+  --ft-ink: #14264a;
+  --ft-muted: #526b91;
+  --ft-line: #d6e1f3;
+
+  /* Focus rings: >= 3:1 against the surface they sit on (WCAG 2.4.11 / 1.4.11). */
+  --ft-focus: #1d56b8;          /* on white / light surfaces */
+  --ft-focus-on-dark: #7dd3fc;  /* on the navy header */
+  --ft-focus-danger: #be123c;   /* on destructive buttons */
+
+  --ft-r-sm: 6px;
+  --ft-r-md: 10px;
+  --ft-r-lg: 16px;
+
+  --ft-fs-sm: 13px;
+  --ft-fs-base: 15px;
+  --ft-fs-lg: 18px;
+  --ft-fs-xl: 24px;
+  --ft-fs-2xl: 32px;
 }
 
 @theme inline {
@@ -13,17 +36,16 @@
   --font-sans: var(--ft-body-font);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
 body {
   background: var(--background);
   color: var(--foreground);
   font-family: var(--ft-body-font), "Segoe UI", system-ui, sans-serif;
+}
+
+/* Baseline keyboard focus. Zero specificity, so component rules still win. */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 3px solid var(--ft-focus);
+  outline-offset: 2px;
 }
 
 .account-screen {
@@ -57,7 +79,7 @@ body {
 }
 
 .account-brand {
-  color: #1d47ad;
+  color: var(--ft-blue);
   font-size: 1.3rem;
 }
 
@@ -80,7 +102,7 @@ body {
 
 .account-card a:not(.account-button) {
   width: fit-content;
-  color: #1d47ad;
+  color: var(--ft-blue);
   text-decoration: underline;
   text-underline-offset: 3px;
 }
@@ -96,7 +118,7 @@ body {
   display: block;
   padding: 12px 16px;
   border-radius: 8px;
-  background: #1d47ad;
+  background: var(--ft-blue);
   color: white;
   font-weight: 700;
   text-align: center;

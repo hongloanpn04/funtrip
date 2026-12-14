@@ -2,7 +2,6 @@
   min-height: 100vh;
   background-color: #f4f7fb;
   color: #0f172a;
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
 }
 .journeySelector { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 20px; }
 .journeySelector button { flex: 1 1 280px; min-width: 0; text-align: left; background: #fff; border: 1px solid #cbdcf7; border-radius: 14px; padding: 16px; color: #173d76; cursor: pointer; }
@@ -13,7 +12,7 @@
 
 /* 1. HEADER XANH NAVY ĐỒNG BỘ */
 .heroHeader {
-  background: linear-gradient(135deg, #0b1f4d 0%, #153e8a 55%, #2563eb 100%);
+  background: var(--ft-navy);
   color: #ffffff;
   padding-bottom: 18px;
 }
@@ -31,7 +30,7 @@
   background: rgba(255, 255, 255, 0.14);
   border: 1px solid rgba(255, 255, 255, 0.28);
   color: #ffffff;
-  border-radius: 999px;
+  border-radius: var(--ft-r-md);
   padding: 7px 14px;
   font-size: 13px;
   font-weight: 600;
@@ -42,6 +41,11 @@
 
 .backBtn:hover {
   background: rgba(255, 255, 255, 0.24);
+}
+
+.backBtn:focus-visible {
+  outline: 3px solid var(--ft-focus-on-dark);
+  outline-offset: 3px;
 }
 
 .routeBannerCenter {
@@ -91,7 +95,6 @@
   border: 1px solid #dbeafe;
   border-radius: 16px;
   padding: 22px 26px;
-  box-shadow: 0 6px 20px rgba(15, 41, 100, 0.05);
 }
 
 .seatCardHeader, .customerCardHeader {
@@ -111,7 +114,7 @@
 .textLinkBlue {
   background: transparent;
   border: none;
-  color: #1d56b8;
+  color: var(--ft-blue);
   font-size: 14px;
   font-weight: 600;
   text-decoration: underline;
@@ -233,7 +236,7 @@
 .seatAvailable .seatBody {
   background-color: #e0f2fe;
   border-color: #60a5fa;
-  color: #1d56b8;
+  color: var(--ft-blue);
 }
 .seatAvailable .seatArmLeft, .seatAvailable .seatArmRight {
   background-color: #93c5fd;
@@ -339,9 +342,13 @@
 }
 
 .textInput:focus {
-  border-color: #1d56b8;
+  border-color: var(--ft-blue);
   background-color: #ffffff;
-  box-shadow: 0 0 0 3px rgba(29, 86, 184, 0.12);
+}
+
+.textInput:focus-visible {
+  outline: 3px solid var(--ft-focus);
+  outline-offset: 2px;
 }
 
 .textInput[readonly] { color: #304669; background: #f2f6fc; }
@@ -360,7 +367,7 @@
 .checkboxInput {
   width: 16px;
   height: 16px;
-  accent-color: #1d56b8;
+  accent-color: var(--ft-blue);
 }
 
 .inlineTermsBtn {
@@ -393,31 +400,28 @@
 .submitTotalPreview strong {
   font-size: 20px;
   font-weight: 800;
-  color: #1d56b8;
+  color: var(--ft-blue);
 }
 
 .paySubmitBtn {
-  background: linear-gradient(90deg, #0f2964 0%, #1d56b8 100%);
+  background: var(--ft-blue);
   color: #ffffff;
   border: none;
-  border-radius: 999px;
+  border-radius: var(--ft-r-md);
   padding: 13px 44px;
   font-size: 15px;
   font-weight: 700;
   cursor: pointer;
-  box-shadow: 0 6px 18px rgba(29, 86, 184, 0.28);
-  transition: opacity 0.2s ease, transform 0.15s ease;
+  transition: background-color 0.15s ease, opacity 0.2s ease;
 }
 
 .paySubmitBtn:not(:disabled):hover {
-  opacity: 0.94;
-  transform: translateY(-1px);
+  background: var(--ft-blue-hover);
 }
 
 .paySubmitBtn:disabled {
   opacity: 0.45;
   cursor: not-allowed;
-  box-shadow: none;
 }
 
 .vouchers { margin: 0; padding: 16px 0 0; border: 0; border-top: 1px solid #e6eefb; min-width: 0; }
@@ -426,12 +430,12 @@
 .voucherList { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; margin-top: 12px; }
 .voucherOption { display: flex; align-items: flex-start; gap: 10px; padding: 14px; border: 1px solid #dbe5f5; border-radius: 12px; background: #f8fbff; cursor: pointer; min-width: 0; }
 .voucherOption[data-selected=true] { border-color: #2563eb; background: #eff6ff; }
-.voucherOption input { flex: none; width: 18px; height: 18px; margin: 3px 0 0; accent-color: #1d56b8; }
+.voucherOption input { flex: none; width: 18px; height: 18px; margin: 3px 0 0; accent-color: var(--ft-blue); }
 .voucherOption > span { display: grid; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
 .voucherOption strong { color: #14376d; font-size: 15px; }
 .voucherOption b { color: #078078; font-size: 14px; }
 .voucherOption small { color: #64748b; font-size: 12px; line-height: 1.5; }
-.voucherOption:focus-within { outline: 3px solid #93c5fd; outline-offset: 2px; }
+.voucherOption:focus-within { outline: 3px solid var(--ft-focus); outline-offset: 2px; }
 .vouchers:disabled .voucherOption { opacity: .6; cursor: wait; }
 @media(max-width:600px) { .voucherList { grid-template-columns: 1fr; } }
 
@@ -449,7 +453,6 @@
   border: 1px solid #dbeafe;
   border-radius: 16px;
   padding: 20px 22px;
-  box-shadow: 0 6px 20px rgba(15, 41, 100, 0.05);
 }
 
 .summaryHeader {
@@ -533,7 +536,7 @@
 }
 
 .summaryValueSeats {
-  color: #1d56b8;
+  color: var(--ft-blue);
   font-weight: 700;
   text-align: right;
 }
@@ -594,8 +597,8 @@
   width: 100%;
   height: 44px;
   border: none;
-  border-radius: 999px;
-  background: linear-gradient(90deg, #0f2964 0%, #1d56b8 100%);
+  border-radius: var(--ft-r-md);
+  background: var(--ft-blue);
   color: #ffffff;
   font-size: 14.5px;
   font-weight: 700;
@@ -615,7 +618,7 @@
 .sameDayActions button { min-height: 44px; padding: 11px 18px; border: 1px solid #c5d5ef; border-radius: 10px; background: #fff; color: #1c3c70; font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
 .sameDayActions .continueBooking { background: #214cce; color: #fff; border-color: #214cce; }
 .sameDayActions button:disabled { opacity: .6; cursor: wait; }
-.sameDayActions button:focus-visible { outline: 3px solid #93c5fd; outline-offset: 3px; }
+.sameDayActions button:focus-visible { outline: 3px solid var(--ft-focus); outline-offset: 3px; }
 @media (max-width: 540px) { .sameDayDialog { padding: 20px; } .sameDayActions { flex-direction: column-reverse; } .sameDayActions button { width: 100%; } }
 
 @media (max-width: 960px) {
@@ -659,7 +662,6 @@
   background: #fff;
   border: 1px solid #dbeafe;
   border-radius: 16px;
-  box-shadow: 0 6px 20px rgba(15, 41, 100, 0.05);
 }
 .roundTripSeatMaps > .cardBox { background: transparent; border: 0; border-radius: 0; box-shadow: none; }
 .roundTripSeatMaps > .cardBox + .cardBox { border-left: 1px solid #dbeafe; }

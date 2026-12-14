@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "db:setup": "node scripts/setup-database.mjs",
+    "db:all-routes": "node scripts/seed-all-routes.mjs",
     "test:database": "node scripts/test-database.mjs",
     "test:unified": "node scripts/test-unified.mjs",
     "test:payment-groups": "node scripts/test-payment-groups.mjs",

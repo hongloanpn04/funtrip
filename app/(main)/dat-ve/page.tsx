@@ -15,6 +15,7 @@ import type { SameDayBooking } from '@/lib/booking-warning';
 import type { BookingVoucher } from '@/lib/booking-vouchers';
 import SameDayBookingDialog from './SameDayBookingDialog';
 import {sameRoundTripSeatType} from '@/lib/round-trip';
+import { readJson } from '@/lib/read-json';
 
 
 interface SeatItem {
@@ -77,7 +78,7 @@ function SeatBookingContent() {
     async function loadAccount() {
       try {
         const response = await fetch('/api/auth/me', { cache: 'no-store', signal: controller.signal });
-        const result = await response.json();
+        const result = await readJson<{ user?: User | null; message?: string }>(response, 'Không thể tải thông tin tài khoản.');
         if (!response.ok) throw Error(result.message ?? 'Không thể tải thông tin tài khoản.');
         if (!result.user) { router.replace('/login?next=' + encodeURIComponent(bookingPath)); return; }
         setAccount(result.user); setAccountError('');
@@ -114,7 +115,7 @@ function SeatBookingContent() {
   const eligibleVouchers = pricing?.selectionKey===selectionKey ? pricing.value.vouchers ?? [] : [];
   useEffect(()=>{if(outboundSeats.length!==quantity||(returnTripId&&returnSeats.length!==quantity))return;const controller=new AbortController();
     fetch('/api/bookings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'quote',quantity,trip:outboundId,seats:outboundSeats,...(returnTripId?{returnTrip:returnTripId,returnSeats}:{}),voucher:appliedVoucher}),signal:controller.signal})
-      .then(async r=>{const value=await r.json();if(r.status===401){router.replace('/login?next='+encodeURIComponent(bookingPath));return;}if(!r.ok)throw Error(value.message);if(!controller.signal.aborted){setPricing({key:seatKey,selectionKey,value});setPricingError('');}})
+      .then(async r=>{if(r.status===401){router.replace('/login?next='+encodeURIComponent(bookingPath));return;}const value=await readJson<NonNullable<typeof pricing>['value']&{message?:string}>(r,'Không thể tính giá vé.');if(!r.ok)throw Error(value.message??'Không thể tính giá vé.');if(!controller.signal.aborted){setPricing({key:seatKey,selectionKey,value});setPricingError('');}})
       .catch(e=>{if(!controller.signal.aborted)setPricingError(e.message)});return()=>controller.abort();
   },[quantity,seatKey,selectionKey,outboundSeats,returnSeats,outboundId,returnTripId,bookingPath,appliedVoucher,data.occupied,router]);
   async function reloadSeats(){
@@ -185,12 +186,12 @@ function SeatBookingContent() {
     pending.current=true;setSaving(true);setFormError('');
     try {
       const response=await fetch('/api/bookings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ ...booking, acknowledgedTickets })});
-      const result=await response.json();
       if(response.status===401){router.push('/login?next='+encodeURIComponent(bookingPath));return;}
+      const result=await readJson<{message?:string;code?:string;conflicts?:SameDayBooking[];tickets:{id:string}[]}>(response,'Không thể đặt vé.');
       if(response.status===409 && result.code==='SAME_DAY_BOOKING' && result.conflicts?.length){setSameDayWarning({conflicts:result.conflicts,booking});return;}
-      if(!response.ok)throw Error(result.message);
+      if(!response.ok)throw Error(result.message??'Không thể đặt vé.');
       setSameDayWarning(null);
-      router.push('/thanh-toan?tickets='+result.tickets.map((t:{id:string})=>encodeURIComponent(t.id)).join(','));
+      router.push('/thanh-toan?tickets='+result.tickets.map(t=>encodeURIComponent(t.id)).join(','));
     }catch(e){setSameDayWarning(null);setFormError(e instanceof Error?e.message:'Không thể đặt vé.');await refresh();}
     finally{pending.current=false;setSaving(false);}
   };

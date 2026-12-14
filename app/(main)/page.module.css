@@ -2,12 +2,11 @@
   min-height: 100vh;
   background-color: #f4f7fb;
   color: #0f172a;
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
 }
 
 /* 1. HEADER XANH NAVY - XANH HOÀNG GIA ĐỒNG BỘ TÔNG BANNER */
 .heroHeader {
-  background: linear-gradient(135deg, #0b1f4d 0%, #153e8a 55%, #2563eb 100%);
+  background: var(--ft-navy);
   color: #ffffff;
   padding-bottom: 92px;
   position: relative;
@@ -24,11 +23,13 @@
 
 .promoBanner {
   width: 100%;
-  border-radius: 18px;
-  box-shadow: 0 12px 28px rgba(15, 41, 100, 0.16);
+  max-width: 940px;
+  aspect-ratio: 2.1 / 1;
+  margin: 0 auto 24px;
+  border-radius: 20px;
   border: 3px solid #ffffff;
   background-color: #d7effc;
-  margin-bottom: 24px;
+  box-shadow: 0 14px 32px -18px rgba(15, 45, 110, 0.45);
   overflow: hidden;
   position: relative;
   line-height: 0;
@@ -36,8 +37,23 @@
 
 .bannerFullImg {
   width: 100%;
-  height: auto;
+  height: 100%;
   display: block;
+  object-fit: cover;
+  /* Trim mostly the bottom swoosh so the logo and headline stay intact */
+  object-position: 50% 20%;
+}
+
+@media (max-width: 640px) {
+  .promoBanner {
+    aspect-ratio: auto;
+    border-radius: 14px;
+    border-width: 2px;
+  }
+
+  .bannerFullImg {
+    height: auto;
+  }
 }
 
 .bannerPlaceholder {
@@ -46,7 +62,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #1d56b8;
+  color: var(--ft-blue);
   font-weight: 600;
 }
 
@@ -56,7 +72,6 @@
   border-radius: 16px;
   padding: 22px 24px 42px;
   border: 1px solid #bfdbfe;
-  box-shadow: 0 8px 24px rgba(15, 41, 100, 0.06);
   position: relative;
 }
 
@@ -86,11 +101,11 @@
 }
 
 .radioLabelActive {
-  color: #1d56b8;
+  color: var(--ft-blue);
 }
 
 .radioInput {
-  accent-color: #1d56b8;
+  accent-color: var(--ft-blue);
   width: 16px;
   height: 16px;
   cursor: pointer;
@@ -99,7 +114,7 @@
 .guideLink {
   font-size: 13px;
   font-weight: 600;
-  color: #1d56b8;
+  color: var(--ft-blue);
   text-decoration: none;
 }
 
@@ -139,8 +154,10 @@
 }
 
 .inputBox:focus-within {
-  border-color: #1d56b8;
+  border-color: var(--ft-blue);
   background-color: #ffffff;
+  outline: 3px solid var(--ft-focus);
+  outline-offset: 2px;
 }
 
 .inputLabel {
@@ -195,8 +212,7 @@
   border-radius: 50%;
   background-color: #ffffff;
   border: 1px solid #bfdbfe;
-  box-shadow: 0 2px 8px rgba(15, 41, 100, 0.12);
-  color: #1d56b8;
+  color: var(--ft-blue);
   font-weight: 700;
   display: flex;
   align-items: center;
@@ -207,7 +223,7 @@
 }
 
 .swapButton:hover {
-  border-color: #1d56b8;
+  border-color: var(--ft-blue);
   background-color: #eff6ff;
   transform: translate(-50%, -50%) rotate(180deg);
 }
@@ -240,7 +256,7 @@
 }
 
 .recentChip:hover {
-  border-color: #1d56b8;
+  border-color: var(--ft-blue);
   background-color: #eff6ff;
 }
 
@@ -264,21 +280,19 @@
 }
 
 .searchSubmitBtn {
-  background: linear-gradient(90deg, #0f2964 0%, #1d56b8 100%);
+  background: var(--ft-blue);
   color: #ffffff;
   border: none;
-  border-radius: 999px;
+  border-radius: var(--ft-r-md);
   padding: 13px 48px;
   font-size: 15px;
   font-weight: 700;
   cursor: pointer;
-  box-shadow: 0 6px 18px rgba(29, 86, 184, 0.35);
-  transition: opacity 0.2s, transform 0.15s;
+  transition: background-color 0.15s ease;
 }
 
 .searchSubmitBtn:hover {
-  opacity: 0.94;
-  transform: translateY(-1px);
+  background: var(--ft-blue-hover);
 }
 
 /* =========================================================================
@@ -299,7 +313,6 @@
   background-color: #ffffff;
   border: 1px solid #dbeafe;
   border-radius: 16px;
-  box-shadow: 0 6px 20px rgba(15, 41, 100, 0.06);
   overflow: hidden;
 }
 
@@ -331,7 +344,7 @@
 }
 
 .clearFilterActive {
-  color: #1d56b8;
+  color: var(--ft-blue);
   cursor: pointer;
 }
 
@@ -379,7 +392,7 @@
 .checkboxInput {
   width: 16px;
   height: 16px;
-  accent-color: #1d56b8;
+  accent-color: var(--ft-blue);
   cursor: pointer;
 }
 
@@ -402,14 +415,14 @@
 }
 
 .filterPill:hover {
-  border-color: #1d56b8;
-  color: #1d56b8;
+  border-color: var(--ft-blue);
+  color: var(--ft-blue);
 }
 
 .filterPillActive {
   background-color: #eff6ff;
-  border-color: #1d56b8;
-  color: #1d56b8;
+  border-color: var(--ft-blue);
+  color: var(--ft-blue);
   font-weight: 700;
 }
 
@@ -455,13 +468,13 @@
 
 .sortPill:hover {
   border-color: #93c5fd;
-  color: #1d56b8;
+  color: var(--ft-blue);
 }
 
 .sortPillActive {
   background-color: #eff6ff;
   border-color: #93c5fd;
-  color: #1d56b8;
+  color: var(--ft-blue);
 }
 
 /* Thẻ chuyến xe chi tiết */
@@ -471,13 +484,11 @@
   border-radius: 16px;
   padding: 20px 24px 16px;
   margin-bottom: 16px;
-  box-shadow: 0 4px 16px rgba(15, 41, 100, 0.05);
-  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  transition: border-color 0.2s ease;
 }
 
 .detailedTripCard:hover {
-  border-color: #93c5fd;
-  box-shadow: 0 8px 24px rgba(15, 41, 100, 0.09);
+  border-color: var(--ft-blue);
 }
 
 .cardTopRow {
@@ -540,7 +551,7 @@
 }
 
 .destPin {
-  color: #1d56b8;
+  color: var(--ft-blue);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -579,7 +590,7 @@
   padding: 0;
   font-size: 12.5px;
   font-weight: 500;
-  color: #1d56b8;
+  color: var(--ft-blue);
   text-decoration: none;
   cursor: pointer;
 }
@@ -611,7 +622,7 @@
   margin-top: 12px;
   font-size: 22px;
   font-weight: 800;
-  color: #1d56b8;
+  color: var(--ft-blue);
 }
 
 /* Lưu ý và nút Chọn chuyến ở cuối thẻ */
@@ -630,9 +641,9 @@
   margin-left: auto;
   flex-shrink: 0;
   background-color: #eff6ff;
-  color: #1d56b8;
+  color: var(--ft-blue);
   border: 1px solid #bfdbfe;
-  border-radius: 999px;
+  border-radius: var(--ft-r-md);
   padding: 8px 24px;
   font-size: 13.5px;
   font-weight: 700;
@@ -641,9 +652,9 @@
 }
 
 .chooseTripBtn:hover {
-  background: linear-gradient(90deg, #0f2964 0%, #1d56b8 100%);
+  background: var(--ft-blue);
   color: #ffffff;
-  border-color: #1d56b8;
+  border-color: var(--ft-blue);
 }
 
 .tabDrawer {
@@ -669,10 +680,10 @@
 
 .resetFilterAction {
   margin-top: 14px;
-  background: linear-gradient(90deg, #0f2964 0%, #1d56b8 100%);
+  background: var(--ft-blue);
   color: #ffffff;
   border: none;
-  border-radius: 999px;
+  border-radius: var(--ft-r-md);
   padding: 9px 22px;
   font-size: 13px;
   font-weight: 700;
@@ -714,15 +725,13 @@
   overflow: hidden;
   background-color: #e0f2fe;
   border: 1px solid #dbeafe;
-  box-shadow: 0 6px 18px rgba(15, 41, 100, 0.08);
   aspect-ratio: 16 / 9;
-  transition: transform 0.2s ease, box-shadow 0.2s ease;
+  transition: border-color 0.2s ease;
   cursor: pointer;
 }
 
 .promoCard:hover {
-  transform: translateY(-4px);
-  box-shadow: 0 12px 26px rgba(29, 86, 184, 0.16);
+  border-color: var(--ft-blue);
 }
 
 .promoCardImg {
@@ -752,7 +761,7 @@
 
 .dotActive {
   width: 24px;
-  background-color: #1d56b8;
+  background-color: var(--ft-blue);
 }
 
 /* =========================================================================
@@ -784,13 +793,11 @@
   border-radius: 16px;
   overflow: hidden;
   border: 1px solid #dbeafe;
-  box-shadow: 0 8px 22px rgba(15, 41, 100, 0.07);
-  transition: transform 0.2s ease, box-shadow 0.2s ease;
+  transition: border-color 0.2s ease;
 }
 
 .cityCard:hover {
-  transform: translateY(-3px);
-  box-shadow: 0 14px 30px rgba(15, 41, 100, 0.12);
+  border-color: var(--ft-blue);
 }
 
 .cityCover {
@@ -887,7 +894,7 @@
 .routePrice {
   font-size: 15px;
   font-weight: 800;
-  color: #1d56b8;
+  color: var(--ft-blue);
 }
 
 /* =========================================================================
@@ -946,4 +953,4 @@
     grid-template-columns: 1fr;
   }
 }
-.journeySection{max-width:1160px;margin:0 auto;padding:48px 20px 64px}.journeyHeading{text-align:center;margin-bottom:28px}.journeyEyebrow{display:block;color:#2563eb;font-size:12px;font-weight:800;letter-spacing:2px;margin-bottom:10px}.journeyGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px}.journeyCard{position:relative;margin:0;aspect-ratio:3/4;overflow:hidden;border-radius:20px;background:#dbeafe;box-shadow:0 8px 24px #173d7614}.journeyCard img{width:100%;height:100%;object-fit:cover;transition:transform .35s ease}.journeyCard:hover img{transform:scale(1.04)}.journeyCard:after{content:'';position:absolute;inset:35% 0 0;background:linear-gradient(transparent,#071c40bd);pointer-events:none}.journeyCard figcaption{position:absolute;bottom:22px;left:20px;right:16px;z-index:1;color:#fff}.journeyCard figcaption span{font-size:12px;color:#e1edff}.journeyCard h3{margin:4px 0 0;font-size:25px;font-weight:800}.promoCardImg{object-fit:contain}.promoCard{cursor:default}@media(max-width:700px){.journeySection{padding:32px 16px 40px}.journeyGrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.journeyCard{border-radius:15px}.journeyCard figcaption{left:14px;bottom:16px}.journeyCard h3{font-size:21px}}@media(prefers-reduced-motion:reduce){.journeyCard img{transition:none}.journeyCard:hover img{transform:none}}
+.journeySection{max-width:1160px;margin:0 auto;padding:48px 20px 64px}.journeyHeading{margin-bottom:28px}.journeyGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:20px;margin:0;padding:0;list-style:none}.journeyCard{display:flex;flex-direction:column;height:100%;overflow:hidden;border:1px solid #dbeafe;border-radius:var(--ft-r-lg);background:#fff;color:var(--ft-ink);text-decoration:none;transition:border-color .2s ease}.journeyCard:hover{border-color:var(--ft-blue)}.journeyCard img{display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:cover;background:#dbeafe}.journeyBody{display:grid;gap:4px;padding:16px 18px 18px}.journeyBody h3{margin:0;font-size:var(--ft-fs-lg);font-weight:800;color:#0f2964}.journeyMeta{font-size:14px;color:var(--ft-muted);font-variant-numeric:tabular-nums}.journeyLink{margin-top:8px;font-size:14px;font-weight:700;color:var(--ft-blue)}.journeyCard:hover .journeyLink{text-decoration:underline;text-underline-offset:3px}.promoCardImg{object-fit:contain}.promoCard{cursor:default}@media(max-width:700px){.journeySection{padding:32px 16px 40px}.journeyGrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.journeyBody{padding:12px 12px 14px}.journeyBody h3{font-size:16px}.journeyMeta,.journeyLink{font-size:13px}}

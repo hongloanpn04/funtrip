@@ -84,9 +84,10 @@
   cursor: pointer;
   white-space: nowrap;
 }
-.action:hover { background: #edf3ff; color: #1d4ed8; }
+.action:hover { background: #edf3ff; color: var(--ft-blue); }
 .action:disabled { opacity: .6; cursor: wait; }
-.profile:focus-visible, .action:focus-visible { outline: 3px solid #93c5fd; outline-offset: 3px; }
+.profile:focus-visible { outline: 3px solid var(--ft-focus-on-dark); outline-offset: 3px; }
+.action:focus-visible { outline: 3px solid var(--ft-focus); outline-offset: -3px; }
 .error {
   position: absolute;
   right: 0;
