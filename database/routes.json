@@ -1,0 +1,2146 @@
+{
+  "tuyen": [
+    {
+      "ma_tuyen": "T001",
+      "ten_tuyen": "Bến xe Miền Đông - Bến xe Đà Lạt",
+      "diem_di": "Bến xe Miền Đông",
+      "diem_den": "Bến xe Đà Lạt",
+      "quang_duong_km": 300,
+      "thoi_gian_phut": 360,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Limousine",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 280000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T002",
+      "ten_tuyen": "Bến xe Miền Đông - Bến xe Nha Trang",
+      "diem_di": "Bến xe Miền Đông",
+      "diem_den": "Bến xe Nha Trang",
+      "quang_duong_km": 430,
+      "thoi_gian_phut": 480,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Giường nằm",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 300000
+        },
+        {
+          "loai_xe": "Limousine",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 320000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T003",
+      "ten_tuyen": "Bến xe Miền Tây - Bến xe Cần Thơ",
+      "diem_di": "Bến xe Miền Tây",
+      "diem_den": "Bến xe Cần Thơ",
+      "quang_duong_km": 170,
+      "thoi_gian_phut": 210,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Ghế ngồi",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 130000
+        },
+        {
+          "loai_xe": "Giường nằm",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 160000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T004",
+      "ten_tuyen": "Bến xe Miền Đông - Bến xe Vũng Tàu",
+      "diem_di": "Bến xe Miền Đông",
+      "diem_den": "Bến xe Vũng Tàu",
+      "quang_duong_km": 100,
+      "thoi_gian_phut": 150,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Ghế ngồi",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 140000
+        },
+        {
+          "loai_xe": "Limousine",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 200000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T005",
+      "ten_tuyen": "Bến xe Đà Nẵng - Bến xe Huế",
+      "diem_di": "Bến xe Đà Nẵng",
+      "diem_den": "Bến xe Huế",
+      "quang_duong_km": 100,
+      "thoi_gian_phut": 150,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Limousine",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 120000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T006",
+      "ten_tuyen": "Bến xe Mỹ Đình - Bến xe Sa Pa",
+      "diem_di": "Bến xe Mỹ Đình",
+      "diem_den": "Bến xe Sa Pa",
+      "quang_duong_km": 320,
+      "thoi_gian_phut": 360,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Giường nằm",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 300000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T007",
+      "ten_tuyen": "Bến xe Gia Lâm - Bến xe Vĩnh Niệm",
+      "diem_di": "Bến xe Gia Lâm",
+      "diem_den": "Bến xe Vĩnh Niệm",
+      "quang_duong_km": 120,
+      "thoi_gian_phut": 150,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Ghế ngồi",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 130000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T008",
+      "ten_tuyen": "Bến xe Đà Lạt - Bến xe Miền Đông",
+      "diem_di": "Bến xe Đà Lạt",
+      "diem_den": "Bến xe Miền Đông",
+      "quang_duong_km": 300,
+      "thoi_gian_phut": 360,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Limousine",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 280000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T009",
+      "ten_tuyen": "Bến xe Nha Trang - Bến xe Miền Đông",
+      "diem_di": "Bến xe Nha Trang",
+      "diem_den": "Bến xe Miền Đông",
+      "quang_duong_km": 430,
+      "thoi_gian_phut": 480,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Giường nằm",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 300000
+        },
+        {
+          "loai_xe": "Limousine",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 320000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T010",
+      "ten_tuyen": "Bến xe Cần Thơ - Bến xe Miền Tây",
+      "diem_di": "Bến xe Cần Thơ",
+      "diem_den": "Bến xe Miền Tây",
+      "quang_duong_km": 170,
+      "thoi_gian_phut": 210,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Ghế ngồi",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 130000
+        },
+        {
+          "loai_xe": "Giường nằm",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 160000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T011",
+      "ten_tuyen": "Bến xe Vũng Tàu - Bến xe Miền Đông",
+      "diem_di": "Bến xe Vũng Tàu",
+      "diem_den": "Bến xe Miền Đông",
+      "quang_duong_km": 100,
+      "thoi_gian_phut": 150,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Ghế ngồi",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 140000
+        },
+        {
+          "loai_xe": "Limousine",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 200000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T012",
+      "ten_tuyen": "Bến xe Huế - Bến xe Đà Nẵng",
+      "diem_di": "Bến xe Huế",
+      "diem_den": "Bến xe Đà Nẵng",
+      "quang_duong_km": 100,
+      "thoi_gian_phut": 150,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Limousine",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 120000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T013",
+      "ten_tuyen": "Bến xe Sa Pa - Bến xe Mỹ Đình",
+      "diem_di": "Bến xe Sa Pa",
+      "diem_den": "Bến xe Mỹ Đình",
+      "quang_duong_km": 320,
+      "thoi_gian_phut": 360,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Giường nằm",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 300000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T014",
+      "ten_tuyen": "Bến xe Vĩnh Niệm - Bến xe Gia Lâm",
+      "diem_di": "Bến xe Vĩnh Niệm",
+      "diem_den": "Bến xe Gia Lâm",
+      "quang_duong_km": 120,
+      "thoi_gian_phut": 150,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Ghế ngồi",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 130000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T015",
+      "ten_tuyen": "Bến xe Cần Thơ - Bến xe Đà Lạt",
+      "diem_di": "Bến xe Cần Thơ",
+      "diem_den": "Bến xe Đà Lạt",
+      "quang_duong_km": 470,
+      "thoi_gian_phut": 540,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Giường nằm",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 400000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T016",
+      "ten_tuyen": "Bến xe Đà Lạt - Bến xe Cần Thơ",
+      "diem_di": "Bến xe Đà Lạt",
+      "diem_den": "Bến xe Cần Thơ",
+      "quang_duong_km": 470,
+      "thoi_gian_phut": 540,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Giường nằm",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 400000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T017",
+      "ten_tuyen": "Bến xe Cần Thơ - Bến xe Đà Nẵng",
+      "diem_di": "Bến xe Cần Thơ",
+      "diem_den": "Bến xe Đà Nẵng",
+      "quang_duong_km": 940,
+      "thoi_gian_phut": 1050,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Giường nằm",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 760000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T018",
+      "ten_tuyen": "Bến xe Đà Nẵng - Bến xe Cần Thơ",
+      "diem_di": "Bến xe Đà Nẵng",
+      "diem_den": "Bến xe Cần Thơ",
+      "quang_duong_km": 940,
+      "thoi_gian_phut": 1050,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Giường nằm",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 760000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T019",
+      "ten_tuyen": "Bến xe Cần Thơ - Bến xe Gia Lâm",
+      "diem_di": "Bến xe Cần Thơ",
+      "diem_den": "Bến xe Gia Lâm",
+      "quang_duong_km": 1595,
+      "thoi_gian_phut": 1770,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Giường nằm",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 1250000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T020",
+      "ten_tuyen": "Bến xe Gia Lâm - Bến xe Cần Thơ",
+      "diem_di": "Bến xe Gia Lâm",
+      "diem_den": "Bến xe Cần Thơ",
+      "quang_duong_km": 1595,
+      "thoi_gian_phut": 1770,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Giường nằm",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 1250000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T021",
+      "ten_tuyen": "Bến xe Cần Thơ - Bến xe Huế",
+      "diem_di": "Bến xe Cần Thơ",
+      "diem_den": "Bến xe Huế",
+      "quang_duong_km": 965,
+      "thoi_gian_phut": 1080,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Giường nằm",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 770000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T022",
+      "ten_tuyen": "Bến xe Huế - Bến xe Cần Thơ",
+      "diem_di": "Bến xe Huế",
+      "diem_den": "Bến xe Cần Thơ",
+      "quang_duong_km": 965,
+      "thoi_gian_phut": 1080,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Giường nằm",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 770000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T023",
+      "ten_tuyen": "Bến xe Cần Thơ - Bến xe Miền Đông",
+      "diem_di": "Bến xe Cần Thơ",
+      "diem_den": "Bến xe Miền Đông",
+      "quang_duong_km": 180,
+      "thoi_gian_phut": 225,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Limousine",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 190000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T024",
+      "ten_tuyen": "Bến xe Miền Đông - Bến xe Cần Thơ",
+      "diem_di": "Bến xe Miền Đông",
+      "diem_den": "Bến xe Cần Thơ",
+      "quang_duong_km": 180,
+      "thoi_gian_phut": 225,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Limousine",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 190000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T025",
+      "ten_tuyen": "Bến xe Cần Thơ - Bến xe Mỹ Đình",
+      "diem_di": "Bến xe Cần Thơ",
+      "diem_den": "Bến xe Mỹ Đình",
+      "quang_duong_km": 1595,
+      "thoi_gian_phut": 1770,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Giường nằm",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 1250000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T026",
+      "ten_tuyen": "Bến xe Mỹ Đình - Bến xe Cần Thơ",
+      "diem_di": "Bến xe Mỹ Đình",
+      "diem_den": "Bến xe Cần Thơ",
+      "quang_duong_km": 1595,
+      "thoi_gian_phut": 1770,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Giường nằm",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 1250000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T027",
+      "ten_tuyen": "Bến xe Cần Thơ - Bến xe Nha Trang",
+      "diem_di": "Bến xe Cần Thơ",
+      "diem_den": "Bến xe Nha Trang",
+      "quang_duong_km": 585,
+      "thoi_gian_phut": 660,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Giường nằm",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 490000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T028",
+      "ten_tuyen": "Bến xe Nha Trang - Bến xe Cần Thơ",
+      "diem_di": "Bến xe Nha Trang",
+      "diem_den": "Bến xe Cần Thơ",
+      "quang_duong_km": 585,
+      "thoi_gian_phut": 660,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Giường nằm",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 490000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T029",
+      "ten_tuyen": "Bến xe Cần Thơ - Bến xe Sa Pa",
+      "diem_di": "Bến xe Cần Thơ",
+      "diem_den": "Bến xe Sa Pa",
+      "quang_duong_km": 1800,
+      "thoi_gian_phut": 1995,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Giường nằm",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 1400000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T030",
+      "ten_tuyen": "Bến xe Sa Pa - Bến xe Cần Thơ",
+      "diem_di": "Bến xe Sa Pa",
+      "diem_den": "Bến xe Cần Thơ",
+      "quang_duong_km": 1800,
+      "thoi_gian_phut": 1995,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Giường nằm",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 1400000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T031",
+      "ten_tuyen": "Bến xe Cần Thơ - Bến xe Vĩnh Niệm",
+      "diem_di": "Bến xe Cần Thơ",
+      "diem_den": "Bến xe Vĩnh Niệm",
+      "quang_duong_km": 1570,
+      "thoi_gian_phut": 1740,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Giường nằm",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 1230000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T032",
+      "ten_tuyen": "Bến xe Vĩnh Niệm - Bến xe Cần Thơ",
+      "diem_di": "Bến xe Vĩnh Niệm",
+      "diem_den": "Bến xe Cần Thơ",
+      "quang_duong_km": 1570,
+      "thoi_gian_phut": 1740,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Giường nằm",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 1230000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T033",
+      "ten_tuyen": "Bến xe Cần Thơ - Bến xe Vũng Tàu",
+      "diem_di": "Bến xe Cần Thơ",
+      "diem_den": "Bến xe Vũng Tàu",
+      "quang_duong_km": 195,
+      "thoi_gian_phut": 240,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Limousine",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 210000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T034",
+      "ten_tuyen": "Bến xe Vũng Tàu - Bến xe Cần Thơ",
+      "diem_di": "Bến xe Vũng Tàu",
+      "diem_den": "Bến xe Cần Thơ",
+      "quang_duong_km": 195,
+      "thoi_gian_phut": 240,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Limousine",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 210000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T035",
+      "ten_tuyen": "Bến xe Đà Lạt - Bến xe Đà Nẵng",
+      "diem_di": "Bến xe Đà Lạt",
+      "diem_den": "Bến xe Đà Nẵng",
+      "quang_duong_km": 600,
+      "thoi_gian_phut": 675,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Giường nằm",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 500000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T036",
+      "ten_tuyen": "Bến xe Đà Nẵng - Bến xe Đà Lạt",
+      "diem_di": "Bến xe Đà Nẵng",
+      "diem_den": "Bến xe Đà Lạt",
+      "quang_duong_km": 600,
+      "thoi_gian_phut": 675,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Giường nằm",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 500000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T037",
+      "ten_tuyen": "Bến xe Đà Lạt - Bến xe Gia Lâm",
+      "diem_di": "Bến xe Đà Lạt",
+      "diem_den": "Bến xe Gia Lâm",
+      "quang_duong_km": 1365,
+      "thoi_gian_phut": 1515,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Giường nằm",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 1070000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T038",
+      "ten_tuyen": "Bến xe Gia Lâm - Bến xe Đà Lạt",
+      "diem_di": "Bến xe Gia Lâm",
+      "diem_den": "Bến xe Đà Lạt",
+      "quang_duong_km": 1365,
+      "thoi_gian_phut": 1515,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Giường nằm",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 1070000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T039",
+      "ten_tuyen": "Bến xe Đà Lạt - Bến xe Huế",
+      "diem_di": "Bến xe Đà Lạt",
+      "diem_den": "Bến xe Huế",
+      "quang_duong_km": 665,
+      "thoi_gian_phut": 750,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Giường nằm",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 550000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T040",
+      "ten_tuyen": "Bến xe Huế - Bến xe Đà Lạt",
+      "diem_di": "Bến xe Huế",
+      "diem_den": "Bến xe Đà Lạt",
+      "quang_duong_km": 665,
+      "thoi_gian_phut": 750,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Giường nằm",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 550000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T041",
+      "ten_tuyen": "Bến xe Đà Lạt - Bến xe Miền Tây",
+      "diem_di": "Bến xe Đà Lạt",
+      "diem_den": "Bến xe Miền Tây",
+      "quang_duong_km": 310,
+      "thoi_gian_phut": 360,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Limousine",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 300000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T042",
+      "ten_tuyen": "Bến xe Miền Tây - Bến xe Đà Lạt",
+      "diem_di": "Bến xe Miền Tây",
+      "diem_den": "Bến xe Đà Lạt",
+      "quang_duong_km": 310,
+      "thoi_gian_phut": 360,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Limousine",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 300000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T043",
+      "ten_tuyen": "Bến xe Đà Lạt - Bến xe Mỹ Đình",
+      "diem_di": "Bến xe Đà Lạt",
+      "diem_den": "Bến xe Mỹ Đình",
+      "quang_duong_km": 1365,
+      "thoi_gian_phut": 1515,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Giường nằm",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 1070000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T044",
+      "ten_tuyen": "Bến xe Mỹ Đình - Bến xe Đà Lạt",
+      "diem_di": "Bến xe Mỹ Đình",
+      "diem_den": "Bến xe Đà Lạt",
+      "quang_duong_km": 1365,
+      "thoi_gian_phut": 1515,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Giường nằm",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 1070000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T045",
+      "ten_tuyen": "Bến xe Đà Lạt - Bến xe Nha Trang",
+      "diem_di": "Bến xe Đà Lạt",
+      "diem_den": "Bến xe Nha Trang",
+      "quang_duong_km": 115,
+      "thoi_gian_phut": 150,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Ghế ngồi",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 120000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T046",
+      "ten_tuyen": "Bến xe Nha Trang - Bến xe Đà Lạt",
+      "diem_di": "Bến xe Nha Trang",
+      "diem_den": "Bến xe Đà Lạt",
+      "quang_duong_km": 115,
+      "thoi_gian_phut": 150,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Ghế ngồi",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 120000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T047",
+      "ten_tuyen": "Bến xe Đà Lạt - Bến xe Sa Pa",
+      "diem_di": "Bến xe Đà Lạt",
+      "diem_den": "Bến xe Sa Pa",
+      "quang_duong_km": 1635,
+      "thoi_gian_phut": 1815,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Giường nằm",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 1280000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T048",
+      "ten_tuyen": "Bến xe Sa Pa - Bến xe Đà Lạt",
+      "diem_di": "Bến xe Sa Pa",
+      "diem_den": "Bến xe Đà Lạt",
+      "quang_duong_km": 1635,
+      "thoi_gian_phut": 1815,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Giường nằm",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 1280000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T049",
+      "ten_tuyen": "Bến xe Đà Lạt - Bến xe Vĩnh Niệm",
+      "diem_di": "Bến xe Đà Lạt",
+      "diem_den": "Bến xe Vĩnh Niệm",
+      "quang_duong_km": 1310,
+      "thoi_gian_phut": 1455,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Giường nằm",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 1030000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T050",
+      "ten_tuyen": "Bến xe Vĩnh Niệm - Bến xe Đà Lạt",
+      "diem_di": "Bến xe Vĩnh Niệm",
+      "diem_den": "Bến xe Đà Lạt",
+      "quang_duong_km": 1310,
+      "thoi_gian_phut": 1455,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Giường nằm",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 1030000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T051",
+      "ten_tuyen": "Bến xe Đà Lạt - Bến xe Vũng Tàu",
+      "diem_di": "Bến xe Đà Lạt",
+      "diem_den": "Bến xe Vũng Tàu",
+      "quang_duong_km": 300,
+      "thoi_gian_phut": 360,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Limousine",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 290000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T052",
+      "ten_tuyen": "Bến xe Vũng Tàu - Bến xe Đà Lạt",
+      "diem_di": "Bến xe Vũng Tàu",
+      "diem_den": "Bến xe Đà Lạt",
+      "quang_duong_km": 300,
+      "thoi_gian_phut": 360,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Limousine",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 290000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T053",
+      "ten_tuyen": "Bến xe Đà Nẵng - Bến xe Gia Lâm",
+      "diem_di": "Bến xe Đà Nẵng",
+      "diem_den": "Bến xe Gia Lâm",
+      "quang_duong_km": 785,
+      "thoi_gian_phut": 885,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Giường nằm",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 640000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T054",
+      "ten_tuyen": "Bến xe Gia Lâm - Bến xe Đà Nẵng",
+      "diem_di": "Bến xe Gia Lâm",
+      "diem_den": "Bến xe Đà Nẵng",
+      "quang_duong_km": 785,
+      "thoi_gian_phut": 885,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Giường nằm",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 640000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T055",
+      "ten_tuyen": "Bến xe Đà Nẵng - Bến xe Miền Đông",
+      "diem_di": "Bến xe Đà Nẵng",
+      "diem_den": "Bến xe Miền Đông",
+      "quang_duong_km": 785,
+      "thoi_gian_phut": 885,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Giường nằm",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 640000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T056",
+      "ten_tuyen": "Bến xe Miền Đông - Bến xe Đà Nẵng",
+      "diem_di": "Bến xe Miền Đông",
+      "diem_den": "Bến xe Đà Nẵng",
+      "quang_duong_km": 785,
+      "thoi_gian_phut": 885,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Giường nằm",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 640000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T057",
+      "ten_tuyen": "Bến xe Đà Nẵng - Bến xe Miền Tây",
+      "diem_di": "Bến xe Đà Nẵng",
+      "diem_den": "Bến xe Miền Tây",
+      "quang_duong_km": 800,
+      "thoi_gian_phut": 900,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Giường nằm",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 650000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T058",
+      "ten_tuyen": "Bến xe Miền Tây - Bến xe Đà Nẵng",
+      "diem_di": "Bến xe Miền Tây",
+      "diem_den": "Bến xe Đà Nẵng",
+      "quang_duong_km": 800,
+      "thoi_gian_phut": 900,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Giường nằm",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 650000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T059",
+      "ten_tuyen": "Bến xe Đà Nẵng - Bến xe Mỹ Đình",
+      "diem_di": "Bến xe Đà Nẵng",
+      "diem_den": "Bến xe Mỹ Đình",
+      "quang_duong_km": 790,
+      "thoi_gian_phut": 885,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Giường nằm",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 640000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T060",
+      "ten_tuyen": "Bến xe Mỹ Đình - Bến xe Đà Nẵng",
+      "diem_di": "Bến xe Mỹ Đình",
+      "diem_den": "Bến xe Đà Nẵng",
+      "quang_duong_km": 790,
+      "thoi_gian_phut": 885,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Giường nằm",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 640000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T061",
+      "ten_tuyen": "Bến xe Đà Nẵng - Bến xe Nha Trang",
+      "diem_di": "Bến xe Đà Nẵng",
+      "diem_den": "Bến xe Nha Trang",
+      "quang_duong_km": 565,
+      "thoi_gian_phut": 645,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Giường nằm",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 470000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T062",
+      "ten_tuyen": "Bến xe Nha Trang - Bến xe Đà Nẵng",
+      "diem_di": "Bến xe Nha Trang",
+      "diem_den": "Bến xe Đà Nẵng",
+      "quang_duong_km": 565,
+      "thoi_gian_phut": 645,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Giường nằm",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 470000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T063",
+      "ten_tuyen": "Bến xe Đà Nẵng - Bến xe Sa Pa",
+      "diem_di": "Bến xe Đà Nẵng",
+      "diem_den": "Bến xe Sa Pa",
+      "quang_duong_km": 1085,
+      "thoi_gian_phut": 1215,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Giường nằm",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 860000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T064",
+      "ten_tuyen": "Bến xe Sa Pa - Bến xe Đà Nẵng",
+      "diem_di": "Bến xe Sa Pa",
+      "diem_den": "Bến xe Đà Nẵng",
+      "quang_duong_km": 1085,
+      "thoi_gian_phut": 1215,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Giường nằm",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 860000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T065",
+      "ten_tuyen": "Bến xe Đà Nẵng - Bến xe Vĩnh Niệm",
+      "diem_di": "Bến xe Đà Nẵng",
+      "diem_den": "Bến xe Vĩnh Niệm",
+      "quang_duong_km": 720,
+      "thoi_gian_phut": 810,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Giường nằm",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 590000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T066",
+      "ten_tuyen": "Bến xe Vĩnh Niệm - Bến xe Đà Nẵng",
+      "diem_di": "Bến xe Vĩnh Niệm",
+      "diem_den": "Bến xe Đà Nẵng",
+      "quang_duong_km": 720,
+      "thoi_gian_phut": 810,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Giường nằm",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 590000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T067",
+      "ten_tuyen": "Bến xe Đà Nẵng - Bến xe Vũng Tàu",
+      "diem_di": "Bến xe Đà Nẵng",
+      "diem_den": "Bến xe Vũng Tàu",
+      "quang_duong_km": 840,
+      "thoi_gian_phut": 945,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Giường nằm",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 680000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T068",
+      "ten_tuyen": "Bến xe Vũng Tàu - Bến xe Đà Nẵng",
+      "diem_di": "Bến xe Vũng Tàu",
+      "diem_den": "Bến xe Đà Nẵng",
+      "quang_duong_km": 840,
+      "thoi_gian_phut": 945,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Giường nằm",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 680000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T069",
+      "ten_tuyen": "Bến xe Gia Lâm - Bến xe Huế",
+      "diem_di": "Bến xe Gia Lâm",
+      "diem_den": "Bến xe Huế",
+      "quang_duong_km": 705,
+      "thoi_gian_phut": 795,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Giường nằm",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 580000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T070",
+      "ten_tuyen": "Bến xe Huế - Bến xe Gia Lâm",
+      "diem_di": "Bến xe Huế",
+      "diem_den": "Bến xe Gia Lâm",
+      "quang_duong_km": 705,
+      "thoi_gian_phut": 795,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Giường nằm",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 580000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T071",
+      "ten_tuyen": "Bến xe Gia Lâm - Bến xe Miền Đông",
+      "diem_di": "Bến xe Gia Lâm",
+      "diem_den": "Bến xe Miền Đông",
+      "quang_duong_km": 1485,
+      "thoi_gian_phut": 1650,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Giường nằm",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 1160000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T072",
+      "ten_tuyen": "Bến xe Miền Đông - Bến xe Gia Lâm",
+      "diem_di": "Bến xe Miền Đông",
+      "diem_den": "Bến xe Gia Lâm",
+      "quang_duong_km": 1485,
+      "thoi_gian_phut": 1650,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Giường nằm",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 1160000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T073",
+      "ten_tuyen": "Bến xe Gia Lâm - Bến xe Miền Tây",
+      "diem_di": "Bến xe Gia Lâm",
+      "diem_den": "Bến xe Miền Tây",
+      "quang_duong_km": 1495,
+      "thoi_gian_phut": 1665,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Giường nằm",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 1170000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T074",
+      "ten_tuyen": "Bến xe Miền Tây - Bến xe Gia Lâm",
+      "diem_di": "Bến xe Miền Tây",
+      "diem_den": "Bến xe Gia Lâm",
+      "quang_duong_km": 1495,
+      "thoi_gian_phut": 1665,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Giường nằm",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 1170000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T075",
+      "ten_tuyen": "Bến xe Gia Lâm - Bến xe Mỹ Đình",
+      "diem_di": "Bến xe Gia Lâm",
+      "diem_den": "Bến xe Mỹ Đình",
+      "quang_duong_km": 15,
+      "thoi_gian_phut": 45,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Ghế ngồi",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 60000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T076",
+      "ten_tuyen": "Bến xe Mỹ Đình - Bến xe Gia Lâm",
+      "diem_di": "Bến xe Mỹ Đình",
+      "diem_den": "Bến xe Gia Lâm",
+      "quang_duong_km": 15,
+      "thoi_gian_phut": 45,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Ghế ngồi",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 60000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T077",
+      "ten_tuyen": "Bến xe Gia Lâm - Bến xe Nha Trang",
+      "diem_di": "Bến xe Gia Lâm",
+      "diem_den": "Bến xe Nha Trang",
+      "quang_duong_km": 1350,
+      "thoi_gian_phut": 1500,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Giường nằm",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 1060000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T078",
+      "ten_tuyen": "Bến xe Nha Trang - Bến xe Gia Lâm",
+      "diem_di": "Bến xe Nha Trang",
+      "diem_den": "Bến xe Gia Lâm",
+      "quang_duong_km": 1350,
+      "thoi_gian_phut": 1500,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Giường nằm",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 1060000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T079",
+      "ten_tuyen": "Bến xe Gia Lâm - Bến xe Sa Pa",
+      "diem_di": "Bến xe Gia Lâm",
+      "diem_den": "Bến xe Sa Pa",
+      "quang_duong_km": 330,
+      "thoi_gian_phut": 390,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Limousine",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 310000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T080",
+      "ten_tuyen": "Bến xe Sa Pa - Bến xe Gia Lâm",
+      "diem_di": "Bến xe Sa Pa",
+      "diem_den": "Bến xe Gia Lâm",
+      "quang_duong_km": 330,
+      "thoi_gian_phut": 390,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Limousine",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 310000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T081",
+      "ten_tuyen": "Bến xe Gia Lâm - Bến xe Vũng Tàu",
+      "diem_di": "Bến xe Gia Lâm",
+      "diem_den": "Bến xe Vũng Tàu",
+      "quang_duong_km": 1555,
+      "thoi_gian_phut": 1725,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Giường nằm",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 1220000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T082",
+      "ten_tuyen": "Bến xe Vũng Tàu - Bến xe Gia Lâm",
+      "diem_di": "Bến xe Vũng Tàu",
+      "diem_den": "Bến xe Gia Lâm",
+      "quang_duong_km": 1555,
+      "thoi_gian_phut": 1725,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Giường nằm",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 1220000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T083",
+      "ten_tuyen": "Bến xe Huế - Bến xe Miền Đông",
+      "diem_di": "Bến xe Huế",
+      "diem_den": "Bến xe Miền Đông",
+      "quang_duong_km": 825,
+      "thoi_gian_phut": 930,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Giường nằm",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 670000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T084",
+      "ten_tuyen": "Bến xe Miền Đông - Bến xe Huế",
+      "diem_di": "Bến xe Miền Đông",
+      "diem_den": "Bến xe Huế",
+      "quang_duong_km": 825,
+      "thoi_gian_phut": 930,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Giường nằm",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 670000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T085",
+      "ten_tuyen": "Bến xe Huế - Bến xe Miền Tây",
+      "diem_di": "Bến xe Huế",
+      "diem_den": "Bến xe Miền Tây",
+      "quang_duong_km": 835,
+      "thoi_gian_phut": 945,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Giường nằm",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 680000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T086",
+      "ten_tuyen": "Bến xe Miền Tây - Bến xe Huế",
+      "diem_di": "Bến xe Miền Tây",
+      "diem_den": "Bến xe Huế",
+      "quang_duong_km": 835,
+      "thoi_gian_phut": 945,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Giường nằm",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 680000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T087",
+      "ten_tuyen": "Bến xe Huế - Bến xe Mỹ Đình",
+      "diem_di": "Bến xe Huế",
+      "diem_den": "Bến xe Mỹ Đình",
+      "quang_duong_km": 705,
+      "thoi_gian_phut": 795,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Giường nằm",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 580000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T088",
+      "ten_tuyen": "Bến xe Mỹ Đình - Bến xe Huế",
+      "diem_di": "Bến xe Mỹ Đình",
+      "diem_den": "Bến xe Huế",
+      "quang_duong_km": 705,
+      "thoi_gian_phut": 795,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Giường nằm",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 580000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T089",
+      "ten_tuyen": "Bến xe Huế - Bến xe Nha Trang",
+      "diem_di": "Bến xe Huế",
+      "diem_den": "Bến xe Nha Trang",
+      "quang_duong_km": 645,
+      "thoi_gian_phut": 735,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Giường nằm",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 530000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T090",
+      "ten_tuyen": "Bến xe Nha Trang - Bến xe Huế",
+      "diem_di": "Bến xe Nha Trang",
+      "diem_den": "Bến xe Huế",
+      "quang_duong_km": 645,
+      "thoi_gian_phut": 735,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Giường nằm",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 530000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T091",
+      "ten_tuyen": "Bến xe Huế - Bến xe Sa Pa",
+      "diem_di": "Bến xe Huế",
+      "diem_den": "Bến xe Sa Pa",
+      "quang_duong_km": 995,
+      "thoi_gian_phut": 1110,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Giường nằm",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 800000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T092",
+      "ten_tuyen": "Bến xe Sa Pa - Bến xe Huế",
+      "diem_di": "Bến xe Sa Pa",
+      "diem_den": "Bến xe Huế",
+      "quang_duong_km": 995,
+      "thoi_gian_phut": 1110,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Giường nằm",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 800000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T093",
+      "ten_tuyen": "Bến xe Huế - Bến xe Vĩnh Niệm",
+      "diem_di": "Bến xe Huế",
+      "diem_den": "Bến xe Vĩnh Niệm",
+      "quang_duong_km": 645,
+      "thoi_gian_phut": 735,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Giường nằm",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 530000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T094",
+      "ten_tuyen": "Bến xe Vĩnh Niệm - Bến xe Huế",
+      "diem_di": "Bến xe Vĩnh Niệm",
+      "diem_den": "Bến xe Huế",
+      "quang_duong_km": 645,
+      "thoi_gian_phut": 735,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Giường nằm",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 530000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T095",
+      "ten_tuyen": "Bến xe Huế - Bến xe Vũng Tàu",
+      "diem_di": "Bến xe Huế",
+      "diem_den": "Bến xe Vũng Tàu",
+      "quang_duong_km": 885,
+      "thoi_gian_phut": 990,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Giường nằm",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 710000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T096",
+      "ten_tuyen": "Bến xe Vũng Tàu - Bến xe Huế",
+      "diem_di": "Bến xe Vũng Tàu",
+      "diem_den": "Bến xe Huế",
+      "quang_duong_km": 885,
+      "thoi_gian_phut": 990,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Giường nằm",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 710000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T097",
+      "ten_tuyen": "Bến xe Miền Đông - Bến xe Miền Tây",
+      "diem_di": "Bến xe Miền Đông",
+      "diem_den": "Bến xe Miền Tây",
+      "quang_duong_km": 15,
+      "thoi_gian_phut": 45,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Ghế ngồi",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 60000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T098",
+      "ten_tuyen": "Bến xe Miền Tây - Bến xe Miền Đông",
+      "diem_di": "Bến xe Miền Tây",
+      "diem_den": "Bến xe Miền Đông",
+      "quang_duong_km": 15,
+      "thoi_gian_phut": 45,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Ghế ngồi",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 60000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T099",
+      "ten_tuyen": "Bến xe Miền Đông - Bến xe Mỹ Đình",
+      "diem_di": "Bến xe Miền Đông",
+      "diem_den": "Bến xe Mỹ Đình",
+      "quang_duong_km": 1480,
+      "thoi_gian_phut": 1635,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Giường nằm",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 1160000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T100",
+      "ten_tuyen": "Bến xe Mỹ Đình - Bến xe Miền Đông",
+      "diem_di": "Bến xe Mỹ Đình",
+      "diem_den": "Bến xe Miền Đông",
+      "quang_duong_km": 1480,
+      "thoi_gian_phut": 1635,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Giường nằm",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 1160000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T101",
+      "ten_tuyen": "Bến xe Miền Đông - Bến xe Sa Pa",
+      "diem_di": "Bến xe Miền Đông",
+      "diem_den": "Bến xe Sa Pa",
+      "quang_duong_km": 1710,
+      "thoi_gian_phut": 1890,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Giường nằm",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 1330000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T102",
+      "ten_tuyen": "Bến xe Sa Pa - Bến xe Miền Đông",
+      "diem_di": "Bến xe Sa Pa",
+      "diem_den": "Bến xe Miền Đông",
+      "quang_duong_km": 1710,
+      "thoi_gian_phut": 1890,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Giường nằm",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 1330000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T103",
+      "ten_tuyen": "Bến xe Miền Đông - Bến xe Vĩnh Niệm",
+      "diem_di": "Bến xe Miền Đông",
+      "diem_den": "Bến xe Vĩnh Niệm",
+      "quang_duong_km": 1450,
+      "thoi_gian_phut": 1605,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Giường nằm",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 1140000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T104",
+      "ten_tuyen": "Bến xe Vĩnh Niệm - Bến xe Miền Đông",
+      "diem_di": "Bến xe Vĩnh Niệm",
+      "diem_den": "Bến xe Miền Đông",
+      "quang_duong_km": 1450,
+      "thoi_gian_phut": 1605,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Giường nằm",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 1140000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T105",
+      "ten_tuyen": "Bến xe Miền Tây - Bến xe Mỹ Đình",
+      "diem_di": "Bến xe Miền Tây",
+      "diem_den": "Bến xe Mỹ Đình",
+      "quang_duong_km": 1490,
+      "thoi_gian_phut": 1650,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Giường nằm",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 1170000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T106",
+      "ten_tuyen": "Bến xe Mỹ Đình - Bến xe Miền Tây",
+      "diem_di": "Bến xe Mỹ Đình",
+      "diem_den": "Bến xe Miền Tây",
+      "quang_duong_km": 1490,
+      "thoi_gian_phut": 1650,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Giường nằm",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 1170000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T107",
+      "ten_tuyen": "Bến xe Miền Tây - Bến xe Nha Trang",
+      "diem_di": "Bến xe Miền Tây",
+      "diem_den": "Bến xe Nha Trang",
+      "quang_duong_km": 425,
+      "thoi_gian_phut": 495,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Giường nằm",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 370000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T108",
+      "ten_tuyen": "Bến xe Nha Trang - Bến xe Miền Tây",
+      "diem_di": "Bến xe Nha Trang",
+      "diem_den": "Bến xe Miền Tây",
+      "quang_duong_km": 425,
+      "thoi_gian_phut": 495,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Giường nằm",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 370000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T109",
+      "ten_tuyen": "Bến xe Miền Tây - Bến xe Sa Pa",
+      "diem_di": "Bến xe Miền Tây",
+      "diem_den": "Bến xe Sa Pa",
+      "quang_duong_km": 1720,
+      "thoi_gian_phut": 1905,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Giường nằm",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 1340000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T110",
+      "ten_tuyen": "Bến xe Sa Pa - Bến xe Miền Tây",
+      "diem_di": "Bến xe Sa Pa",
+      "diem_den": "Bến xe Miền Tây",
+      "quang_duong_km": 1720,
+      "thoi_gian_phut": 1905,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Giường nằm",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 1340000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T111",
+      "ten_tuyen": "Bến xe Miền Tây - Bến xe Vĩnh Niệm",
+      "diem_di": "Bến xe Miền Tây",
+      "diem_den": "Bến xe Vĩnh Niệm",
+      "quang_duong_km": 1460,
+      "thoi_gian_phut": 1620,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Giường nằm",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 1150000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T112",
+      "ten_tuyen": "Bến xe Vĩnh Niệm - Bến xe Miền Tây",
+      "diem_di": "Bến xe Vĩnh Niệm",
+      "diem_den": "Bến xe Miền Tây",
+      "quang_duong_km": 1460,
+      "thoi_gian_phut": 1620,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Giường nằm",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 1150000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T113",
+      "ten_tuyen": "Bến xe Miền Tây - Bến xe Vũng Tàu",
+      "diem_di": "Bến xe Miền Tây",
+      "diem_den": "Bến xe Vũng Tàu",
+      "quang_duong_km": 85,
+      "thoi_gian_phut": 120,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Ghế ngồi",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 110000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T114",
+      "ten_tuyen": "Bến xe Vũng Tàu - Bến xe Miền Tây",
+      "diem_di": "Bến xe Vũng Tàu",
+      "diem_den": "Bến xe Miền Tây",
+      "quang_duong_km": 85,
+      "thoi_gian_phut": 120,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Ghế ngồi",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 110000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T115",
+      "ten_tuyen": "Bến xe Mỹ Đình - Bến xe Nha Trang",
+      "diem_di": "Bến xe Mỹ Đình",
+      "diem_den": "Bến xe Nha Trang",
+      "quang_duong_km": 1350,
+      "thoi_gian_phut": 1500,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Giường nằm",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 1060000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T116",
+      "ten_tuyen": "Bến xe Nha Trang - Bến xe Mỹ Đình",
+      "diem_di": "Bến xe Nha Trang",
+      "diem_den": "Bến xe Mỹ Đình",
+      "quang_duong_km": 1350,
+      "thoi_gian_phut": 1500,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Giường nằm",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 1060000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T117",
+      "ten_tuyen": "Bến xe Mỹ Đình - Bến xe Vĩnh Niệm",
+      "diem_di": "Bến xe Mỹ Đình",
+      "diem_den": "Bến xe Vĩnh Niệm",
+      "quang_duong_km": 125,
+      "thoi_gian_phut": 165,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Ghế ngồi",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 130000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T118",
+      "ten_tuyen": "Bến xe Vĩnh Niệm - Bến xe Mỹ Đình",
+      "diem_di": "Bến xe Vĩnh Niệm",
+      "diem_den": "Bến xe Mỹ Đình",
+      "quang_duong_km": 125,
+      "thoi_gian_phut": 165,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Ghế ngồi",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 130000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T119",
+      "ten_tuyen": "Bến xe Mỹ Đình - Bến xe Vũng Tàu",
+      "diem_di": "Bến xe Mỹ Đình",
+      "diem_den": "Bến xe Vũng Tàu",
+      "quang_duong_km": 1555,
+      "thoi_gian_phut": 1725,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Giường nằm",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 1220000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T120",
+      "ten_tuyen": "Bến xe Vũng Tàu - Bến xe Mỹ Đình",
+      "diem_di": "Bến xe Vũng Tàu",
+      "diem_den": "Bến xe Mỹ Đình",
+      "quang_duong_km": 1555,
+      "thoi_gian_phut": 1725,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Giường nằm",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 1220000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T121",
+      "ten_tuyen": "Bến xe Nha Trang - Bến xe Sa Pa",
+      "diem_di": "Bến xe Nha Trang",
+      "diem_den": "Bến xe Sa Pa",
+      "quang_duong_km": 1630,
+      "thoi_gian_phut": 1800,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Giường nằm",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 1270000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T122",
+      "ten_tuyen": "Bến xe Sa Pa - Bến xe Nha Trang",
+      "diem_di": "Bến xe Sa Pa",
+      "diem_den": "Bến xe Nha Trang",
+      "quang_duong_km": 1630,
+      "thoi_gian_phut": 1800,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Giường nằm",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 1270000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T123",
+      "ten_tuyen": "Bến xe Nha Trang - Bến xe Vĩnh Niệm",
+      "diem_di": "Bến xe Nha Trang",
+      "diem_den": "Bến xe Vĩnh Niệm",
+      "quang_duong_km": 1285,
+      "thoi_gian_phut": 1425,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Giường nằm",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 1010000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T124",
+      "ten_tuyen": "Bến xe Vĩnh Niệm - Bến xe Nha Trang",
+      "diem_di": "Bến xe Vĩnh Niệm",
+      "diem_den": "Bến xe Nha Trang",
+      "quang_duong_km": 1285,
+      "thoi_gian_phut": 1425,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Giường nằm",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 1010000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T125",
+      "ten_tuyen": "Bến xe Nha Trang - Bến xe Vũng Tàu",
+      "diem_di": "Bến xe Nha Trang",
+      "diem_den": "Bến xe Vũng Tàu",
+      "quang_duong_km": 405,
+      "thoi_gian_phut": 465,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Giường nằm",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 350000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T126",
+      "ten_tuyen": "Bến xe Vũng Tàu - Bến xe Nha Trang",
+      "diem_di": "Bến xe Vũng Tàu",
+      "diem_den": "Bến xe Nha Trang",
+      "quang_duong_km": 405,
+      "thoi_gian_phut": 465,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Giường nằm",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 350000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T127",
+      "ten_tuyen": "Bến xe Sa Pa - Bến xe Vĩnh Niệm",
+      "diem_di": "Bến xe Sa Pa",
+      "diem_den": "Bến xe Vĩnh Niệm",
+      "quang_duong_km": 440,
+      "thoi_gian_phut": 510,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Giường nằm",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 380000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T128",
+      "ten_tuyen": "Bến xe Vĩnh Niệm - Bến xe Sa Pa",
+      "diem_di": "Bến xe Vĩnh Niệm",
+      "diem_den": "Bến xe Sa Pa",
+      "quang_duong_km": 440,
+      "thoi_gian_phut": 510,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Giường nằm",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 380000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T129",
+      "ten_tuyen": "Bến xe Sa Pa - Bến xe Vũng Tàu",
+      "diem_di": "Bến xe Sa Pa",
+      "diem_den": "Bến xe Vũng Tàu",
+      "quang_duong_km": 1790,
+      "thoi_gian_phut": 1980,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Giường nằm",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 1390000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T130",
+      "ten_tuyen": "Bến xe Vũng Tàu - Bến xe Sa Pa",
+      "diem_di": "Bến xe Vũng Tàu",
+      "diem_den": "Bến xe Sa Pa",
+      "quang_duong_km": 1790,
+      "thoi_gian_phut": 1980,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Giường nằm",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 1390000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T131",
+      "ten_tuyen": "Bến xe Vĩnh Niệm - Bến xe Vũng Tàu",
+      "diem_di": "Bến xe Vĩnh Niệm",
+      "diem_den": "Bến xe Vũng Tàu",
+      "quang_duong_km": 1515,
+      "thoi_gian_phut": 1680,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Giường nằm",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 1190000
+        }
+      ]
+    },
+    {
+      "ma_tuyen": "T132",
+      "ten_tuyen": "Bến xe Vũng Tàu - Bến xe Vĩnh Niệm",
+      "diem_di": "Bến xe Vũng Tàu",
+      "diem_den": "Bến xe Vĩnh Niệm",
+      "quang_duong_km": 1515,
+      "thoi_gian_phut": 1680,
+      "trang_thai": "Đang hoạt động",
+      "gia": [
+        {
+          "loai_xe": "Giường nằm",
+          "pham_vi_ghe": "Tất cả",
+          "so_tien": 1190000
+        }
+      ]
+    }
+  ]
+}
