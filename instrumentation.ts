@@ -4,6 +4,8 @@ export async function register() {
     startPaymentExpiryWorker();
     const {startTicketEmailWorker}=await import('./server/ticket-email');
     startTicketEmailWorker();
+    const { startAuthCleanupWorker } = await import('./server/auth-cleanup');
+    startAuthCleanupWorker();
     if (process.env.NODE_ENV === 'production') {
       const { startRouteSeedWorker } = await import('./server/route-seed-worker');
       startRouteSeedWorker();

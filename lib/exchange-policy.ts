@@ -1,8 +1,13 @@
-import {REFUND_NOTICE_HOURS} from './refund-policy';
-
-export function exchangeEligibility(status:string,refunded:boolean,departure:string|Date,now:string|Date){
-  const reason=refunded?'Vé đã hoàn tiền không được đổi.'
-    :status!=='Đã thanh toán'?'Chỉ đổi vé đã thanh toán và chưa lên xe.'
-    :new Date(departure).getTime()-new Date(now).getTime()<REFUND_NOTICE_HOURS*3600000?`Chỉ đổi vé trước giờ khởi hành ít nhất ${REFUND_NOTICE_HOURS} tiếng.`:null;
-  return {allowed:!reason,reason};
+export type ExchangeJourney={from:string;to:string;type:string};
+const key=(value:string)=>String(value??'').normalize('NFC').trim().toLocaleLowerCase('vi');
+// Paid tickets may move to any trip with the same endpoints: the price difference is settled.
+export function sameExchangeRoute(a:Pick<ExchangeJourney,'from'|'to'>,b:Pick<ExchangeJourney,'from'|'to'>){
+  return key(a.from)===key(b.from)&&key(a.to)===key(b.to);
 }
+export const EXCHANGE_ROUTE_MESSAGE='Chỉ đổi sang chuyến cùng điểm đi và điểm đến với vé hiện tại.';
+// An unpaid ticket keeps its quoted amount when an administrator moves it, so it may only move to the same
+// endpoints and vehicle type.
+export function sameExchangeJourney(a:ExchangeJourney,b:ExchangeJourney){
+  return sameExchangeRoute(a,b)&&!!key(a.type)&&key(a.type)===key(b.type);
+}
+export const EXCHANGE_JOURNEY_MESSAGE='Vé chưa thanh toán chỉ đổi sang chuyến cùng điểm đi, điểm đến và cùng loại xe.';

@@ -9,7 +9,7 @@ class InputError extends Error { constructor(message: string, public status = 40
 const config = {
  drivers: { table: 'tai_xe', key: 'ma_tai_xe', columns: ['ho_ten','so_dien_thoai','hang_bang_lai','trang_thai'], fields: ['name','phone','license','status'], select: 'ma_tai_xe AS id, ho_ten AS name, so_dien_thoai AS phone, hang_bang_lai AS license, trang_thai AS status' },
  vehicles: { table: 'phuong_tien', key: 'ma_xe', columns: ['bien_so','loai_xe','so_cho','so_tang','trang_thai'], fields: ['plate','type','capacity','floors','status'], select: 'ma_xe AS id, bien_so AS plate, loai_xe AS type, so_cho::text AS capacity, so_tang::text AS floors, trang_thai AS status' },
- trips: { table: 'chuyen_xe', key: 'ma_chuyen', columns: ['ma_tuyen','ma_xe','ma_tai_xe','gio_xuat_ben','gio_den_du_kien','trang_thai'], fields: ['route','vehicle','driver','depart','arrive','status'], select: "ma_chuyen AS id, ma_tuyen AS route, ma_xe AS vehicle, ma_tai_xe AS driver, gio_xuat_ben AS depart, gio_den_du_kien AS arrive, trang_thai AS status, (SELECT count(*)::text FROM public.ve WHERE ve.ma_chuyen=chuyen_xe.ma_chuyen AND ve.trang_thai <> 'Đã hủy') AS tickets" },
+ trips: { table: 'chuyen_xe', key: 'ma_chuyen', columns: ['ma_tuyen','ma_xe','ma_tai_xe','gio_xuat_ben','gio_den_du_kien','trang_thai'], fields: ['route','vehicle','driver','depart','arrive','status'], select: "ma_chuyen AS id, ma_tuyen AS route, ma_xe AS vehicle, ma_tai_xe AS driver, gio_xuat_ben AS depart, gio_den_du_kien AS arrive, trang_thai AS status, (SELECT count(*)::text FROM public.ve WHERE ve.ma_chuyen=chuyen_xe.ma_chuyen AND ve.trang_thai NOT IN ('Đã hủy','Đã đổi')) AS tickets" },
 };
 async function guard(c: PoolClient, kind: Kind, v: Record<string,string>, old?: Record<string,unknown>) {
  const inList = (key: string, values: string[]) => { if (!values.includes(v[key])) throw new InputError('Thông tin ' + key + ' không hợp lệ.'); };
@@ -21,7 +21,7 @@ async function guard(c: PoolClient, kind: Kind, v: Record<string,string>, old?: 
   inList('type',['Limousine','Giường nằm','Ghế ngồi']); inList('status',['Sẵn sàng','Bảo trì']);
   if (!Number.isInteger(Number(v.capacity)) || Number(v.capacity)<1 || Number(v.capacity)>50 || !['1','2'].includes(v.floors) || Number(v.capacity)<Number(v.floors)) throw new InputError('Số ghế phải từ 1 đến 50, số tầng là 1 hoặc 2 và mỗi tầng có ít nhất một ghế.');
   if (old && ['type','capacity','floors'].some(k=>String(old[k])!==v[k])) {
-   const used=await c.query("SELECT 1 FROM public.ve v JOIN public.chuyen_xe t ON t.ma_chuyen=v.ma_chuyen WHERE t.ma_xe=$1 AND v.trang_thai <> 'Đã hủy' LIMIT 1",[v.id]);
+   const used=await c.query("SELECT 1 FROM public.ve v JOIN public.chuyen_xe t ON t.ma_chuyen=v.ma_chuyen WHERE t.ma_xe=$1 AND v.trang_thai NOT IN ('Đã hủy','Đã đổi') LIMIT 1",[v.id]);
    if(used.rowCount) throw new InputError('Xe đã có vé đặt; không thể thay đổi loại xe, số ghế hoặc số tầng.',409);
   }
  }
@@ -37,7 +37,7 @@ async function guard(c: PoolClient, kind: Kind, v: Record<string,string>, old?: 
   if(!Number.isFinite(dep)||!Number.isFinite(arr)||arr<=dep) throw new InputError('Giờ đến phải sau giờ xuất bến.');
   if(dep<Date.now() && (!old||previousTime('depart')!==dep)) throw new InputError('Giờ xuất bến mới không được ở quá khứ.');
   if(arr<Date.now() && (!old||previousTime('arrive')!==arr)) throw new InputError('Giờ đến dự kiến mới không được ở quá khứ.');
-  const hasTickets=await c.query("SELECT 1 FROM public.ve WHERE ma_chuyen=$1 AND trang_thai <> 'Đã hủy' LIMIT 1",[v.id]);
+  const hasTickets=await c.query("SELECT 1 FROM public.ve WHERE ma_chuyen=$1 AND trang_thai NOT IN ('Đã hủy','Đã đổi') LIMIT 1",[v.id]);
   if(old && hasTickets.rowCount && (v.status==='Đã hủy'||['route','vehicle'].some(k=>old[k]!==v[k])||previousTime('depart')!==dep)) throw new InputError('Chuyến đã có vé; không thể đổi tuyến, xe, giờ xuất bến hoặc hủy chuyến.',409);
   if(v.status==='Đã lên lịch'||v.status==='Đang chạy') {
    const available=await c.query("SELECT 1 FROM public.tuyen_duong r, public.phuong_tien x, public.tai_xe d WHERE r.ma_tuyen=$1 AND x.ma_xe=$2 AND d.ma_tai_xe=$3 AND r.trang_thai='Đang hoạt động' AND x.trang_thai='Sẵn sàng' AND d.trang_thai='Đang hoạt động'",[v.route,v.vehicle,v.driver]);

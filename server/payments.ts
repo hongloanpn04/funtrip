@@ -35,6 +35,8 @@ export async function openPayment(ticketId:string) {
  await client.query('BEGIN');const ticket=(await client.query('SELECT ma_ve,gia_ve,trang_thai FROM public.ve WHERE ma_ve=$1 FOR UPDATE',[ticketId])).rows[0];
  if(!ticket)throw new ApiError('Không tìm thấy vé.',404);
  if(ticket.trang_thai!=='Chờ thanh toán')throw new ApiError('Chỉ tạo QR cho vé đang chờ thanh toán.',409);
+ // A seat held by an exchange is paid by its price difference, never by a full-fare QR.
+ if((await client.query('SELECT 1 FROM public.doi_ve WHERE ma_ve_moi=$1',[ticketId])).rowCount)throw new ApiError('Vé được tạo từ yêu cầu đổi vé. Vui lòng thanh toán phần chênh lệch trong mục đổi vé.',409);
  const amount=Number(ticket.gia_ve);if(!Number.isSafeInteger(amount)||amount<=0)throw new ApiError('Vé không có số tiền cần chuyển khoản.');
  let payment=(await client.query('SELECT * FROM public.thanh_toan WHERE ma_ve=$1',[ticketId])).rows[0];
  if(!payment){const reference='FT'+String(randomInt(100000000000,1000000000000));payment=(await client.query('INSERT INTO public.thanh_toan(ma_ve,ma_thanh_toan,so_tien,ngan_hang,so_tai_khoan,ten_chu_tai_khoan) VALUES($1,$2,$3,$4,$5,$6) RETURNING *',[ticketId,reference,amount,config.bank,config.account,config.name])).rows[0];}
@@ -53,7 +55,7 @@ export async function paymentStatus(ticketId:string) {
  const paid=members.every(p=>['Đã thanh toán','Đã lên xe'].includes(p.ticket_status))||members.every(p=>p.trang_thai==='Đã thanh toán');
  const pending=members.every(p=>p.ticket_status==='Chờ thanh toán');
  const usable=members.some(p=>['Đã thanh toán','Đã lên xe'].includes(p.ticket_status));
- const passes=boardingPasses(members.map(p=>({id:String(p.ma_ve),group:p.ma_nhom,pair:p.ma_ve_luot_di,order:Number(p.id)}))).filter(pass=>pass.some(id=>members.some(p=>p.ma_ve===id&&p.ticket_status!=='Đã hủy')));
+ const passes=boardingPasses(members.map(p=>({id:String(p.ma_ve),group:p.ma_nhom,pair:p.ma_ve_luot_di,order:Number(p.id)}))).filter(pass=>pass.some(id=>members.some(p=>p.ma_ve===id&&!['Đã hủy','Đã đổi'].includes(p.ticket_status))));
  return {...paymentDto({...first,ma_thanh_toan:anchor.ma_nhom,so_tien:members.reduce((sum,p)=>sum+Number(p.so_tien),0),trang_thai:members.some(p=>p.trang_thai==='Cần đối soát')?'Cần đối soát':paid?'Đã thanh toán':'Chờ thanh toán'},paid&&usable?'Đã thanh toán':pending?'Chờ thanh toán':'Đã hủy'),ticketId,ticketIds:members.map(p=>String(p.ma_ve)),passes,emailStatus:paid&&usable?await ticketEmailStatus(ticketId):null};
 }
 // Also lets an existing pending multi-seat checkout move to one QR without changing its fares.

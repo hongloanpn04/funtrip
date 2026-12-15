@@ -72,7 +72,7 @@ export default function CheckInPage() {
         {confirmation && <p className="ft-notice" role="status">{confirmation}</p>}
         {checkedCode && <div className={error ? 'ft-notice is-error' : 'ft-check-in-result'} role="status">{error || `Vé hợp lệ · ${ticket?.name} · Ghế ${ticket?.seat}`}</div>}
         {checkedCode && ticket && !error && <button disabled={busy} className="ft-primary-button" onClick={async () => {
-          try { await saveTicket({ ...ticket, status: 'Đã lên xe', checked: new Date().toISOString() }, 'Xác nhận lên xe');
+          try { await saveTicket({ ...ticket, status: 'Đã lên xe', checked: new Date().toISOString() }, 'check-in');
           setConfirmation(`Đã xác nhận vé ${ticket.id} · ${ticket.name} · ghế ${ticket.seat}.`);
           setCheckedCode('');
           setCode('');

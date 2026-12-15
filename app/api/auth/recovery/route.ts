@@ -12,7 +12,7 @@ export async function POST(request: Request) {
     const body = await request.json();
     if (!body || typeof body !== 'object' || Array.isArray(body)) throw new ApiError('Dữ liệu nhập không hợp lệ.');
     const ip = request.headers.get('x-forwarded-for')?.split(',')[0].trim() || 'local';
-    if (body.action === 'send') return Response.json(await sendRecoveryCode(body));
+    if (body.action === 'send') return Response.json(await sendRecoveryCode(body, ip));
     if (body.action === 'verify') return Response.json(await verifyRecoveryCode(body, ip));
     if (body.action === 'confirm') return Response.json(await confirmRecoveryCode(body, ip));
     throw new ApiError('Thao tác không hợp lệ.');

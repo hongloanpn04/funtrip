@@ -1,7 +1,10 @@
 'use client';
 import {useCallback,useEffect,useState} from 'react';
 import {useRouter} from 'next/navigation';
-export type CustomerTicket={id:string;passIds?:string[];name:string;trip:string;seat:string;price:number;status:string;paymentCanceled?:boolean;latePaymentReceived?:boolean;phone?:string;booked:string;departure:string;tripStatus?:string;from:string;to:string;createdAt:string|null;expiresAt:string|null;expiredByTimeout:boolean;refunded?:boolean;refundStatus?:string|null};
+export type CustomerTicket={id:string;passIds?:string[];name:string;trip:string;seat:string;price:number;status:string;paymentCanceled?:boolean;latePaymentReceived?:boolean;phone?:string;booked:string;departure:string;tripStatus?:string;from:string;to:string;createdAt:string|null;expiresAt:string|null;expiredByTimeout:boolean;refunded?:boolean;refundStatus?:string|null;
+ refundAmount?:number|null;refundKind?:string|null;exchangeOrigin?:string|null;exchangedTo?:string|null;exchangePending?:boolean;
+ pendingExchange?:{id:string;difference:number;expiresAt:string}|null;
+ changePolicy?:{cancel:{allowed:boolean;reason:string|null;feePercent:number;settlement:{paid:number;fee:number;refund:number;feePercent:number}|null};exchange:{allowed:boolean;reason:string|null;feePercent:number}}};
 type Snapshot={tickets:CustomerTicket[];serverTime:string;receivedAt:number};
 export function useCustomerTickets(required=false){
  const router=useRouter();

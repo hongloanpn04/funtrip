@@ -1,6 +1,6 @@
 "use client";
 import { bookingQuantity } from '@/lib/booking-quantity';
-import { REFUND_NOTICE_HOURS } from '@/lib/refund-policy';
+import { CHANGE_LOCK_HOURS } from '@/lib/ticket-change-policy';
 import {CustomerTopbar} from "../../_components/CustomerHeader";
 
 
@@ -26,7 +26,8 @@ interface SeatItem {
   status: "sold" | "available";
 }
 
-type BookingRequest = { action: 'book'; quantity:number; trip: string; seats: string[]; returnTrip?:string;returnSeats?:string[];voucher: string; expectedTotal: number };
+type BookingContact = { name: string; phone: string; email: string };
+type BookingRequest = { action: 'book'; quantity:number; trip: string; seats: string[]; returnTrip?:string;returnSeats?:string[];voucher: string; expectedTotal: number; contact: BookingContact };
 
 function formatVietnameseDate(dateStr: string): string {
   if (!dateStr) return "—";
@@ -71,8 +72,10 @@ function SeatBookingContent() {
   // Thông tin hành khách
   const [account, setAccount] = useState<User | null>(null);
   const [accountError, setAccountError] = useState('');
-  const fullName = account?.name ?? '', phone = account?.phone ?? '', email = account?.email ?? '';
-  const hasEmail = /^\S+@\S+\.\S+$/.test(email);
+  // Editable passenger contact, pre-filled once from the signed-in account; later account reloads keep user edits.
+  const [contact, setContact] = useState<BookingContact | null>(null);
+  const fullName = contact?.name ?? '', phone = contact?.phone ?? '', email = contact?.email ?? '';
+  const updateContact = (field: keyof BookingContact, value: string) => setContact(previous => ({ ...(previous ?? { name: '', phone: '', email: '' }), [field]: value }));
   useEffect(() => {
     const controller = new AbortController();
     async function loadAccount() {
@@ -81,7 +84,9 @@ function SeatBookingContent() {
         const result = await readJson<{ user?: User | null; message?: string }>(response, 'Không thể tải thông tin tài khoản.');
         if (!response.ok) throw Error(result.message ?? 'Không thể tải thông tin tài khoản.');
         if (!result.user) { router.replace('/login?next=' + encodeURIComponent(bookingPath)); return; }
-        setAccount(result.user); setAccountError('');
+        const user = result.user;
+        setAccount(user); setAccountError('');
+        setContact(previous => previous ?? { name: user.name ?? '', phone: user.phone ?? '', email: user.email ?? '' });
       } catch (e) { if (!controller.signal.aborted) setAccountError(e instanceof Error ? e.message : 'Không thể tải thông tin tài khoản.'); }
     }
     void loadAccount();
@@ -160,16 +165,21 @@ function SeatBookingContent() {
       setFormError(`Vui lòng chọn đủ ${quantity} ghế${returnTripId?' cho mỗi chiều':''} theo số vé đã chọn.`);
       return;
     }
-    if (!fullName.trim()) {
-      setFormError("Vui lòng cập nhật họ và tên trong Thông tin cá nhân.");
+    const bookingContact = { name: fullName.trim().replace(/\s+/g, ' '), phone: phone.trim(), email: email.trim().toLowerCase() };
+    if (!bookingContact.name) {
+      setFormError("Vui lòng nhập họ và tên người đi.");
       return;
     }
-    if (!/^0\d{9}$/.test(phone.trim())) {
-      setFormError("Vui lòng cập nhật số điện thoại hợp lệ trong Thông tin cá nhân.");
+    if (bookingContact.name.length > 200) {
+      setFormError("Họ và tên tối đa 200 ký tự.");
       return;
     }
-    if (!email.trim() || !email.includes("@")) {
-      setFormError("Vui lòng cập nhật email trong Thông tin cá nhân.");
+    if (!/^0\d{9}$/.test(bookingContact.phone)) {
+      setFormError("Số điện thoại phải gồm 10 chữ số và bắt đầu bằng 0.");
+      return;
+    }
+    if (!/^\S+@\S+\.\S+$/.test(bookingContact.email) || bookingContact.email.length > 200) {
+      setFormError("Vui lòng nhập email liên hệ hợp lệ để nhận vé điện tử.");
       return;
     }
     if (!agreedTerms) {
@@ -178,7 +188,7 @@ function SeatBookingContent() {
     }
 
     if(!price){setFormError('Vui lòng đợi tính giá vé.');return;}
-    await submitBooking({ action: 'book', ...bookingSelection, voucher: appliedVoucher, expectedTotal: price.total });
+    await submitBooking({ action: 'book', ...bookingSelection, voucher: appliedVoucher, expectedTotal: price.total, contact: bookingContact });
   };
 
   const submitBooking = async (booking: BookingRequest, acknowledgedTickets?: string[]) => {
@@ -358,8 +368,7 @@ function SeatBookingContent() {
                 </button>
               </div>
 
-              <p className={styles.accountNote}>Thông tin lấy từ tài khoản. <Link href="/thong-tin-ca-nhan" prefetch={false}>Chỉnh sửa thông tin cá nhân</Link></p>
-              {account && !hasEmail && <p className={styles.errorAlert} role="alert">Email là bắt buộc để đặt vé. <Link href="/thong-tin-ca-nhan" prefetch={false}>Bổ sung email trong Thông tin cá nhân</Link></p>}
+              <p className={styles.accountNote}>Thông tin được điền sẵn từ tài khoản. Bạn có thể sửa để đặt vé cho người đi khác; vé điện tử sẽ gửi đến email liên hệ.</p>
               {(formError || pricingError || accountError) && (
                 <div className={styles.errorAlert} role="alert">{formError || pricingError || accountError}</div>
               )}
@@ -373,9 +382,12 @@ function SeatBookingContent() {
                     <input
                       id="booking-name"
                       type="text"
-                      readOnly
-                      placeholder={account ? "Chưa cập nhật" : "Đang tải thông tin…"}
+                      required
+                      maxLength={200}
+                      autoComplete="name"
+                      placeholder={account ? "Nhập họ và tên người đi" : "Đang tải thông tin…"}
                       value={fullName}
+                      onChange={event => updateContact('name', event.target.value)}
                       className={styles.textInput}
                     />
                   </div>
@@ -387,9 +399,15 @@ function SeatBookingContent() {
                     <input
                       id="booking-phone"
                       type="tel"
-                      readOnly
-                      placeholder={account ? "Chưa cập nhật" : "Đang tải thông tin…"}
+                      required
+                      inputMode="numeric"
+                      maxLength={10}
+                      pattern="0[0-9]{9}"
+                      title="10 chữ số, bắt đầu bằng 0"
+                      autoComplete="tel"
+                      placeholder={account ? "VD: 0901234567" : "Đang tải thông tin…"}
                       value={phone}
+                      onChange={event => updateContact('phone', event.target.value.replace(/\D/g, '').slice(0, 10))}
                       className={styles.textInput}
                     />
                   </div>
@@ -403,9 +421,12 @@ function SeatBookingContent() {
                     <input
                       id="booking-email"
                       type="email"
-                      readOnly
-                      placeholder={account ? "Chưa cập nhật" : "Đang tải thông tin…"}
+                      required
+                      maxLength={200}
+                      autoComplete="email"
+                      placeholder={account ? "Nhập email nhận vé" : "Đang tải thông tin…"}
                       value={email}
+                      onChange={event => updateContact('email', event.target.value)}
                       className={styles.textInput}
                     />
                   </div>
@@ -462,7 +483,7 @@ function SeatBookingContent() {
                     <strong>{grandTotal.toLocaleString("vi-VN")}đ</strong>
                   </div>
 
-                  <button type="submit" disabled={saving || !account || !hasEmail || !!accountError || !price || quantity>availableQuantity || outboundSeats.length!==quantity || (!!returnTripId&&returnSeats.length!==quantity)} className={styles.paySubmitBtn}>
+                  <button type="submit" disabled={saving || !account || !!accountError || !price || quantity>availableQuantity || outboundSeats.length!==quantity || (!!returnTripId&&returnSeats.length!==quantity)} className={styles.paySubmitBtn}>
                     {saving ? 'Đang đặt vé...' : 'Thanh toán'}
                   </button>
                 </div>
@@ -589,8 +610,9 @@ function SeatBookingContent() {
                     mang theo hàng cấm hoặc chất dễ cháy nổ.
                   </li>
                   <li>
-                    Hỗ trợ đổi/hủy vé trực tuyến trước giờ khởi hành{" "}
-                    <strong>{REFUND_NOTICE_HOURS} tiếng</strong>.
+                    Đổi/hủy vé trực tuyến trước giờ khởi hành ít nhất{" "}
+                    <strong>{CHANGE_LOCK_HOURS} tiếng</strong>. Hủy: phí 10% (còn ≥ 24 tiếng) hoặc 30% (còn {CHANGE_LOCK_HOURS} – dưới 24 tiếng) trên số tiền đã trả.
+                    Đổi (tối đa 1 lần): miễn phí (còn ≥ 24 tiếng) hoặc phí 10% (còn {CHANGE_LOCK_HOURS} – dưới 24 tiếng), cộng chênh lệch giá vé.
                   </li>
                 </ul>
                 <button

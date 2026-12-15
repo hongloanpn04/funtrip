@@ -4,6 +4,8 @@ import { hashPassword } from './auth';
 import { ApiError, text } from './http';
 import { PASSWORD_CODE_MINUTES } from '@/lib/password-recovery';
 
+const RESET_PROOF_MINUTES = 15;
+
 export const emailRecoveryConfigured = () => !!(process.env.BREVO_API_KEY?.trim() && process.env.BREVO_SENDER_EMAIL?.trim());
 const digest = (value: string) => createHash('sha256').update(value).digest('hex');
 const codeHash = (email: string, code: string, passwordHash: string) => 'reset:' + createHmac('sha256', passwordHash).update(email + '\0' + code).digest('hex');
@@ -20,14 +22,15 @@ const normalizeEmail = (value: unknown) => {
 };
 
 // Reuse the existing attempt log; prefixes keep recovery and login limits separate.
-async function recordAttempt(email: string, ip: string) {
-  const keys = ['email:' + digest(email), 'ip:' + digest(ip)].map(key => 'recovery:verify:' + key).sort();
+async function recordAttempt(email: string, ip: string, scope: 'verify' | 'send' = 'verify', limits = { email: 5, ip: 5 }) {
+  const emailKey = `recovery:${scope}:email:` + digest(email), ipKey = `recovery:${scope}:ip:` + digest(ip);
+  const keys = [emailKey, ipKey].sort();
   const client = await db.connect();
   try {
     await client.query('BEGIN');
     for (const key of keys) await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [key]);
     const counts = (await client.query("SELECT ip,count(*)::int AS n FROM public.thu_dang_nhap WHERE ip=ANY($1::text[]) AND thoi_diem>clock_timestamp()-interval '15 minutes' GROUP BY ip", [keys])).rows;
-    if (counts.some(row => row.n >= 5)) throw new ApiError('Đã thử quá nhiều lần. Vui lòng đợi 15 phút rồi thử lại.', 429);
+    if (counts.some(row => row.n >= (row.ip === emailKey ? limits.email : limits.ip))) throw new ApiError('Đã thử quá nhiều lần. Vui lòng đợi 15 phút rồi thử lại.', 429);
     await client.query('INSERT INTO public.thu_dang_nhap(ip) SELECT unnest($1::text[])', [keys]);
     await client.query('COMMIT');
   } catch (error) { await client.query('ROLLBACK'); throw error; }
@@ -48,9 +51,11 @@ async function sendCode(email: string, code: string) {
   if (!response.ok) throw new ApiError('Chưa gửi được email. Vui lòng thử lại sau hoặc yêu cầu quản trị viên hỗ trợ.', 502);
 }
 
-export async function sendRecoveryCode(body: Record<string, unknown>) {
+export async function sendRecoveryCode(body: Record<string, unknown>, ip: string) {
   const email = normalizeEmail(body.email);
   if (!emailRecoveryConfigured()) throw new ApiError('Chức năng gửi email chưa được cấu hình. Vui lòng yêu cầu quản trị viên hỗ trợ.', 503);
+  // Counted for unknown emails too, so the limit neither reveals accounts nor allows mail flooding.
+  await recordAttempt(email, ip, 'send', { email: 3, ip: 10 });
   const client = await db.connect();
   try {
     await client.query('BEGIN');
@@ -80,10 +85,10 @@ export async function verifyRecoveryCode(body: Record<string, unknown>, ip: stri
     if (!saved) throw new ApiError('Mã xác nhận không đúng hoặc đã hết hạn. Vui lòng kiểm tra email hoặc gửi lại mã.');
     const resetToken = randomBytes(32).toString('hex');
     await client.query('DELETE FROM public.phien_dang_nhap WHERE token_hash=$1', [token]);
-    // The email code expires, but the verified, one-use reset proof has no deadline.
-    await client.query("INSERT INTO public.phien_dang_nhap(token_hash,ma_tai_khoan,het_han) VALUES($1,$2,'infinity'::timestamptz)", [proofHash(email, resetToken, account.mat_khau_hash), account.ma_tai_khoan]);
+    // The verified, one-use reset proof gives the user time to choose a password, but not indefinitely.
+    const proof = (await client.query("INSERT INTO public.phien_dang_nhap(token_hash,ma_tai_khoan,het_han) VALUES($1,$2,clock_timestamp()+$3::int*interval '1 minute') RETURNING het_han", [proofHash(email, resetToken, account.mat_khau_hash), account.ma_tai_khoan, RESET_PROOF_MINUTES])).rows[0];
     await client.query('COMMIT');
-    return { resetToken, expiresAt: null };
+    return { resetToken, expiresAt: new Date(proof.het_han).toISOString() };
   } catch (error) { await client.query('ROLLBACK'); throw error; }
   finally { client.release(); }
 }
@@ -102,7 +107,7 @@ export async function confirmRecoveryCode(body: Record<string, unknown>, ip: str
     await client.query('BEGIN');
     const account = (await client.query('SELECT ma_tai_khoan,mat_khau_hash FROM public.tai_khoan WHERE lower(email)=$1 AND NOT da_khoa FOR UPDATE', [email])).rows[0];
     const token = account?.mat_khau_hash ? (usingProof ? proofHash(email, proof, account.mat_khau_hash) : codeHash(email, code, account.mat_khau_hash)) : '';
-    if (!account || !(await client.query('SELECT 1 FROM public.phien_dang_nhap WHERE token_hash=$1 AND ma_tai_khoan=$2 AND ($3::boolean OR het_han>clock_timestamp())', [token, account.ma_tai_khoan, usingProof])).rowCount) throw new ApiError(usingProof ? 'Phiên đặt lại mật khẩu không còn hợp lệ. Vui lòng nhận mã mới.' : 'Mã xác nhận không đúng hoặc đã hết hạn. Vui lòng kiểm tra email hoặc gửi lại mã.', usingProof ? 410 : 400);
+    if (!account || !(await client.query('SELECT 1 FROM public.phien_dang_nhap WHERE token_hash=$1 AND ma_tai_khoan=$2 AND het_han>clock_timestamp()', [token, account.ma_tai_khoan])).rowCount) throw new ApiError(usingProof ? 'Phiên đặt lại mật khẩu không còn hợp lệ. Vui lòng nhận mã mới.' : 'Mã xác nhận không đúng hoặc đã hết hạn. Vui lòng kiểm tra email hoặc gửi lại mã.', usingProof ? 410 : 400);
     await client.query('UPDATE public.tai_khoan SET mat_khau_hash=$1 WHERE ma_tai_khoan=$2', [password, account.ma_tai_khoan]);
     await client.query('DELETE FROM public.phien_dang_nhap WHERE ma_tai_khoan=$1', [account.ma_tai_khoan]);
     await client.query('UPDATE public.yeu_cau_mat_khau SET da_xu_ly=true WHERE ma_tai_khoan=$1 AND NOT da_xu_ly', [account.ma_tai_khoan]);

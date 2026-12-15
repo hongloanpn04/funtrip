@@ -34,6 +34,8 @@ export default function FareSettings({ section }: { section: Section }) {
   const surchargeKinds = Array.from(new Set([...Object.keys(surchargeDefaults), ...entries.surcharge.map(entry => entry.kind)])).filter(kind => !isWeekendSurcharge(kind));
   const weekendEntry = entries.surcharge.filter(entry => isWeekendSurcharge(entry.kind)).sort((a, b) => Number(b.amount) - Number(a.amount) || a.id.localeCompare(b.id))[0]
     ?? { id: '', kind: WEEKEND_SURCHARGE, amount: '0' };
+  // When editing a running entry, its saved start date may stay in the past.
+  const savedStart = draft?.id ? entries[section].find(entry => entry.id === draft.id)?.start : undefined;
   const weeklyDraft = section === 'surcharge' && isWeekendSurcharge(draft?.kind ?? '');
   const routeOptions = operations.routes.map((route) => [route.id, route.name]);
   const configs = {
@@ -135,7 +137,7 @@ export default function FareSettings({ section }: { section: Section }) {
         const values = Object.fromEntries(editorFields.map(({ key }) => [key, String(form.get(key)).trim()]));
         if (section === 'base') values.seat = 'Tất cả';
         if (values.code) values.code = values.code.toUpperCase();
-        if (values.start && (values.start < todayInVietnam() || values.end < todayInVietnam())) return setError('Vui lòng chọn ngày từ hôm nay trở đi.');
+        if (values.start && ((values.start < todayInVietnam() && values.start !== savedStart) || values.end < todayInVietnam())) return setError('Vui lòng chọn ngày từ hôm nay trở đi.');
         if (values.start && values.end < values.start) return setError('Ngày kết thúc phải từ ngày bắt đầu trở đi.');
         if (values.kind === 'Phần trăm' && Number(values.amount) > 100) return setError('Mức giảm phần trăm tối đa là 100%.');
         if (values.code && rows.some((entry) => entry.id !== draft.id && entry.code === values.code)) return setError('Mã giảm giá đã tồn tại.');
@@ -165,7 +167,7 @@ export default function FareSettings({ section }: { section: Section }) {
             ...previous, kind, amount: kind !== previous.kind ? surchargeDefaults[kind] ?? previous.amount ?? '' : previous.amount ?? '',
           } : previous)} /> : section === 'surcharge' && key === 'amount' ? <input name="amount" type="number" min={0} step={1} required value={draft.amount ?? ''} onChange={event => setDraft(previous => previous ? { ...previous, amount: event.target.value } : previous)} />
           : options ? <select name={key} required defaultValue={draft[key] ?? ''}><option value="">Chọn {label.toLowerCase()}</option>{options.map(([value, text]) => <option key={value} value={value}>{text}</option>)}</select>
-          : type === 'date' ? <input name={key} type="date" required min={key === 'end' && draft.start > todayInVietnam() ? draft.start : todayInVietnam()} value={draft[key] ?? ''} onChange={event => setDraft(previous => previous ? { ...previous, [key]: event.target.value } : previous)} />
+          : type === 'date' ? <input name={key} type="date" required min={key === 'end' ? (draft.start > todayInVietnam() ? draft.start : todayInVietnam()) : savedStart && savedStart < todayInVietnam() ? savedStart : todayInVietnam()} value={draft[key] ?? ''} onChange={event => setDraft(previous => previous ? { ...previous, [key]: event.target.value } : previous)} />
           : <input name={key} type={type ?? 'text'} min={type === 'number' ? (key === 'quota' || (section === 'voucher' && key === 'amount') ? 1 : 0) : undefined} required={key !== 'terms'} defaultValue={draft[key] ?? (key === 'minimum' ? '0' : undefined)} />}
         </label>)}</div>
         {error && <p className="ft-notice is-error" role="alert">{error}</p>}

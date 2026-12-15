@@ -158,6 +158,15 @@ async function handlePUT(request: Request) {
       await client.query('ROLLBACK');
       return Response.json({ message: 'Tuyến đường không còn tồn tại.' }, { status: 404 });
     }
+    // Issued tickets, e-mails and PDFs read the route's endpoints, so sold routes keep them.
+    const endpoint = (value: string) => value.trim().toLowerCase();
+    if (endpoint(current.diem_di) !== endpoint(from) || endpoint(current.diem_den) !== endpoint(to)) {
+      const sold = await client.query('SELECT v.ma_ve FROM public.ve v JOIN public.chuyen_xe c ON c.ma_chuyen=v.ma_chuyen WHERE c.ma_tuyen=$1 LIMIT 1', [originalId]);
+      if (sold.rowCount) {
+        await client.query('ROLLBACK');
+        return Response.json({ message: `Tuyến đã có vé ${sold.rows[0].ma_ve}; không thể đổi điểm đi hoặc điểm đến. Hãy tạo tuyến mới.` }, { status: 409 });
+      }
+    }
     // Opposite directions are separate routes; only the ordered endpoints are unique.
     if (routeDirectionKey(current.diem_di, current.diem_den) !== routeDirectionKey(from, to)) {
       const duplicate = await findDuplicate(client, from, to, originalId);

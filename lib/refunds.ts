@@ -5,6 +5,7 @@ export type Refund = {
   status: 'Chờ chuyển tiền' | 'Cần đối soát' | 'Đã hoàn tiền';
   createdAt: string; completedAt: string | null; bankReference: string | null;
   ticketRefunded: boolean; issue: string | null;
+  kind: 'Hoàn toàn bộ' | 'Hủy vé' | 'Hoàn chênh lệch đổi vé'; paid: number | null; feePercent: number; fee: number; cancelledAt: string | null;
 };
 
 export type RefundEligibility = { allowed: boolean; reason: string | null; deadline: string };
