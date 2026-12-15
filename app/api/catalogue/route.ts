@@ -39,7 +39,7 @@ WITH routes AS (
   WHERE chuyen_xe.trang_thai='Đã lên lịch' AND chuyen_xe.gio_xuat_ben>now()
     AND chuyen_xe.ma_tuyen IN(SELECT ma_tuyen FROM public.tuyen_duong WHERE trang_thai='Đang hoạt động')
 ), occupied AS (
-  SELECT ma_chuyen AS trip,ma_ghe AS seat FROM public.ve WHERE trang_thai<>'Đã hủy'
+  SELECT ma_chuyen AS trip,ma_ghe AS seat FROM public.ve WHERE trang_thai NOT IN ('Đã hủy','Đã đổi')
     AND ma_chuyen IN(SELECT ma_chuyen FROM public.chuyen_xe WHERE gio_xuat_ben>now())
 ), vouchers AS (
   SELECT ma_voucher AS code,loai_giam AS kind,gia_tri_giam::float8 AS value,don_toi_thieu::float8 AS minimum,dieu_kien AS terms

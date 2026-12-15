@@ -11,9 +11,11 @@ import PaymentDialog from './PaymentDialog';
 import RefundDialog from './RefundDialog';
 import CustomerContactFields from './CustomerContactFields';
 import PaidCancellationDialog from '@/app/_components/PaidCancellationDialog';
-import {refundEligibility} from '@/lib/refund-policy';
+import {cancellationEligibility,exchangeEligibility,type ChangeTicket} from '@/lib/ticket-change-policy';
+import CustomerExchangeDialog from '@/app/_components/CustomerExchangeDialog';
+import {ExchangePaymentDialog} from '@/app/_components/ExchangePayment';
 import {journeyTime} from '@/lib/round-trip';
-import {exchangeEligibility} from '@/lib/exchange-policy';
+import {sameExchangeJourney} from '@/lib/exchange-policy';
 import {ticketStatusLabel} from '@/lib/ticket-status';
 
 const bookingCalendar = new Intl.DateTimeFormat('sv-SE', {
@@ -41,6 +43,7 @@ export default function OrdersPage() {
   const [paymentTicket, setPaymentTicket] = useState<Ticket>();
   const [refundTicket, setRefundTicket] = useState<Ticket>();
   const [cancelPaidTicket,setCancelPaidTicket]=useState<Ticket>();
+  const [exchangeTicket,setExchangeTicket]=useState<Ticket>(),[exchangePaymentId,setExchangePaymentId]=useState('');
   const [onlyCancellationRequests,setOnlyCancellationRequests]=useState(false);
   const cancellationRequests=tickets.filter(ticket=>ticket.status==='Đã hủy'&&ticket.refundStatus==='Chờ chuyển tiền');
   const tripOf = (ticket: Ticket) => operations.trips.find((trip) => trip.id === ticket.trip);
@@ -53,8 +56,18 @@ export default function OrdersPage() {
   const exchange = modal?.action === 'Đổi chuyến / ghế';
   const [openedAt, setOpenedAt] = useState(0);
   const openTrips = operations.trips.filter((trip) => trip.status === 'Đã lên lịch' && new Date(trip.depart + ':00+07:00').getTime() > openedAt);
+  const journeyOf = (tripId: string) => {
+    const trip = operations.trips.find((item) => item.id === tripId);
+    const route = operations.routes.find((item) => item.id === trip?.route), vehicle = operations.vehicles.find((item) => item.id === trip?.vehicle);
+    return route && vehicle ? { from: route.from, to: route.to, type: vehicle.type } : undefined;
+  };
+  // An exchange keeps the agreed price, so only trips with the same endpoints and vehicle type are offered.
+  const tripChoices = exchange && selected ? openTrips.filter((trip) => {
+    const current = journeyOf(selected.trip), target = journeyOf(trip.id);
+    return !!current && !!target && sameExchangeJourney(current, target);
+  }) : openTrips;
   const seatTaken = (seat: string, trip: string) => tickets.some((ticket) =>
-    ticket.id !== selected?.id && ticket.trip === trip && ticket.seat === seat && ticket.status !== 'Đã hủy',
+    ticket.id !== selected?.id && ticket.trip === trip && ticket.seat === seat && !['Đã hủy', 'Đã đổi'].includes(ticket.status),
   );
 
   function openModal(action: string, ticket?: Ticket) {
@@ -82,6 +95,8 @@ export default function OrdersPage() {
     }} />}
     {paymentTicket && <PaymentDialog ticket={tickets.find(ticket => ticket.id === paymentTicket.id) ?? paymentTicket} onClose={() => setPaymentTicket(undefined)} />}
     {refundTicket && <RefundDialog ticket={tickets.find(ticket => ticket.id === refundTicket.id) ?? refundTicket} onClose={() => setRefundTicket(undefined)} />}
+    {exchangeTicket&&<CustomerExchangeDialog ticketId={exchangeTicket.id} onClose={()=>setExchangeTicket(undefined)} onSaved={message=>{setMessage(message);void refresh();}}/>}
+    {exchangePaymentId&&<ExchangePaymentDialog exchangeId={exchangePaymentId} onClose={()=>setExchangePaymentId('')} onSaved={message=>{setMessage(message);void refresh();}}/>}
     {cancelPaidTicket&&<PaidCancellationDialog ticket={cancelPaidTicket} onClose={()=>setCancelPaidTicket(undefined)} onSaved={message=>{setMessage(message);void refresh();setRefundTicket(cancelPaidTicket);}}/>}
     {modal && <Editor title={modal.action} onClose={() => setModal(undefined)}>
       <form onSubmit={async (event) => {
@@ -92,7 +107,7 @@ export default function OrdersPage() {
         if (issue || (exchange && selected)) {
           const seat = value('seat');
           const trip = value('trip');
-          if (!openTrips.some(({ id }) => id === trip) || !seatsForTrip(operations, trip).includes(seat) || seatTaken(seat, trip)) {
+          if (!tripChoices.some(({ id }) => id === trip) || !seatsForTrip(operations, trip).includes(seat) || seatTaken(seat, trip)) {
             setFormError('Vui lòng chọn một ghế còn trống trên chuyến đang mở.');
             return;
           }
@@ -101,25 +116,25 @@ export default function OrdersPage() {
               setFormError('Chọn chuyến hoặc ghế khác để đổi vé.');
               return;
             }
-            await saveTicket({ ...selected, trip, seat }, `Đổi từ ${selected.trip} · ghế ${selected.seat} sang ${trip} · ghế ${seat}`);
+            await saveTicket({ ...selected, trip, seat }, 'exchange');
           } else {
             const id = value('id').toUpperCase();
             if (!id || !value('name') || tickets.some((ticket) => ticket.id === id)) {
               setFormError('Vui lòng nhập họ tên và mã vé chưa được sử dụng.');
               return;
             }
-            await saveTicket({ id, name: value('name'), phone: value('phone'), trip, seat, price: Number(value('price')), booked: bookingCalendar.format(new Date()), status: 'Đã thanh toán' }, modal.action);
+            await saveTicket({ id, name: value('name'), phone: value('phone'), trip, seat, price: Number(value('price')), booked: bookingCalendar.format(new Date()), status: 'Đã thanh toán' }, 'create');
             setQuery('');
             setStatus('');
             setDay('');
             setRoute('');
           }
         } else if (selected && modal.action === 'Xác nhận thanh toán') {
-          await saveTicket({ ...selected, status: 'Đã thanh toán' }, modal.action);
+          await saveTicket({ ...selected, status: 'Đã thanh toán' }, 'pay');
         } else if (selected) {
           await saveTicket(modal.action === 'Chi tiết vé' ? { ...selected, note: value('note') } :
             { ...selected, note: value('note'), status: 'Đã hủy' },
-          modal.action === 'Chi tiết vé' ? 'Cập nhật ghi chú' : modal.action);
+          modal.action === 'Hủy vé' ? 'cancel' : 'note');
         }
         setModal(undefined);
         setMessage('Đã cập nhật vé.');
@@ -131,7 +146,7 @@ export default function OrdersPage() {
             <CustomerContactFields nameLabel="Họ tên" />
             <label className="ft-form-field"><span>Tổng tiền (đồng)</span><input required name="price" type="number" min={0} /></label>
           </>}
-          <label className="ft-form-field"><span>Chuyến xe</span><select name="trip" required value={formTrip} onChange={(event) => setFormTrip(event.target.value)}><option value="">Chọn chuyến</option>{openTrips.map((trip) => <option key={trip.id} value={trip.id}>{trip.id} · {routeName(operations, trip.route)}</option>)}</select></label>
+          <label className="ft-form-field"><span>Chuyến xe</span><select name="trip" required value={formTrip} onChange={(event) => setFormTrip(event.target.value)}><option value="">{exchange && !tripChoices.length ? 'Không có chuyến cùng tuyến và loại xe' : 'Chọn chuyến'}</option>{tripChoices.map((trip) => <option key={trip.id} value={trip.id}>{trip.id} · {routeName(operations, trip.route)}</option>)}</select></label>
           <label className="ft-form-field"><span>Vị trí ghế</span><select key={formTrip} name="seat" required defaultValue="" disabled={!formTrip}>
             <option value="">{formTrip ? 'Chọn ghế còn trống' : 'Chọn chuyến trước'}</option>
             {seatsForTrip(operations, formTrip).map((seat) => <option key={seat} disabled={seatTaken(seat, formTrip)} value={seat}>{seat}{seatTaken(seat, formTrip) ? ' · Đã đặt' : ''}</option>)}
@@ -168,7 +183,11 @@ export default function OrdersPage() {
         {rows.map((ticket) => {
           const trip = tripOf(ticket);
           const notDeparted=trip?.status==='Đã lên lịch'&&journeyTime(trip.depart)>now;
-          const changeAllowed=trip?exchangeEligibility(ticket.status==='Chờ thanh toán'?'Đã thanh toán':ticket.status,!!ticket.refunded,new Date(journeyTime(trip.depart)),new Date(now)).allowed:false;
+          // Same rules as the API (which re-validates): paid tickets settle fees and price difference.
+          const policyTicket:ChangeTicket|undefined=trip?{status:ticket.status,refunded:!!ticket.refunded,refundPending:!!ticket.refundStatus,exchangeOrigin:ticket.exchangeOrigin,exchangePending:!!ticket.exchangePending,tripStatus:trip.status,departure:new Date(journeyTime(trip.depart))}:undefined;
+          const exchangePolicy=policyTicket?exchangeEligibility(policyTicket,now):undefined,cancelPolicy=policyTicket?cancellationEligibility(policyTicket,now):undefined;
+          const pendingMoveAllowed=ticket.status==='Chờ thanh toán'&&!ticket.pendingExchangeId;
+          const changeAllowed=ticket.status==='Chờ thanh toán'?pendingMoveAllowed:!!exchangePolicy?.allowed;
           return <tr key={ticket.id}>
             <td className="ft-id">{ticket.id}</td><td>{ticket.name}<small className="ft-secondary">{ticket.phone}</small></td>
             <td>{routeName(operations, trip?.route ?? '—')}<small className="ft-secondary">{ticket.trip}</small></td>
@@ -176,12 +195,12 @@ export default function OrdersPage() {
             <td>{ticket.seat}</td><td>{money(ticket.price)}</td><td><Status value={ticketStatusLabel(ticket)} />{ticket.latePaymentReceived&&<small className="ft-secondary">Chuyển tiền sau khi hủy thanh toán{!ticket.refundStatus&&!ticket.refunded?' · Chờ khách gửi thông tin nhận hoàn tiền':''}</small>}{ticket.refundStatus && <small className="ft-secondary">{ticket.refundStatus === 'Chờ chuyển tiền' ? 'Đang chờ hoàn tiền' : ticket.refundStatus}</small>}{ticket.refunded && !ticket.refundStatus && <small className="ft-secondary">Hoàn tiền đã ghi nhận trước đây</small>}</td>
             <td><div className="ft-row-actions">
               <button onClick={() => openModal('Chi tiết vé', ticket)}>Chi tiết</button>
-              {ticket.status === 'Chờ thanh toán' && <button onClick={() => setPaymentTicket(ticket)}>Thanh toán QR</button>}
+              {ticket.status === 'Chờ thanh toán' && (ticket.pendingExchangeId ? <button onClick={() => setExchangePaymentId(ticket.pendingExchangeId!)}>Thanh toán chênh lệch</button> : <button onClick={() => setPaymentTicket(ticket)}>Thanh toán QR</button>)}
               {ticket.status === 'Chờ thanh toán' && <button onClick={() => openModal('Xác nhận thanh toán', ticket)}>Xác nhận thanh toán</button>}
-              {notDeparted&&!ticket.refundStatus && ['Đã thanh toán', 'Chờ thanh toán'].includes(ticket.status) && <button disabled={busy||!changeAllowed} style={!changeAllowed?{opacity:.45,cursor:'default'}:undefined} onClick={() => openModal('Đổi chuyến / ghế', ticket)}>Đổi chuyến / ghế</button>}
+              {notDeparted&&!ticket.refundStatus && ['Đã thanh toán', 'Chờ thanh toán'].includes(ticket.status) && <button disabled={busy||!changeAllowed} style={!changeAllowed?{opacity:.45,cursor:'default'}:undefined} onClick={() => ticket.status === 'Đã thanh toán' ? setExchangeTicket(ticket) : openModal('Đổi chuyến / ghế', ticket)}>Đổi chuyến / ghế</button>}
               {notDeparted&&ticket.status === 'Chờ thanh toán' && <button className="danger" onClick={() => openModal('Hủy vé', ticket)}>Hủy vé</button>}
-              {notDeparted&&ticket.status==='Đã thanh toán'&&!ticket.refundStatus&&(()=>{const eligibility=trip?refundEligibility(ticket.status,!!ticket.refunded,new Date(journeyTime(trip.depart)),new Date(now)):undefined;return <button className="danger" disabled={busy||!eligibility?.allowed} style={!eligibility?.allowed?{opacity:.45,cursor:'default'}:undefined} onClick={()=>setCancelPaidTicket(ticket)}>Hủy vé</button>;})()}
-              {notDeparted&&ticket.status==='Đã thanh toán'&&!ticket.refundStatus&&!changeAllowed&&<small className="ft-secondary">Đã quá hạn đổi/hủy vé — cần thực hiện trước giờ khởi hành ít nhất 12 tiếng.</small>}
+              {notDeparted&&ticket.status==='Đã thanh toán'&&!ticket.refundStatus&&<button className="danger" disabled={busy||!cancelPolicy?.allowed} title={cancelPolicy?.reason??undefined} style={!cancelPolicy?.allowed?{opacity:.45,cursor:'default'}:undefined} onClick={()=>setCancelPaidTicket(ticket)}>Hủy vé</button>}
+              {notDeparted&&ticket.status==='Đã thanh toán'&&!ticket.refundStatus&&[...new Set([exchangePolicy?.reason,cancelPolicy?.reason].filter(Boolean))].map(reason=><small key={reason} className="ft-secondary">{reason}</small>)}
               {(ticket.status === 'Đã thanh toán' || ticket.refundStatus) && <button className="danger" onClick={() => setRefundTicket(ticket)}>{ticket.refundStatus ? 'Xem hoàn tiền' : 'Hoàn tiền'}</button>}
             </div></td>
           </tr>;

@@ -1,5 +1,5 @@
 "use client";
-import { REFUND_NOTICE_HOURS } from '@/lib/refund-policy';
+import { CHANGE_LOCK_HOURS } from '@/lib/ticket-change-policy';
 import {CustomerTopbar, CustomerNav} from "../_components/CustomerHeader";
 
 import React, { useState, useEffect } from "react";
@@ -858,8 +858,8 @@ function HomeContent({ initialFrom, initialTo }: { initialFrom: string; initialT
                         <div className={styles.tabDrawer}>
                           <p>
                             <strong>Lưu ý &amp; Chính sách vé:</strong>{" "}
-                            {trip.note} Hỗ trợ đổi/hủy vé miễn phí trước giờ
-                            khởi hành tối thiểu {REFUND_NOTICE_HOURS} tiếng.
+                            {trip.note} Đổi/hủy vé trực tuyến trước giờ khởi hành
+                            tối thiểu {CHANGE_LOCK_HOURS} tiếng; đổi miễn phí và hủy phí 10% nếu còn từ 24 tiếng.
                           </p>
                         </div>
                       )}

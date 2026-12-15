@@ -27,7 +27,7 @@ export default function AdminBookingForm({ onClose, onSaved }: {
   const price = pricing?.key === key ? pricing.price : undefined;
   const priceError = pricing?.key === key ? pricing.error : undefined;
   const waitingForPrice = Boolean(tripId && seat && pricing?.key !== key);
-  const taken = (code: string) => tickets.some(ticket => ticket.trip === tripId && ticket.seat === code && ticket.status !== 'Đã hủy');
+  const taken = (code: string) => tickets.some(ticket => ticket.trip === tripId && ticket.seat === code && !['Đã hủy', 'Đã đổi'].includes(ticket.status));
   const trips = operations.trips.filter(trip => trip.status === 'Đã lên lịch'
     && new Date(`${trip.depart}:00+07:00`).getTime() > openedAt
     && operations.routes.some(route => route.id === trip.route && route.status === 'Đang hoạt động')

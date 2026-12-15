@@ -16,7 +16,9 @@ async function write(request:Request) {
  else {
   const weekly=section==='surcharge'&&isWeekendSurcharge(text(v.kind));
   const start=weekly?'2000-01-01':text(v.start,10),end=weekly?'9999-12-31':text(v.end,10);if(!/^\d{4}-\d{2}-\d{2}$/.test(start)||!/^\d{4}-\d{2}-\d{2}$/.test(end)||end<start)throw new ApiError('Khoảng ngày không hợp lệ.');
-  if(!weekly&&(start<todayInVietnam()||end<todayInVietnam()))throw new ApiError('Vui lòng chọn ngày từ hôm nay trở đi.');
+  // A running entry keeps its past start date when edited; new or moved dates must be from today on.
+  const savedStart=editing?(await db.query('SELECT to_char(tu_ngay,\'YYYY-MM-DD\') AS start FROM public.'+cfg.table+' WHERE '+cfg.key+'=$1',[id])).rows[0]?.start:undefined;
+  if(!weekly&&((start<todayInVietnam()&&start!==savedStart)||end<todayInVietnam()))throw new ApiError('Vui lòng chọn ngày từ hôm nay trở đi.');
   if(section==='surcharge'){const savedId=await saveSurcharge(id,text(v.kind),start,end,amount(v.amount),editing);return Response.json({id:savedId},{status:editing?200:201});}
   else {const kind=v.kind==='Số tiền cố định'?'Số tiền':v.kind;const n=Number(v.amount);if(!['Phần trăm','Số tiền'].includes(kind)||!Number.isFinite(n)||n<=0|| (kind==='Phần trăm'&&n>100)||(kind==='Số tiền'&&!Number.isSafeInteger(n)))throw new ApiError('Mức giảm không hợp lệ.');values=[text(v.code,50).toUpperCase(),kind,n,amount(v.quota,1),start,end,String(v.terms??''),amount(v.minimum??0)];}
  }

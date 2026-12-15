@@ -114,10 +114,16 @@ CREATE TABLE IF NOT EXISTS public.ve (
     CHECK (ma_khuyen_mai IS NOT NULL OR tien_giam_chot = 0)
 );
 
--- Mỗi ghế trên một chuyến chỉ có một vé chưa hủy.
-CREATE UNIQUE INDEX IF NOT EXISTS uq_ve_ghe_chua_huy
+-- Vé đã đổi (sang vé khác) cũng trả ghế như vé đã hủy.
+ALTER TABLE public.ve DROP CONSTRAINT IF EXISTS ve_trang_thai_check;
+ALTER TABLE public.ve ADD CONSTRAINT ve_trang_thai_check
+    CHECK (trang_thai IN ('Chờ thanh toán', 'Đã thanh toán', 'Đã lên xe', 'Đã hủy', 'Đã đổi'));
+
+-- Mỗi ghế trên một chuyến chỉ có một vé còn hiệu lực (chưa hủy, chưa đổi).
+CREATE UNIQUE INDEX IF NOT EXISTS uq_ve_ghe_con_hieu_luc
     ON public.ve (ma_chuyen, ma_ghe)
-    WHERE trang_thai <> 'Đã hủy';
+    WHERE trang_thai NOT IN ('Đã hủy', 'Đã đổi');
+DROP INDEX IF EXISTS public.uq_ve_ghe_chua_huy;
 
 CREATE TABLE IF NOT EXISTS public.nhat_ky_ve (
     ma_nhat_ky bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -214,6 +220,53 @@ CREATE TABLE IF NOT EXISTS public.giao_dich_hoan_tien (
  nhan_luc timestamptz NOT NULL DEFAULT clock_timestamp()
 );
 CREATE UNIQUE INDEX IF NOT EXISTS uq_hoan_tien_tham_chieu ON public.giao_dich_hoan_tien(ngan_hang,so_tai_khoan,ma_tham_chieu) WHERE ma_tham_chieu IS NOT NULL;
+-- Lịch sử hủy vé có phí: tiền khách thực trả, phí hủy, số tiền hoàn và thời điểm hủy.
+ALTER TABLE public.hoan_tien ADD COLUMN IF NOT EXISTS loai text NOT NULL DEFAULT 'Hoàn toàn bộ';
+ALTER TABLE public.hoan_tien DROP CONSTRAINT IF EXISTS hoan_tien_loai_check;
+ALTER TABLE public.hoan_tien ADD CONSTRAINT hoan_tien_loai_check CHECK (loai IN ('Hoàn toàn bộ','Hủy vé','Hoàn chênh lệch đổi vé'));
+ALTER TABLE public.hoan_tien ADD COLUMN IF NOT EXISTS tien_da_tra bigint CHECK (tien_da_tra >= 0);
+ALTER TABLE public.hoan_tien ADD COLUMN IF NOT EXISTS ty_le_phi numeric(5,2) NOT NULL DEFAULT 0 CHECK (ty_le_phi BETWEEN 0 AND 100);
+ALTER TABLE public.hoan_tien ADD COLUMN IF NOT EXISTS phi_huy bigint NOT NULL DEFAULT 0 CHECK (phi_huy >= 0);
+ALTER TABLE public.hoan_tien ADD COLUMN IF NOT EXISTS huy_luc timestamptz;
 -- END BANK REFUNDS
+
+-- BEGIN TICKET EXCHANGES
+-- Một lần đổi vé: vé cũ -> vé mới, chốt số tiền đã trả, giá mới, phí đổi và chênh lệch (dương = khách trả thêm).
+CREATE TABLE IF NOT EXISTS public.doi_ve (
+ id uuid PRIMARY KEY,
+ ma_doi varchar(30) NOT NULL UNIQUE,
+ ma_ve_cu varchar(30) NOT NULL REFERENCES public.ve(ma_ve),
+ ma_ve_moi varchar(30) NOT NULL UNIQUE REFERENCES public.ve(ma_ve),
+ tien_da_tra bigint NOT NULL CHECK (tien_da_tra >= 0),
+ gia_ve_moi bigint NOT NULL CHECK (gia_ve_moi >= 0),
+ ty_le_phi numeric(5,2) NOT NULL CHECK (ty_le_phi BETWEEN 0 AND 100),
+ phi_doi bigint NOT NULL CHECK (phi_doi >= 0),
+ chenh_lech bigint NOT NULL,
+ trang_thai text NOT NULL CHECK (trang_thai IN ('Chờ thanh toán','Hoàn tất','Hết hạn','Đã hủy')),
+ ngan_hang text,
+ so_tai_khoan text,
+ ten_chu_tai_khoan text,
+ ma_nguoi_tao varchar(50) NOT NULL REFERENCES public.tai_khoan(ma_tai_khoan),
+ tao_luc timestamptz NOT NULL DEFAULT clock_timestamp(),
+ hoan_tat_luc timestamptz,
+ CHECK (chenh_lech = gia_ve_moi + phi_doi - tien_da_tra),
+ CHECK (chenh_lech <= 0 OR (ngan_hang IS NOT NULL AND so_tai_khoan IS NOT NULL AND ten_chu_tai_khoan IS NOT NULL))
+);
+-- Mỗi vé chỉ có tối đa một lần đổi đang chờ hoặc đã hoàn tất.
+CREATE UNIQUE INDEX IF NOT EXISTS uq_doi_ve_cu_hieu_luc ON public.doi_ve(ma_ve_cu) WHERE trang_thai IN ('Chờ thanh toán','Hoàn tất');
+CREATE INDEX IF NOT EXISTS ix_doi_ve_cho ON public.doi_ve(tao_luc) WHERE trang_thai='Chờ thanh toán';
+CREATE TABLE IF NOT EXISTS public.giao_dich_doi_ve (
+ sepay_id bigint PRIMARY KEY,
+ doi_ve_id uuid NOT NULL REFERENCES public.doi_ve(id),
+ ma_tham_chieu text,
+ ngan_hang text NOT NULL,
+ so_tai_khoan text NOT NULL,
+ so_tien bigint NOT NULL CHECK (so_tien > 0),
+ noi_dung text NOT NULL,
+ ket_qua text NOT NULL CHECK (ket_qua IN ('Đã thanh toán','Cần đối soát')),
+ ghi_chu text NOT NULL,
+ nhan_luc timestamptz NOT NULL DEFAULT clock_timestamp()
+);
+-- END TICKET EXCHANGES
 
 COMMIT;

@@ -4,8 +4,9 @@ import { useRouter } from 'next/navigation';
 import type { Ticket } from './data';
 import type { Data } from './operations';
 import type { Account,FareEntry,FareSection } from './settings';
+export type TicketAction='create'|'exchange'|'pay'|'check-in'|'cancel'|'note';
 type State={operations:Data;fares:Record<FareSection,FareEntry[]>;accounts:Account[];tickets:Ticket[];logs:{time:string;ticket:string;action:string;actorId?:string}[];actorId:string|null;resetRequests:{id:number;name:string;phone:string;time:string;accountId:string}[]};
-type AdminState=State & {busy:boolean;refresh:()=>Promise<void>;saveFare:(section:FareSection,entry:FareEntry)=>Promise<void>;deleteFare:(section:FareSection,id:string)=>Promise<void>;saveAccount:(account:Partial<Account>&{password?:string;originalPhone?:string})=>Promise<void>;saveTicket:(ticket:Ticket,action:string)=>Promise<void>;activeActorId:string|null};
+type AdminState=State & {busy:boolean;refresh:()=>Promise<void>;saveFare:(section:FareSection,entry:FareEntry)=>Promise<void>;deleteFare:(section:FareSection,id:string)=>Promise<void>;saveAccount:(account:Partial<Account>&{password?:string;originalPhone?:string})=>Promise<void>;saveTicket:(ticket:Ticket,action:TicketAction)=>Promise<void>;activeActorId:string|null};
 const empty:State={operations:{routes:[],drivers:[],vehicles:[],trips:[]},fares:{base:[],surcharge:[],voucher:[]},accounts:[],tickets:[],logs:[],actorId:null,resetRequests:[]};
 const AdminContext=createContext<AdminState|null>(null);
 export function AdminProvider({children}:{children:ReactNode}) {
@@ -18,9 +19,7 @@ export function AdminProvider({children}:{children:ReactNode}) {
   catch(e){const message=e instanceof Error?e.message:'Mất kết nối. Hãy tải lại danh sách trước khi thử lại.';setError(message);throw new Error(message);}
   finally{pending.current=false;setBusy(false);}
  }
- async function saveTicket(ticket:Ticket,description:string) {
- const exists=state.tickets.some(t=>t.id===ticket.id);
- const action=!exists?'create':description.startsWith('Đổi từ')?'exchange':description==='Xác nhận thanh toán'?'pay':description==='Xác nhận lên xe'?'check-in':description==='Hủy vé'?'cancel':'note';
+ async function saveTicket(ticket:Ticket,action:TicketAction) {
  await mutate('/api/admin/tickets','POST',{ticket,action});
  }
  return <AdminContext.Provider value={{...state,busy,refresh,activeActorId:state.actorId,

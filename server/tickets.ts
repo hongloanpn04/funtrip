@@ -9,7 +9,9 @@ import { surchargeAppliesSql } from './surcharges';
 import { ticketContactName } from './customer-contact';
 import { validateRoundTrip } from './round-trip';
 import { queueTicketEmail } from './ticket-email';
-import { REFUND_NOTICE_HOURS } from '@/lib/refund-policy';
+import { cancellationEligibility } from '@/lib/ticket-change-policy';
+import { completeExchange } from './ticket-changes';
+import { EXCHANGE_JOURNEY_MESSAGE, sameExchangeJourney } from '@/lib/exchange-policy';
 
 export async function eligibleBookingVouchers(c: PoolClient, prices: { base: number; fee: number }[]): Promise<BookingVoucher[]> {
  const subtotals=prices.map(price=>price.base+price.fee);
@@ -35,7 +37,7 @@ export async function quote(c:PoolClient,tripId:string,seat:string,code='') {
    WHERE g.loai_xe=$2 AND g.pham_vi_ghe IN ($3,'Tất cả') AND (
      (lower(btrim(priced.diem_di))=lower(btrim(actual.diem_di)) AND lower(btrim(priced.diem_den))=lower(btrim(actual.diem_den))) OR
      (lower(btrim(priced.diem_di))=lower(btrim(actual.diem_den)) AND lower(btrim(priced.diem_den))=lower(btrim(actual.diem_di)))
-   ) ORDER BY (g.ma_tuyen=$1) DESC,(g.pham_vi_ghe=$3) DESC,g.ma_gia LIMIT 1`,[trip.ma_tuyen,trip.loai_xe,seat])).rows[0];
+   ) ORDER BY (g.ma_tuyen=$1) DESC,(g.pham_vi_ghe=$3) DESC,g.so_tien,g.ma_gia LIMIT 1`,[trip.ma_tuyen,trip.loai_xe,seat])).rows[0];
  if(!base)throw new ApiError('Chuyến chưa có cấu hình giá cơ sở cho ghế này.');
  const fee=(await c.query(`SELECT p.* FROM public.phu_thu p WHERE ${surchargeAppliesSql('$1::timestamptz')} ORDER BY p.so_tien DESC,p.ma_phu_thu LIMIT 1`,[trip.gio_xuat_ben])).rows[0];
  const baseAmount=Number(base.so_tien),feeAmount=Number(fee?.so_tien??0),subtotal=baseAmount+feeAmount;
@@ -61,14 +63,16 @@ export async function mutateTicket(user:User,body:Record<string,unknown>,custome
  if(action==='create'||action==='book') {
   const buyer=customer?(await c.query('SELECT ho_ten AS name,so_dien_thoai AS phone,email FROM public.tai_khoan WHERE ma_tai_khoan=$1 AND NOT da_khoa',[user.id])).rows[0]:user;
   if(!buyer)throw new ApiError('Tài khoản không còn hoạt động. Vui lòng đăng nhập lại.',401);
-  if(customer&&!/^\S+@\S+\.\S+$/.test(buyer.email??''))throw new ApiError('Vui lòng cập nhật email trong Thông tin cá nhân trước khi đặt vé.');
+  // A customer booking may name another passenger; the checkout validated this contact (including its email).
+  const contact=customer&&body.contact&&typeof body.contact==='object'?body.contact as {name:unknown;phone:unknown;email:unknown}:null;
+  if(customer&&!contact&&!/^\S+@\S+\.\S+$/.test(buyer.email??''))throw new ApiError('Vui lòng cập nhật email trong Thông tin cá nhân trước khi đặt vé.');
   const automatic=customer||action==='book';
   if(action==='book'&&user.role!=='Quản trị viên')throw new ApiError('Bạn không có quyền đặt vé quản trị.',403);
   if(action==='book'||customer) {
    const next=(await c.query("SELECT coalesce(max(substring(ma_ve from '^VE([0-9]+)$')::numeric),0)+1 AS next FROM public.ve")).rows[0].next;
    id='VE'+String(next).padStart(3,'0');
   } else id=text(v.id,30).toUpperCase();
-  const submittedName=text(customer?buyer.name:v.name),phone=text(customer?buyer.phone:v.phone,10),trip=text(v.trip,20),seat=text(v.seat,10);
+  const submittedName=text(contact?contact.name:customer?buyer.name:v.name),phone=text(contact?contact.phone:customer?buyer.phone:v.phone,10),trip=text(v.trip,20),seat=text(v.seat,10);
   if(!/^0[0-9]{9}$/.test(phone))throw new ApiError('Số điện thoại không hợp lệ.');
   const name=await ticketContactName(c,phone,submittedName);
   // Both manual issuance and customer booking validate the actual trip and seat.
@@ -80,13 +84,22 @@ export async function mutateTicket(user:User,body:Record<string,unknown>,custome
  } else {
   id=text(v.id,30);const old=(await c.query('SELECT * FROM public.ve WHERE ma_ve=$1 FOR UPDATE',[id])).rows[0];
   if(!old)throw new ApiError('Vé không tồn tại.',404);
-  if(customer&&(old.ma_khach_hang!==user.id||!['cancel','exchange'].includes(action)))throw new ApiError('Bạn không có quyền thực hiện thao tác này.',403);
+  if(customer&&(old.ma_khach_hang!==user.id||action!=='cancel'))throw new ApiError('Bạn không có quyền thực hiện thao tác này.',403);
   if(action==='refund')throw new ApiError('Vui lòng mở Hoàn tiền bằng QR. Chỉ xác nhận đã hoàn sau khi ngân hàng báo giao dịch tiền ra.',409);
   if(action!=='note'&&(await c.query('SELECT 1 FROM public.hoan_tien WHERE ma_ve=$1 LIMIT 1',[id])).rowCount)throw new ApiError('Vé đã có yêu cầu hoàn tiền. Không đổi chuyến hoặc soát vé trong lúc xử lý hoàn.',409);
   log=action;
   if(action==='note') {await c.query('UPDATE public.ve SET ghi_chu=$2 WHERE ma_ve=$1',[id,String(v.note??'').slice(0,2000)]);log='Cập nhật ghi chú';}
   else if(action==='pay') {
    if(old.trang_thai!=='Chờ thanh toán')throw new ApiError('Chỉ xác nhận vé đang chờ thanh toán.',409);
+   // A ticket held by an exchange is settled by completing that exchange (old ticket -> 'Đã đổi').
+   const exchange=(await c.query("SELECT id FROM public.doi_ve WHERE ma_ve_moi=$1 AND trang_thai='Chờ thanh toán'",[id])).rows[0];
+   if(exchange){
+    await completeExchange(c,exchange.id,user.id,null);
+    const saved=(await c.query('SELECT '+ticketSelect+' FROM public.ve WHERE ma_ve=$1',[id])).rows[0];
+    await c.query('INSERT INTO public.nhat_ky_ve(ma_ve,hanh_dong,ma_nguoi_thao_tac) VALUES($1,$2,$3)',[id,'Quản trị viên xác nhận thanh toán chênh lệch đổi vé',user.id]);
+    if(!transaction)await c.query('COMMIT');
+    return saved;
+   }
    const payment=(await c.query('SELECT * FROM public.thanh_toan WHERE ma_ve=$1',[id])).rows[0];
    const members=payment?.ma_nhom?(await c.query('SELECT * FROM public.thanh_toan WHERE ma_nhom=$1 ORDER BY ma_ve',[payment.ma_nhom])).rows:payment?[payment]:[];
    const ids=members.length?members.map(p=>p.ma_ve):[id];
@@ -102,8 +115,11 @@ export async function mutateTicket(user:User,body:Record<string,unknown>,custome
   }
   else if(action==='cancel') {
    if(old.trang_thai==='Đã thanh toán'&&Number(old.gia_ve)===0){
-    const trip=(await c.query('SELECT gio_xuat_ben,trang_thai,clock_timestamp() AS server_now FROM public.chuyen_xe WHERE ma_chuyen=$1',[old.ma_chuyen])).rows[0];
-    if(!trip||trip.trang_thai!=='Đã lên lịch'||new Date(trip.gio_xuat_ben).getTime()-new Date(trip.server_now).getTime()<REFUND_NOTICE_HOURS*3600000)throw new ApiError(`Chỉ hủy vé trước giờ khởi hành ít nhất ${REFUND_NOTICE_HOURS} tiếng.`,409);
+    const trip=(await c.query(`SELECT gio_xuat_ben,trang_thai,clock_timestamp() AS server_now,
+      EXISTS(SELECT 1 FROM public.doi_ve d WHERE d.ma_ve_cu=$2 AND d.trang_thai='Chờ thanh toán') AS exchange_pending
+      FROM public.chuyen_xe WHERE ma_chuyen=$1`,[old.ma_chuyen,id])).rows[0];
+    const eligibility=trip?cancellationEligibility({status:old.trang_thai,refunded:old.da_hoan_tien,exchangePending:trip.exchange_pending,tripStatus:trip.trang_thai,departure:trip.gio_xuat_ben},trip.server_now):null;
+    if(!eligibility?.allowed)throw new ApiError(eligibility?.reason??'Chuyến không tồn tại.',409);
     await c.query("UPDATE public.ve SET trang_thai='Đã hủy' WHERE ma_ve=$1",[id]);log='Hủy vé 0đ và trả ghế · Không phát sinh hoàn tiền';
    }else{
    if(old.trang_thai!=='Chờ thanh toán')throw new ApiError('Trạng thái vé không cho phép thao tác này.',409);
@@ -112,6 +128,8 @@ export async function mutateTicket(user:User,body:Record<string,unknown>,custome
    const members=(await c.query('SELECT * FROM public.ve WHERE ma_ve=ANY($1::text[]) ORDER BY ma_ve FOR UPDATE',[ids])).rows;
    if(members.some(t=>t.trang_thai!=='Chờ thanh toán'||(customer&&t.ma_khach_hang!==user.id)))throw new ApiError('Nhóm vé đã thay đổi trạng thái. Vui lòng tải lại trước khi hủy.',409);
    await c.query("UPDATE public.ve SET trang_thai='Đã hủy',ghi_chu=$2 WHERE ma_ve=ANY($1::text[])",[ids,text(v.note??'Khách hàng hủy vé',2000)]);
+   // Canceling a seat held by an exchange gives up that exchange; the original ticket stays valid.
+   await c.query("UPDATE public.doi_ve SET trang_thai='Đã hủy' WHERE ma_ve_moi=ANY($1::text[]) AND trang_thai='Chờ thanh toán'",[ids]);
    const others=ids.filter(other=>other!==id);
    if(others.length)await c.query('INSERT INTO public.nhat_ky_ve(ma_ve,hanh_dong,ma_nguoi_thao_tac) SELECT unnest($1::text[]),$2,$3',[others,'Hủy thanh toán chung cùng vé '+id,user.id]);
    log=ids.length>1?'Hủy toàn bộ vé trong lần thanh toán chung':'Hủy vé';
@@ -123,12 +141,18 @@ export async function mutateTicket(user:User,body:Record<string,unknown>,custome
    if(!['Đã lên lịch','Đang chạy'].includes(t.trang_thai))throw new ApiError('Chuyến đã kết thúc hoặc bị hủy.');
    await c.query("UPDATE public.ve SET trang_thai='Đã lên xe',thoi_diem_soat=now() WHERE ma_ve=$1",[id]);log='Xác nhận lên xe';
   } else if(action==='exchange') {
-   if(customer&&(old.trang_thai!=='Đã thanh toán'||old.da_hoan_tien))throw new ApiError('Chỉ đổi vé đã thanh toán, chưa lên xe và chưa hoàn tiền.',409);
-   if(!['Đã thanh toán','Chờ thanh toán'].includes(old.trang_thai))throw new ApiError('Vé không được phép đổi.',409);
+   // Paid tickets are exchanged through the settlement flow (fees and price difference, see ticket-changes).
+   // This in-place move only applies to an unpaid booking, whose quoted amount is kept.
+   if(old.trang_thai==='Đã thanh toán')throw new ApiError('Vé đã thanh toán được đổi qua bảng kê đổi vé (tính phí và chênh lệch).',409);
+   if(old.trang_thai!=='Chờ thanh toán')throw new ApiError('Vé không được phép đổi.',409);
+   if((await c.query('SELECT 1 FROM public.doi_ve WHERE ma_ve_moi=$1',[id])).rowCount)throw new ApiError('Vé đang giữ chỗ cho một lần đổi vé nên không thể đổi tiếp.',409);
    const originalTrip=(await c.query('SELECT gio_xuat_ben,trang_thai,clock_timestamp() AS server_now FROM public.chuyen_xe WHERE ma_chuyen=$1',[old.ma_chuyen])).rows[0];
-   if(customer&&originalTrip?.trang_thai!=='Đã lên lịch')throw new ApiError('Chuyến đã khởi hành, hoàn thành hoặc bị hủy.',409);
-   if(!originalTrip||new Date(originalTrip.gio_xuat_ben).getTime()-new Date(originalTrip.server_now).getTime()<REFUND_NOTICE_HOURS*3600000)throw new ApiError(`Chỉ hỗ trợ đổi chuyến hoặc ghế trước giờ khởi hành ít nhất ${REFUND_NOTICE_HOURS} tiếng. Vé đã quá hạn đổi.`,409);
+   if(!originalTrip||originalTrip.trang_thai!=='Đã lên lịch'||new Date(originalTrip.gio_xuat_ben).getTime()<=new Date(originalTrip.server_now).getTime())throw new ApiError('Chuyến đã khởi hành, hoàn thành hoặc bị hủy.',409);
    const trip=text(v.trip,20),seat=text(v.seat,10);if(trip===old.ma_chuyen&&seat===old.ma_ghe)throw new ApiError('Chọn chuyến hoặc ghế khác.');
+   const journeys=(await c.query('SELECT t.ma_chuyen AS id,r.diem_di AS "from",r.diem_den AS "to",x.loai_xe AS type FROM public.chuyen_xe t JOIN public.tuyen_duong r USING(ma_tuyen) JOIN public.phuong_tien x USING(ma_xe) WHERE t.ma_chuyen=ANY($1::text[])',[[old.ma_chuyen,trip]])).rows;
+   const current=journeys.find(j=>j.id===old.ma_chuyen),target=journeys.find(j=>j.id===trip);
+   if(!target)throw new ApiError('Chuyến không tồn tại.',404);
+   if(!current||!sameExchangeJourney(current,target))throw new ApiError(EXCHANGE_JOURNEY_MESSAGE,409);
    const pass=(await c.query('SELECT ma_ve_luot_di FROM public.thanh_toan WHERE ma_ve=$1',[id])).rows[0];
    if(pass?.ma_ve_luot_di){
     const legs=(await c.query('SELECT v.ma_ve,v.ma_chuyen FROM public.ve v JOIN public.thanh_toan p ON p.ma_ve=v.ma_ve WHERE p.ma_ve_luot_di=$1',[pass.ma_ve_luot_di])).rows;
