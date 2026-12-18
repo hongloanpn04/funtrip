@@ -1,11 +1,20 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import path from 'node:path';
 import {createRequire} from 'node:module';
 const require=createRequire(import.meta.url),ts=require('typescript');
-function load(file){const module={exports:{}};new Function('module','exports',ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText)(module,module.exports);return module.exports;}
-const policy=load('lib/ticket-change-policy.ts'),search=load('lib/exchange-search.ts');
+function load(file){const loadedModule={exports:{}};new Function('require','module','exports',ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText)(id=>load(path.join(path.dirname(file),id+'.ts')),loadedModule,loadedModule.exports);return loadedModule.exports;}
+const policy=load('lib/ticket-change-policy.ts'),search=load('lib/exchange-search.ts'),refund=load('lib/refund-policy.ts');
 const now=Date.parse('2030-01-01T00:00:00Z');
 const ticket=hours=>({status:'Đã thanh toán',departure:new Date(now+hours*3600000),tripStatus:'Đã lên lịch'});
+const adminRefund=(hours,at=now,context={})=>refund.adminRefundEligibility('Đã thanh toán',false,ticket(hours).departure,new Date(at),context);
+assert.equal(adminRefund(12).allowed,true);
+assert.equal(adminRefund(12,now+1).allowed,false);
+assert.equal(adminRefund(24).allowed,true);
+assert.equal(adminRefund(11).allowed,false);
+assert.equal(adminRefund(48,now,{exchangePending:true}).allowed,false);
+assert.equal(adminRefund(48,now,{tripStatus:'Đang chạy'}).allowed,false);
+assert.equal(Date.parse(adminRefund(24).deadline),now+12*3600000);
 for(const hours of [12,13,23,24,48]){
   for(const check of [policy.cancellationEligibility,policy.exchangeEligibility]){
     const result=check(ticket(hours),now);assert.equal(result.allowed,true);assert.equal(result.feePercent,0);

@@ -86,6 +86,18 @@ try{
   const locked=await ticket('VE2001','LOCKED','20');
   await assert.rejects(()=>refunds.createRefund(admin.id,{ticketId:locked,reason:'Không đủ 12 tiếng',...bank},{cancelPaid:true}),e=>e.status===409);
   await assert.rejects(()=>change.exchangeOptions(owner,locked),e=>e.status===409);
+  await assert.rejects(()=>refunds.createRefund(admin.id,{ticketId:locked,reason:'Hoàn thông thường dưới 12 tiếng',...bank}),e=>e.status===409);
+  assert.equal((await refunds.readRefund(locked)).eligibility.allowed,false);
+  const directId=await ticket('VE2100','B','21');
+  await refunds.createRefund(admin.id,{ticketId:directId,reason:'Hoàn thông thường đủ 12 tiếng',...bank});
+  await db.query("UPDATE public.chuyen_xe SET gio_xuat_ben=clock_timestamp()+interval '11 hours',gio_den_du_kien=clock_timestamp()+interval '13 hours' WHERE ma_chuyen='B'");
+  const existing=await refunds.readRefund(directId);
+  assert.equal(existing.eligibility.allowed,false);assert.equal(existing.refund.status,'Chờ chuyển tiền');
+  await refunds.createRefund(admin.id,{ticketId:directId,reason:'Hoàn thông thường đủ 12 tiếng',...bank}); // Existing requests remain accessible.
+  await refunds.receiveRefundTransfer({id:'3001',transferType:'out',gateway:config.bank,accountNumber:config.account,
+    transferAmount:existing.refund.amount,content:existing.refund.reference,referenceCode:'TEST-REFUND-AFTER-DEADLINE',
+    transactionDate:new Date(Date.now()+7*3600000).toISOString().slice(0,19).replace('T',' ')});
+  assert.equal((await refunds.readRefund(directId)).refund.status,'Đã hoàn tiền','A request created before the deadline can be completed after it.');
   const zero=await ticket('VE2002','A','21',0);
   await load('server/tickets.ts').mutateTicket(owner,{action:'cancel',ticket:{id:zero}},true);
   assert.equal((await read(zero)).trang_thai,'Đã hủy');
