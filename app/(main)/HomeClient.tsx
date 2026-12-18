@@ -859,7 +859,7 @@ function HomeContent({ initialFrom, initialTo }: { initialFrom: string; initialT
                           <p>
                             <strong>Lưu ý &amp; Chính sách vé:</strong>{" "}
                             {trip.note} Đổi/hủy vé trực tuyến trước giờ khởi hành
-                            tối thiểu {CHANGE_LOCK_HOURS} tiếng; đổi miễn phí và hủy phí 10% nếu còn từ 24 tiếng.
+                            tối thiểu {CHANGE_LOCK_HOURS} tiếng được miễn phí. Hủy vé hoàn toàn bộ số tiền đã trả; đổi vé chỉ thu thêm hoặc hoàn phần chênh lệch.
                           </p>
                         </div>
                       )}
