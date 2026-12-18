@@ -1,16 +1,22 @@
 'use client';
 import BrandLogo from '../../_components/BrandLogo';
-
-
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useState } from 'react';
-import { useRouter } from 'next/navigation';
 import { AdminProvider, useAdmin } from '../_lib/store';
+import { tripSections, tripsHref, type TripSection } from '../_lib/trip-navigation';
 
-import { tripSections, tripsHref } from '../_lib/trip-navigation';
+// ===== Danh sách trang quản trị =====
 
-export const adminPages = [
+// Một mục trong menu quản trị.
+interface AdminPage {
+  href: string;
+  title: string;
+  icon: string;
+  detail?: string; // mô tả ngắn hiển thị ở trang Tổng quan
+}
+
+export const adminPages: AdminPage[] = [
   { href: '/admin', title: 'Tổng quan', icon: '⌂' },
   { href: tripsHref, title: 'Lịch trình và phương tiện', icon: '▦', detail: 'Tuyến đường, chuyến xe, tài xế và phương tiện' },
   { href: '/admin/fares', title: 'Giá vé và khuyến mãi', icon: '◇', detail: 'Giá cơ sở, phụ thu và mã giảm giá' },
@@ -20,23 +26,92 @@ export const adminPages = [
   { href: '/admin/reports', title: 'Báo cáo doanh thu', icon: '▥', detail: 'Vé bán, doanh thu và tỷ lệ lấp đầy' },
 ];
 
+// ===== Thông tin tài khoản đang đăng nhập =====
+
+// Hiện tên quản trị viên đang đăng nhập.
 function ProfileIdentity() {
- const {accounts,activeActorId}=useAdmin();
- return <span><strong>Quản trị viên</strong><small>{accounts.find(a=>a.id===activeActorId)?.name}</small></span>;
+  const { accounts, activeActorId } = useAdmin();
+  const me = accounts.find(account => account.id === activeActorId);
+  return <span><strong>Quản trị viên</strong><small>{me?.name}</small></span>;
 }
+
+// Nút đăng xuất: gọi API, thành công thì về trang đăng nhập; lỗi thì hiện thông báo.
 function LogoutButton() {
- const router=useRouter();const [busy,setBusy]=useState(false),[error,setError]=useState('');
- return <><button type="button" className="ft-nav-link" disabled={busy} onClick={async()=>{setBusy(true);try{const r=await fetch('/api/auth/logout',{method:'POST'});if(!r.ok)throw new Error('Không thể đăng xuất.');router.replace('/login');router.refresh();}catch(e){setError((e as Error).message);setBusy(false);}}}>Đăng xuất</button>{error&&<p role="alert">{error}</p>}</>;
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  async function logout() {
+    setBusy(true);
+    try {
+      const response = await fetch('/api/auth/logout', { method: 'POST' });
+      if (!response.ok) {
+        throw new Error('Không thể đăng xuất.');
+      }
+      router.replace('/login');
+      router.refresh();
+    } catch (e) {
+      setError((e as Error).message);
+      setBusy(false);
+    }
+  }
+
+  return <><button type="button" className="ft-nav-link" disabled={busy} onClick={logout}>Đăng xuất</button>{error&&<p role="alert">{error}</p>}</>;
 }
+
+// ===== Khung trang quản trị =====
 
 export default function AdminShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const [menuOpen, setMenuOpen] = useState(false);
-  const closeMenu = () => setMenuOpen(false);
-  const tripSection = tripSections.find(({ href }) => href === pathname);
-  const current = adminPages.find(({ href }) =>
-    href === pathname || (href !== '/admin' && pathname.startsWith(href + '/')),
-  );
+  const [menuOpen, setMenuOpen] = useState(false); // menu trên điện thoại đang mở
+
+  function closeMenu() {
+    setMenuOpen(false);
+  }
+
+  function toggleMenu() {
+    setMenuOpen(!menuOpen);
+  }
+
+  // Mục con đang mở trong nhóm "Lịch trình và phương tiện" (nếu có).
+  const tripSection = tripSections.find(section => section.href === pathname);
+
+  // Trang đang mở: trùng đường dẫn, hoặc là trang con của nó (trừ trang Tổng quan).
+  const current = adminPages.find(page => page.href === pathname || (page.href !== '/admin' && pathname.startsWith(page.href + '/')));
+
+  // Một mục con của nhóm "Lịch trình và phương tiện".
+  function renderTripSection(section: TripSection) {
+    const isActive = section === tripSection;
+    return (
+      <li key={section.key}>
+        <Link prefetch={false} href={section.href} onNavigate={closeMenu} className={`ft-nav-link ${isActive ? 'is-active' : ''}`} aria-current={isActive ? 'page' : undefined}>
+          <span aria-hidden="true">{section.icon}</span>{section.label}
+        </Link>
+      </li>
+    );
+  }
+
+  // Một mục trong menu: nhóm "Lịch trình và phương tiện" có thêm danh sách mục con, các mục khác là một liên kết.
+  function renderNavItem({ href, title, icon }: AdminPage) {
+    if (href === tripsHref) {
+      return (
+        <div key={href} className="ft-operation-group">
+          <Link prefetch={false} href={href} onNavigate={closeMenu} className={`ft-nav-link ${tripSection ? 'is-current-group' : ''}`}>
+            <span aria-hidden="true">{icon}</span>{title}
+          </Link>
+          <ul className="ft-operation-links" aria-label={title}>
+            {tripSections.map(renderTripSection)}
+          </ul>
+        </div>
+      );
+    }
+    return (
+      <Link prefetch={false} key={href} href={href} onNavigate={closeMenu} className={`ft-nav-link ${href === current?.href ? 'is-active' : ''}`} aria-current={href === pathname ? 'page' : undefined}>
+        <span aria-hidden="true">{icon}</span>{title}
+      </Link>
+    );
+  }
+
   return (
     <AdminProvider>
       <div className="ft-admin-shell" lang="vi">
@@ -46,30 +121,11 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
               <BrandLogo/>
             </span>
           </Link>
-          <button type="button" className="ft-mobile-menu" aria-expanded={menuOpen} aria-controls="ft-admin-navigation" onClick={() => setMenuOpen(!menuOpen)}>
+          <button type="button" className="ft-mobile-menu" aria-expanded={menuOpen} aria-controls="ft-admin-navigation" onClick={toggleMenu}>
             <span aria-hidden="true">{menuOpen ? '×' : '☰'}</span> Menu
           </button>
           <nav id="ft-admin-navigation" aria-label="Quản trị viên" data-open={menuOpen}>
-            {adminPages.map(({ href, title, icon }) => href === tripsHref ? (
-              <div key={href} className="ft-operation-group">
-                <Link prefetch={false} href={href} onNavigate={closeMenu} className={`ft-nav-link ${tripSection ? 'is-current-group' : ''}`}>
-                  <span aria-hidden="true">{icon}</span>{title}
-                </Link>
-                <ul className="ft-operation-links" aria-label={title}>
-                  {tripSections.map((section) => (
-                    <li key={section.key}>
-                      <Link prefetch={false} href={section.href} onNavigate={closeMenu} className={`ft-nav-link ${section === tripSection ? 'is-active' : ''}`} aria-current={section === tripSection ? 'page' : undefined}>
-                        <span aria-hidden="true">{section.icon}</span>{section.label}
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ) : (
-              <Link prefetch={false} key={href} href={href} onNavigate={closeMenu} className={`ft-nav-link ${href === current?.href ? 'is-active' : ''}`} aria-current={href === pathname ? 'page' : undefined}>
-                <span aria-hidden="true">{icon}</span>{title}
-              </Link>
-            ))}
+            {adminPages.map(renderNavItem)}
           </nav>
           <details className="ft-sidebar-footer">
             <summary className="ft-profile-toggle">
