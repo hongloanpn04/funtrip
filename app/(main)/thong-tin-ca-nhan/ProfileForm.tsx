@@ -5,29 +5,55 @@ import { useRouter } from 'next/navigation';
 import type { User } from '@/server/auth';
 import styles from './profile.module.css';
 
+// Form sửa thông tin cá nhân (họ tên, số điện thoại, email) của khách hàng.
 export default function ProfileForm({ user }: { user: User }) {
-  const router = useRouter(), pending = useRef(false);
-  const [name, setName] = useState(user.name), [phone, setPhone] = useState(user.phone), [email, setEmail] = useState(user.email ?? '');
-  const [busy, setBusy] = useState(false), [error, setError] = useState(''), [message, setMessage] = useState('');
-  const clearMessage = () => { setError(''); setMessage(''); };
+  const router = useRouter();
+  const pending = useRef(false); // đang lưu, chặn bấm 2 lần
+  const [name, setName] = useState(user.name);
+  const [phone, setPhone] = useState(user.phone);
+  const [email, setEmail] = useState(user.email ?? '');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [message, setMessage] = useState('');
+
+  // Xóa thông báo lỗi/thành công cũ.
+  function clearMessage() {
+    setError('');
+    setMessage('');
+  }
+
+  // Lưu thông tin lên server, rồi báo cho nút tài khoản trên đầu trang cập nhật tên mới.
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (pending.current) return;
-    pending.current = true; setBusy(true); clearMessage();
+    pending.current = true;
+    setBusy(true);
+    clearMessage();
     try {
       const response = await fetch('/api/customer/profile', {
         method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, phone, email }),
       });
       const data = await response.json();
-      if (response.status === 401) { router.replace('/login?next=/thong-tin-ca-nhan'); return; }
+      // Hết phiên đăng nhập: về trang đăng nhập rồi quay lại đây.
+      if (response.status === 401) {
+        router.replace('/login?next=/thong-tin-ca-nhan');
+        return;
+      }
       if (!response.ok) throw Error(data.message ?? 'Không thể lưu thông tin.');
-      setName(data.user.name); setPhone(data.user.phone); setEmail(data.user.email);
+      setName(data.user.name);
+      setPhone(data.user.phone);
+      setEmail(data.user.email);
       setMessage(data.message);
       window.dispatchEvent(new Event('funtrip:profile-updated'));
       router.refresh();
-    } catch (e) { setError(e instanceof Error ? e.message : 'Không thể kết nối. Vui lòng thử lại.'); }
-    finally { pending.current = false; setBusy(false); }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Không thể kết nối. Vui lòng thử lại.');
+    } finally {
+      pending.current = false;
+      setBusy(false);
+    }
   }
+
   return <main className={styles.main}>
     <section className={styles.card} aria-labelledby="profile-title">
       <h1 id="profile-title">Thông tin cá nhân</h1>
