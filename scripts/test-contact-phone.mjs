@@ -15,8 +15,8 @@ try{
  const a=registration('A','Khách A',phone()),b=registration('B','Khách B',phone());const customerA=await api('/api/auth/register',a,'','POST',201),customerB=await api('/api/auth/register',b,'','POST',201);
  const bId=(await db.query('SELECT ma_tai_khoan FROM public.tai_khoan WHERE ten_dang_nhap=$1',[b.username])).rows[0].ma_tai_khoan;
  await api('/api/auth/register',registration('DUPADMIN','Tên khác',admin.so_dien_thoai),'','POST',409);
- await api('/api/admin/accounts',{...registration('DUPUSER','Tên khác',a.phone),role:'Quản trị viên'},adminCookie,'POST',409);
- await api('/api/admin/accounts',{...b,id:bId,phone:admin.so_dien_thoai,role:'Quản trị viên'},adminCookie,'PUT',409);
+ await api('/api/admin/accounts',registration('DUPUSER','Tên khác',a.phone),adminCookie,'POST',409);
+ await api('/api/admin/accounts',{...b,id:bId,phone:admin.so_dien_thoai},adminCookie,'PUT',409);
  await api('/api/customer/profile',{name:b.name,phone:admin.so_dien_thoai,email:b.email},customerB.cookie,'PUT',409);
  await db.query("INSERT INTO public.tuyen_duong(ma_tuyen,ten_tuyen,diem_di,diem_den,quang_duong_km,thoi_gian_phut) VALUES($1,'Test phone','Bến A phone','Bến B phone',100,120)",[routeId]);
  await db.query("INSERT INTO public.phuong_tien(ma_xe,bien_so,loai_xe,so_cho,so_tang) VALUES($1,$2,'Ghế ngồi',20,1)",[vehicleId,'PH-'+tag]);
