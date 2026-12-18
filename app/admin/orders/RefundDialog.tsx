@@ -5,6 +5,7 @@ import { Modal } from '../_components/ui';
 import { money, dateTime, type Ticket } from '../_lib/data';
 import { useAdmin } from '../_lib/store';
 import { refundBanks } from '@/lib/refund-banks';
+import { CHANGE_LOCK_HOURS } from '@/lib/ticket-change-policy';
 import type { Refund, RefundEligibility } from '@/lib/refunds';
 
 export default function RefundDialog({ ticket, onClose }: { ticket: Ticket; onClose: () => void }) {
@@ -50,6 +51,7 @@ export default function RefundDialog({ ticket, onClose }: { ticket: Ticket; onCl
       {refund === undefined && !loadError && <p role="status">Đang tải thông tin hoàn tiền…</p>}
       {refund === null && eligibility && !eligibility.allowed && <><p role="alert" className="ft-notice is-error">{eligibility.reason}</p><p>Hạn tạo yêu cầu hoàn: {dateTime(eligibility.deadline)}.</p><div className="ft-modal-actions"><button type="button" className="ft-outline-button" onClick={onClose}>Đóng</button></div></>}
       {refund === null && eligibility?.allowed && <form onSubmit={submit} onChange={() => setError('')}>
+        <p>Chỉ tạo yêu cầu hoàn tiền vé khi còn ít nhất {CHANGE_LOCK_HOURS} tiếng trước giờ khởi hành. Hoàn toàn bộ số tiền thực trả, không thu phí.</p>
         <p>Nhập tài khoản nhận hoàn do khách cung cấp. Tạo QR chưa chuyển tiền và chưa hủy vé.</p>
         <div className="ft-form-grid">
           <label className="ft-form-field"><span>Ngân hàng nhận</span><select name="bankBin" defaultValue="" required disabled={busy}><option value="">Chọn ngân hàng của khách</option>{refundBanks.map(bank => <option key={bank.bin} value={bank.bin}>{bank.name}</option>)}</select></label>
