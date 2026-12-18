@@ -1,42 +1,137 @@
 'use client';
-import {useEffect,useRef,useState,type FormEvent} from 'react';
+import {useEffect,useRef,useState,type FormEvent,type SyntheticEvent} from 'react';
 import {refundBanks} from '@/lib/refund-banks';
 import type {CancellationSettlement} from '@/lib/ticket-change-policy';
 import {CancellationBreakdown} from './TicketChangeBreakdown';
 import styles from './PaidCancellationDialog.module.css';
 import changeStyles from './TicketChange.module.css';
 
-type Preview={eligibility:{allowed:boolean;reason:string|null;hoursLeft:number};settlement:CancellationSettlement|null};
+// Vé có được hủy không (và còn bao nhiêu giờ trước giờ khởi hành).
+interface Eligibility {
+  allowed: boolean;
+  reason: string | null;
+  hoursLeft: number;
+}
 
-export type CancelableTicket={id:string;price:number;trip:string;seat:string;phone?:string};
-export default function PaidCancellationDialog({ticket,onClose,onSaved,lateRefund=false,returnTicket}:{lateRefund?:boolean;returnTicket?:CancelableTicket;ticket:CancelableTicket;onClose:()=>void;onSaved:(message:string)=>void}){
-  const dialog=useRef<HTMLDialogElement>(null),pending=useRef(false);
-  const [busy,setBusy]=useState(false),[error,setError]=useState('');
+// Kết quả server tính trước khi hủy: có được hủy không và số tiền hoàn.
+interface Preview {
+  eligibility: Eligibility;
+  settlement: CancellationSettlement | null;
+}
+
+// Thông tin vé cần để hủy/hoàn tiền.
+export interface CancelableTicket {
+  id: string;
+  price: number;
+  trip: string;
+  seat: string;
+  phone?: string;
+}
+
+interface PaidCancellationDialogProps {
+  lateRefund?: boolean;            // true = yêu cầu hoàn tiền cho khoản chuyển muộn sau khi đã hủy thanh toán
+  returnTicket?: CancelableTicket; // vé lượt về (khi hủy/hoàn cả hai lượt)
+  ticket: CancelableTicket;
+  onClose: () => void;
+  onSaved: (message: string) => void;
+}
+
+// Hộp thoại hủy vé đã thanh toán (hoặc gửi yêu cầu hoàn tiền), kèm bảng kê số tiền hoàn và tài khoản nhận.
+export default function PaidCancellationDialog({ticket,onClose,onSaved,lateRefund=false,returnTicket}:PaidCancellationDialogProps){
+  const dialog=useRef<HTMLDialogElement>(null);
+  const pending=useRef(false); // đang gửi, chặn bấm 2 lần
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState('');
   // A paid cancellation is previewed by the server: amount paid, fee tier and refund (or why it is blocked).
-  const [preview,setPreview]=useState<Preview>(),[previewError,setPreviewError]=useState('');
-  useEffect(()=>{const element=dialog.current;element?.showModal();return()=>element?.close();},[]);
+  const [preview,setPreview]=useState<Preview>();
+  const [previewError,setPreviewError]=useState('');
+
+  // Mở hộp thoại khi hiện, đóng khi gỡ khỏi trang.
+  useEffect(()=>{
+    const element=dialog.current;
+    element?.showModal();
+    return()=>element?.close();
+  },[]);
+
+  // Vé có tiền (không phải hoàn muộn): hỏi server phí hủy và số tiền hoàn.
   useEffect(()=>{
     if(lateRefund||ticket.price===0)return;
     const controller=new AbortController();
     fetch('/api/tickets/'+encodeURIComponent(ticket.id)+'/cancel',{cache:'no-store',signal:controller.signal})
-      .then(async response=>{const data=await response.json();if(!response.ok)throw Error(data.message||'Không thể tính số tiền hoàn.');setPreview(data);})
-      .catch(e=>{if(!controller.signal.aborted)setPreviewError(e instanceof Error?e.message:'Không thể tính số tiền hoàn.');});
+      .then(async response=>{
+        const data=await response.json();
+        if(!response.ok)throw Error(data.message||'Không thể tính số tiền hoàn.');
+        setPreview(data);
+      })
+      .catch(e=>{
+        if(!controller.signal.aborted)setPreviewError(e instanceof Error?e.message:'Không thể tính số tiền hoàn.');
+      });
     return()=>controller.abort();
   },[ticket.id,ticket.price,lateRefund]);
-  const feeBased=!lateRefund&&ticket.price>0,refundable=lateRefund?ticket.price>0:!!preview?.settlement&&preview.settlement.refund>0;
-  const blocked=feeBased&&(!preview||!preview.eligibility.allowed);
-  async function submit(event:FormEvent<HTMLFormElement>){
-    event.preventDefault();if(pending.current)return;
-    const body=Object.fromEntries(new FormData(event.currentTarget));pending.current=true;setBusy(true);setError('');
-    try{
-      const response=await fetch('/api/tickets/'+encodeURIComponent(ticket.id)+(lateRefund?'/refund-request':'/cancel'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,bothLegs:!!returnTicket,...(feeBased&&preview?.settlement?{expectedRefund:preview.settlement.refund}:{})})});
-      const data=await response.json();if(!response.ok)throw Error(data.message||(lateRefund?'Không thể gửi yêu cầu hoàn tiền.':'Không thể hủy vé.'));
-      onSaved(data.message);onClose();
-    }catch(e){setError(e instanceof Error?e.message:'Không thể kết nối. Vui lòng kiểm tra trạng thái vé trước khi thử lại.');}
-    finally{pending.current=false;setBusy(false);}
+
+  // Hủy có tính phí: vé có tiền và không phải hoàn muộn.
+  const feeBased=!lateRefund&&ticket.price>0;
+  // Có tiền hoàn thì phải nhập tài khoản nhận.
+  let refundable:boolean;
+  if(lateRefund){
+    refundable=ticket.price>0;
+  }else{
+    refundable=!!preview?.settlement&&preview.settlement.refund>0;
   }
-  return <dialog ref={dialog} className={styles.dialog} aria-labelledby="paid-cancellation-title" onCancel={event=>{event.preventDefault();if(!pending.current)onClose();}}>
-    <h2 id="paid-cancellation-title">{lateRefund?(returnTicket?'Yêu cầu hoàn tiền cả hai lượt ·':'Yêu cầu hoàn tiền ·'):'Hủy vé'} {ticket.id}</h2>
+  // Chưa tính xong hoặc không được hủy thì khóa form.
+  const blocked=feeBased&&(!preview||!preview.eligibility.allowed);
+
+  // Gửi yêu cầu hủy vé / hoàn tiền.
+  async function submit(event:FormEvent<HTMLFormElement>){
+    event.preventDefault();
+    if(pending.current)return;
+    const body=Object.fromEntries(new FormData(event.currentTarget));
+    pending.current=true;
+    setBusy(true);
+    setError('');
+    let path='/cancel';
+    if(lateRefund){
+      path='/refund-request';
+    }
+    // Gửi kèm số tiền hoàn đã hiển thị để server kiểm tra lại (tránh lệch số tiền).
+    let payload:object={...body,bothLegs:!!returnTicket};
+    if(feeBased&&preview?.settlement){
+      payload={...payload,expectedRefund:preview.settlement.refund};
+    }
+    try{
+      const response=await fetch('/api/tickets/'+encodeURIComponent(ticket.id)+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+      const data=await response.json();
+      if(!response.ok)throw Error(data.message||(lateRefund?'Không thể gửi yêu cầu hoàn tiền.':'Không thể hủy vé.'));
+      onSaved(data.message);
+      onClose();
+    }catch(e){
+      setError(e instanceof Error?e.message:'Không thể kết nối. Vui lòng kiểm tra trạng thái vé trước khi thử lại.');
+    }finally{
+      pending.current=false;
+      setBusy(false);
+    }
+  }
+
+  // Nhấn Escape: không đóng khi đang gửi.
+  function handleCancel(event:SyntheticEvent<HTMLDialogElement>){
+    event.preventDefault();
+    if(!pending.current)onClose();
+  }
+
+  let title='Hủy vé';
+  if(lateRefund){
+    title=returnTicket?'Yêu cầu hoàn tiền cả hai lượt ·':'Yêu cầu hoàn tiền ·';
+  }
+
+  let submitText='Xác nhận hủy vé';
+  if(busy){
+    submitText='Đang gửi…';
+  }else if(lateRefund){
+    submitText='Gửi yêu cầu';
+  }
+
+  return <dialog ref={dialog} className={styles.dialog} aria-labelledby="paid-cancellation-title" onCancel={handleCancel}>
+    <h2 id="paid-cancellation-title">{title} {ticket.id}</h2>
     <p>{returnTicket?'Lượt đi: ':''}{ticket.trip} · Ghế {ticket.seat}</p>{returnTicket&&<p>Lượt về: {returnTicket.trip} · Ghế {returnTicket.seat}</p>}
     {!feeBased&&<p className={styles.amount}>Số tiền được hoàn: <strong>{(ticket.price+(returnTicket?.price??0)).toLocaleString('vi-VN')}đ</strong></p>}
     {feeBased&&!preview&&!previewError&&<p role="status">Đang tính phí hủy và số tiền hoàn…</p>}
@@ -53,7 +148,7 @@ export default function PaidCancellationDialog({ticket,onClose,onSaved,lateRefun
         <label>{lateRefund?'Lý do hoàn tiền':'Lý do hủy vé'}<textarea name="reason" maxLength={1000} required rows={2} readOnly={lateRefund} defaultValue={lateRefund?'Chuyển tiền sau khi hủy thanh toán':''}/></label>
       </fieldset>
       {error&&<p role="alert" className={styles.error}>{error}</p>}
-      <div className={styles.actions}><button type="button" disabled={busy} onClick={onClose}>Đóng</button><button type="submit" disabled={busy||blocked}>{busy?'Đang gửi…':lateRefund?'Gửi yêu cầu':'Xác nhận hủy vé'}</button></div>
+      <div className={styles.actions}><button type="button" disabled={busy} onClick={onClose}>Đóng</button><button type="submit" disabled={busy||blocked}>{submitText}</button></div>
     </form>
   </dialog>;
 }
