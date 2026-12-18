@@ -8,7 +8,7 @@ import React, { useState, useEffect, useRef, Suspense } from "react";
 import Link from "next/link";
 import { useSearchParams, useRouter } from "next/navigation";
 import { useCatalogue, today } from '../useCatalogue';
-import { seatCodesByFloor } from '../../admin/_lib/operations';
+import { seatCodesByFloor, type Row } from '../../admin/_lib/operations';
 import styles from "./datVe.module.css";
 import type { User } from '@/server/auth';
 import type { SameDayBooking } from '@/lib/booking-warning';
@@ -18,6 +18,7 @@ import {sameRoundTripSeatType} from '@/lib/round-trip';
 import { readJson } from '@/lib/read-json';
 
 
+// Một ghế trên sơ đồ.
 interface SeatItem {
   code: string;
   deck: "lower" | "upper";
@@ -26,9 +27,90 @@ interface SeatItem {
   status: "sold" | "available";
 }
 
-type BookingContact = { name: string; phone: string; email: string };
-type BookingRequest = { action: 'book'; quantity:number; trip: string; seats: string[]; returnTrip?:string;returnSeats?:string[];voucher: string; expectedTotal: number; contact: BookingContact };
+type Leg = 'outbound' | 'return'; // lượt đi / lượt về
 
+// Thông tin liên hệ của người đi.
+interface BookingContact {
+  name: string;
+  phone: string;
+  email: string;
+}
+
+// Dữ liệu gửi lên khi đặt vé.
+interface BookingRequest {
+  action: 'book';
+  quantity: number;
+  trip: string;
+  seats: string[];
+  returnTrip?: string;
+  returnSeats?: string[];
+  voucher: string;
+  expectedTotal: number; // tổng tiền đang hiển thị, để server kiểm tra lại
+  contact: BookingContact;
+}
+
+// Giá vé server tính cho các ghế đã chọn.
+interface PriceQuote {
+  total: number;
+  base: number;              // giá cơ sở
+  fee: number;               // phụ thu
+  feeLabel: string | null;
+  discount: number;
+  vouchers: BookingVoucher[]; // các mã giảm giá dùng được
+}
+
+interface PriceQuoteResponse extends PriceQuote {
+  message?: string;
+}
+
+// Giá đã tính, kèm "khóa" cho biết nó ứng với lựa chọn ghế + mã giảm giá nào.
+interface PricingState {
+  key: string;          // ghế + mã giảm giá
+  selectionKey: string; // chỉ ghế
+  value: PriceQuote;
+}
+
+// Kết quả đặt vé từ server.
+interface BookingResponse {
+  message?: string;
+  code?: string;
+  conflicts?: SameDayBooking[];
+  tickets: { id: string }[];
+}
+
+// Cảnh báo đã có vé cùng ngày, kèm yêu cầu đặt vé đang chờ khách xác nhận.
+interface SameDayWarning {
+  conflicts: SameDayBooking[];
+  booking: BookingRequest;
+}
+
+// Một lượt cần chọn ghế.
+interface LegInput {
+  id: string;
+  leg: Leg;
+  label: string;
+  seats: string[];
+}
+
+// Một lượt (đi hoặc về) cùng sơ đồ ghế để hiển thị.
+interface SeatLeg {
+  id: string;              // mã chuyến
+  leg: Leg;
+  label: string;           // 'Lượt đi' / 'Lượt về'
+  seats: string[];         // ghế đã chọn
+  journey?: Row & { base: number; fee: number }; // chuyến xe
+  journeyRoute?: Row;      // tuyến
+  bus?: Row;               // xe
+  lower: SeatItem[];       // ghế tầng dưới
+  upper: SeatItem[];       // ghế tầng trên
+}
+
+interface OccupiedSeat {
+  trip: string;
+  seat: string;
+}
+
+// Đổi 'YYYY-MM-DD' thành 'DD/MM/YYYY' (trống thì '—').
 function formatVietnameseDate(dateStr: string): string {
   if (!dateStr) return "—";
   const parts = dateStr.split("-");
@@ -36,34 +118,90 @@ function formatVietnameseDate(dateStr: string): string {
   return `${parts[2]}/${parts[1]}/${parts[0]}`;
 }
 
+// Ghế đã có người đặt trên chuyến này chưa.
+function isSeatTaken(occupied: OccupiedSeat[], tripId: string, seat: string) {
+  return occupied.some(item => item.trip === tripId && item.seat === seat);
+}
+
+// Số ghế còn trống của một chuyến (không có xe thì 0).
+function countFreeSeats(occupied: OccupiedSeat[], tripId: string, vehicle: Row | undefined) {
+  if (!vehicle) return 0;
+  let free = 0;
+  for (const seat of seatCodesByFloor(Number(vehicle.capacity), Number(vehicle.floors)).flat()) {
+    if (!isSeatTaken(occupied, tripId, seat)) {
+      free += 1;
+    }
+  }
+  return free;
+}
+
+// Tạo các ô ghế của một tầng: xếp 3 ghế mỗi hàng, đánh dấu ghế đã bán.
+function makeSeats(codes: string[], deck: 'lower' | 'upper', tripId: string, occupied: OccupiedSeat[]): SeatItem[] {
+  const seats: SeatItem[] = [];
+  codes.forEach((code, i) => {
+    seats.push({
+      code,
+      deck,
+      row: Math.floor(i / 3) + 1,
+      col: (i % 3 + 1) as 1 | 2 | 3, // i % 3 luôn là 0, 1 hoặc 2
+      status: isSeatTaken(occupied, tripId, code) ? 'sold' : 'available',
+    });
+  });
+  return seats;
+}
+
+// Trang chọn ghế và nhập thông tin đặt vé (một chiều hoặc khứ hồi).
 function SeatBookingContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
 
   const { data, error: catalogueError, loading, refresh } = useCatalogue();
-  const outboundId=searchParams.get('tripId')??'',returnTripId=searchParams.get('returnTripId')??'';
+  const outboundId=searchParams.get('tripId')??'';       // chuyến đi
+  const returnTripId=searchParams.get('returnTripId')??''; // chuyến về (trống = một chiều)
   const quantity=bookingQuantity(searchParams.get('count'));
-  const bookingPath='/dat-ve?'+new URLSearchParams({tripId:outboundId,count:String(quantity),...(returnTripId?{returnTripId}:{})}).toString();
-  const [activeLeg,setActiveLeg]=useState<'outbound'|'return'>('outbound');
+
+  // Đường dẫn trang này (để quay lại sau khi đăng nhập).
+  const pathParams=new URLSearchParams({tripId:outboundId,count:String(quantity)});
+  if(returnTripId){
+    pathParams.set('returnTripId',returnTripId);
+  }
+  const bookingPath='/dat-ve?'+pathParams.toString();
+
+  const [activeLeg,setActiveLeg]=useState<Leg>('outbound'); // lượt đang xem trong hộp "Thông tin xe"
   const tripId = outboundId;
   const trip = data.trips.find(t=>t.id===tripId);
   const route = data.routes.find(r=>r.id===trip?.route);
-  const outboundTrip=data.trips.find(t=>t.id===outboundId),returnTrip=data.trips.find(t=>t.id===returnTripId);
-  const outboundVehicle=data.vehicles.find(v=>v.id===outboundTrip?.vehicle),returnVehicle=data.vehicles.find(v=>v.id===returnTrip?.vehicle);
-  const freeSeats=(id:string,vehicle:typeof outboundVehicle)=>vehicle?seatCodesByFloor(Number(vehicle.capacity),Number(vehicle.floors)).flat().filter(seat=>!data.occupied.some(item=>item.trip===id&&item.seat===seat)).length:0;
-  const availableQuantity=returnTripId?Math.min(freeSeats(outboundId,outboundVehicle),freeSeats(returnTripId,returnVehicle)):freeSeats(outboundId,outboundVehicle);
-  const matchingSeatTypes=!returnTripId||sameRoundTripSeatType(outboundVehicle?{type:outboundVehicle.type}:undefined,returnVehicle?{type:returnVehicle.type}:undefined);
-  const from = route?.from ?? '', to = route?.to ?? '';
-  const fromStation = from, toStation = to;
+  const outboundTrip=data.trips.find(t=>t.id===outboundId);
+  const returnTrip=data.trips.find(t=>t.id===returnTripId);
+  const outboundVehicle=data.vehicles.find(v=>v.id===outboundTrip?.vehicle);
+  const returnVehicle=data.vehicles.find(v=>v.id===returnTrip?.vehicle);
+
+  // Số vé tối đa có thể đặt: số ghế trống (khứ hồi thì lấy chiều ít ghế hơn).
+  let availableQuantity=countFreeSeats(data.occupied,outboundId,outboundVehicle);
+  if(returnTripId){
+    availableQuantity=Math.min(availableQuantity,countFreeSeats(data.occupied,returnTripId,returnVehicle));
+  }
+
+  // Khứ hồi: hai chuyến phải cùng loại ghế.
+  let matchingSeatTypes=true;
+  if(returnTripId){
+    const outboundType=outboundVehicle?{type:outboundVehicle.type}:undefined;
+    const returnType=returnVehicle?{type:returnVehicle.type}:undefined;
+    matchingSeatTypes=sameRoundTripSeatType(outboundType,returnType);
+  }
+  const from = route?.from ?? '';
+  const to = route?.to ?? '';
+  const fromStation = from;
+  const toStation = to;
   const departTime = trip?.depart.slice(11,16) ?? '';
   const date = trip?.depart.slice(0,10) ?? today();
-  const [pricing, setPricing] = useState<{key:string;selectionKey:string;value:{total:number;base:number;fee:number;feeLabel:string|null;discount:number;vouchers:BookingVoucher[]}}>();
+  const [pricing, setPricing] = useState<PricingState>();
   const [appliedVoucher, setAppliedVoucher] = useState('');
 
   const [saving,setSaving] = useState(false);
-  const pending = useRef(false);
-  const [outboundSeats,setOutboundSeats]=useState<string[]>([]),[returnSeats,setReturnSeats]=useState<string[]>([]);
-  const bookingSelection={quantity,trip:outboundId,seats:outboundSeats,...(returnTripId?{returnTrip:returnTripId,returnSeats}:{})};
+  const pending = useRef(false); // đang đặt vé, chặn bấm 2 lần
+  const [outboundSeats,setOutboundSeats]=useState<string[]>([]);
+  const [returnSeats,setReturnSeats]=useState<string[]>([]);
   const [seatWarning, setSeatWarning] = useState("");
   const [seatRefreshing,setSeatRefreshing]=useState(false);
   const seatLoadFailed=!!catalogueError;
@@ -74,8 +212,16 @@ function SeatBookingContent() {
   const [accountError, setAccountError] = useState('');
   // Editable passenger contact, pre-filled once from the signed-in account; later account reloads keep user edits.
   const [contact, setContact] = useState<BookingContact | null>(null);
-  const fullName = contact?.name ?? '', phone = contact?.phone ?? '', email = contact?.email ?? '';
-  const updateContact = (field: keyof BookingContact, value: string) => setContact(previous => ({ ...(previous ?? { name: '', phone: '', email: '' }), [field]: value }));
+  const fullName = contact?.name ?? '';
+  const phone = contact?.phone ?? '';
+  const email = contact?.email ?? '';
+
+  // Sửa một ô thông tin liên hệ.
+  function updateContact(field: 'name' | 'phone' | 'email', value: string) {
+    setContact(previous => ({ ...(previous ?? { name: '', phone: '', email: '' }), [field]: value }));
+  }
+
+  // Tải tài khoản đang đăng nhập (chưa đăng nhập thì sang trang đăng nhập); tải lại khi quay lại cửa sổ.
   useEffect(() => {
     const controller = new AbortController();
     async function loadAccount() {
@@ -83,80 +229,178 @@ function SeatBookingContent() {
         const response = await fetch('/api/auth/me', { cache: 'no-store', signal: controller.signal });
         const result = await readJson<{ user?: User | null; message?: string }>(response, 'Không thể tải thông tin tài khoản.');
         if (!response.ok) throw Error(result.message ?? 'Không thể tải thông tin tài khoản.');
-        if (!result.user) { router.replace('/login?next=' + encodeURIComponent(bookingPath)); return; }
+        if (!result.user) {
+          router.replace('/login?next=' + encodeURIComponent(bookingPath));
+          return;
+        }
         const user = result.user;
-        setAccount(user); setAccountError('');
+        setAccount(user);
+        setAccountError('');
+        // Chỉ điền sẵn lần đầu; khách đã sửa thì giữ nguyên.
         setContact(previous => previous ?? { name: user.name ?? '', phone: user.phone ?? '', email: user.email ?? '' });
-      } catch (e) { if (!controller.signal.aborted) setAccountError(e instanceof Error ? e.message : 'Không thể tải thông tin tài khoản.'); }
+      } catch (e) {
+        if (!controller.signal.aborted) setAccountError(e instanceof Error ? e.message : 'Không thể tải thông tin tài khoản.');
+      }
     }
     void loadAccount();
     window.addEventListener('focus', loadAccount);
-    return () => { controller.abort(); window.removeEventListener('focus', loadAccount); };
+    return () => {
+      controller.abort();
+      window.removeEventListener('focus', loadAccount);
+    };
   }, [router, bookingPath]);
   const [agreedTerms, setAgreedTerms] = useState(true);
   const [formError, setFormError] = useState("");
   const [pricingError, setPricingError] = useState("");
-  const [sameDayWarning, setSameDayWarning] = useState<{ conflicts: SameDayBooking[]; booking: BookingRequest } | null>(null);
+  const [sameDayWarning, setSameDayWarning] = useState<SameDayWarning | null>(null);
 
   // Modal xem thông tin xe / điều khoản
   const [activeModal, setActiveModal] = useState<"busInfo" | "terms" | null>(
     null
   );
 
-  const seatLegs = [{id:outboundId,leg:'outbound' as const,label:'Lượt đi',seats:outboundSeats},...(returnTripId?[{id:returnTripId,leg:'return' as const,label:'Lượt về',seats:returnSeats}]:[])].map(item=>{
+  // Các lượt cần chọn ghế: lượt đi, và lượt về nếu đặt khứ hồi.
+  const legInputs: LegInput[] = [{ id: outboundId, leg: 'outbound', label: 'Lượt đi', seats: outboundSeats }];
+  if (returnTripId) {
+    legInputs.push({ id: returnTripId, leg: 'return', label: 'Lượt về', seats: returnSeats });
+  }
+  const seatLegs: SeatLeg[] = [];
+  for (const item of legInputs) {
     const journey=data.trips.find(t=>t.id===item.id);
     const journeyRoute=data.routes.find(r=>r.id===journey?.route);
     const bus=data.vehicles.find(v=>v.id===journey?.vehicle);
-    const decks=bus?seatCodesByFloor(Number(bus.capacity),Number(bus.floors)):[];
-    const makeSeats=(codes:string[],deck:'lower'|'upper'):SeatItem[]=>codes.map((code,i)=>({code,deck,row:Math.floor(i/3)+1,col:(i%3+1) as 1|2|3,status:data.occupied.some(o=>o.trip===item.id&&o.seat===code)?'sold':'available'}));
-    return {...item,journey,journeyRoute,bus,lower:makeSeats(decks[0]??[],'lower'),upper:makeSeats(decks[1]??[],'upper')};
-  });
+    let decks: string[][] = [];
+    if (bus) {
+      decks = seatCodesByFloor(Number(bus.capacity),Number(bus.floors));
+    }
+    seatLegs.push({
+      ...item,
+      journey,
+      journeyRoute,
+      bus,
+      lower: makeSeats(decks[0]??[],'lower',item.id,data.occupied),
+      upper: makeSeats(decks[1]??[],'upper',item.id,data.occupied),
+    });
+  }
   const modalLeg=seatLegs.find(item=>item.leg===activeLeg)??seatLegs[0];
   const modalVehicle=modalLeg.bus;
+
+  // "Khóa" của lựa chọn hiện tại, để biết giá đã tính có còn đúng không.
   const selectionKey = JSON.stringify([quantity,outboundSeats,returnSeats,outboundId,returnTripId]);
   const seatKey = JSON.stringify([selectionKey,appliedVoucher]);
-  const selectionUnavailable=outboundSeats.some(seat=>data.occupied.some(item=>item.trip===outboundId&&item.seat===seat))||returnSeats.some(seat=>data.occupied.some(item=>item.trip===returnTripId&&item.seat===seat));
-  const price = pricing?.key===seatKey&&!seatRefreshing&&!seatLoadFailed&&!selectionUnavailable&&matchingSeatTypes ? pricing.value : undefined;
-  const eligibleVouchers = pricing?.selectionKey===selectionKey ? pricing.value.vouchers ?? [] : [];
-  useEffect(()=>{if(outboundSeats.length!==quantity||(returnTripId&&returnSeats.length!==quantity))return;const controller=new AbortController();
-    fetch('/api/bookings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'quote',quantity,trip:outboundId,seats:outboundSeats,...(returnTripId?{returnTrip:returnTripId,returnSeats}:{}),voucher:appliedVoucher}),signal:controller.signal})
-      .then(async r=>{if(r.status===401){router.replace('/login?next='+encodeURIComponent(bookingPath));return;}const value=await readJson<NonNullable<typeof pricing>['value']&{message?:string}>(r,'Không thể tính giá vé.');if(!r.ok)throw Error(value.message??'Không thể tính giá vé.');if(!controller.signal.aborted){setPricing({key:seatKey,selectionKey,value});setPricingError('');}})
-      .catch(e=>{if(!controller.signal.aborted)setPricingError(e.message)});return()=>controller.abort();
+
+  // Có ghế đã chọn vừa bị người khác đặt.
+  let selectionUnavailable=false;
+  for (const seat of outboundSeats) {
+    if (isSeatTaken(data.occupied,outboundId,seat)) selectionUnavailable=true;
+  }
+  for (const seat of returnSeats) {
+    if (isSeatTaken(data.occupied,returnTripId,seat)) selectionUnavailable=true;
+  }
+
+  // Chỉ dùng giá khi nó khớp lựa chọn hiện tại và sơ đồ ghế đang ổn.
+  let price: PriceQuote | undefined = undefined;
+  if (pricing?.key===seatKey&&!seatRefreshing&&!seatLoadFailed&&!selectionUnavailable&&matchingSeatTypes) {
+    price = pricing.value;
+  }
+  let eligibleVouchers: BookingVoucher[] = [];
+  if (pricing?.selectionKey===selectionKey) {
+    eligibleVouchers = pricing.value.vouchers ?? [];
+  }
+
+  // Ghế đã chọn của cả hai lượt (gửi lên server).
+  function selectionPayload() {
+    if (returnTripId) {
+      return {quantity,trip:outboundId,seats:outboundSeats,returnTrip:returnTripId,returnSeats};
+    }
+    return {quantity,trip:outboundId,seats:outboundSeats};
+  }
+
+  // Chọn đủ ghế thì hỏi server giá vé (kèm mã giảm giá đang áp dụng).
+  useEffect(()=>{
+    if(outboundSeats.length!==quantity||(returnTripId&&returnSeats.length!==quantity))return;
+    const controller=new AbortController();
+    let selection:object={quantity,trip:outboundId,seats:outboundSeats};
+    if(returnTripId){
+      selection={...selection,returnTrip:returnTripId,returnSeats};
+    }
+    fetch('/api/bookings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'quote',...selection,voucher:appliedVoucher}),signal:controller.signal})
+      .then(async r=>{
+        if(r.status===401){
+          router.replace('/login?next='+encodeURIComponent(bookingPath));
+          return;
+        }
+        const value=await readJson<PriceQuoteResponse>(r,'Không thể tính giá vé.');
+        if(!r.ok)throw Error(value.message??'Không thể tính giá vé.');
+        if(!controller.signal.aborted){
+          setPricing({key:seatKey,selectionKey,value});
+          setPricingError('');
+        }
+      })
+      .catch(e=>{
+        if(!controller.signal.aborted)setPricingError(e.message);
+      });
+    return()=>controller.abort();
   },[quantity,seatKey,selectionKey,outboundSeats,returnSeats,outboundId,returnTripId,bookingPath,appliedVoucher,data.occupied,router]);
+
+  // Tải lại sơ đồ ghế.
   async function reloadSeats(){
     if(seatRefreshPending.current)return;
-    seatRefreshPending.current=true;setSeatRefreshing(true);
-    try{await refresh();}finally{seatRefreshPending.current=false;setSeatRefreshing(false);}
+    seatRefreshPending.current=true;
+    setSeatRefreshing(true);
+    try{
+      await refresh();
+    }finally{
+      seatRefreshPending.current=false;
+      setSeatRefreshing(false);
+    }
   }
-  const handleToggleSeat = (seat: SeatItem,leg:'outbound'|'return') => {
-    const selectedSeats=leg==='return'?returnSeats:outboundSeats;
-    const setSelectedSeats=leg==='return'?setReturnSeats:setOutboundSeats;
-    if (saving||seatRefreshPending.current||seatLoadFailed||(leg==='return'&&outboundSeats.length!==quantity)||(seat.status === "sold"&&!selectedSeats.includes(seat.code))) return;
+
+  // Bấm vào một ghế: chọn hoặc bỏ chọn.
+  function handleToggleSeat(seat: SeatItem,leg:Leg) {
+    let selectedSeats=outboundSeats;
+    let setSelectedSeats=setOutboundSeats;
+    if(leg==='return'){
+      selectedSeats=returnSeats;
+      setSelectedSeats=setReturnSeats;
+    }
+    const isSelected=selectedSeats.includes(seat.code);
+    // Không cho bấm khi: đang đặt/tải ghế, lỗi sơ đồ, chưa chọn đủ lượt đi (khi chọn lượt về), hoặc ghế đã bán.
+    if (saving||seatRefreshPending.current||seatLoadFailed||(leg==='return'&&outboundSeats.length!==quantity)||(seat.status === "sold"&&!isSelected)) return;
     setSeatWarning("");
     setFormError("");
     setPricingError("");
-    if (selectedSeats.includes(seat.code) || selectedSeats.length < 5) setAppliedVoucher('');
+    if (isSelected || selectedSeats.length < 5) setAppliedVoucher('');
 
-    if(selectedSeats.includes(seat.code)){
+    // Bỏ chọn. Khứ hồi: bỏ luôn ghế lượt về ở cùng vị trí.
+    if(isSelected){
       const index=selectedSeats.indexOf(seat.code);
       setSelectedSeats(prev=>prev.filter(code=>code!==seat.code));
       if(leg==='outbound'&&returnTripId)setReturnSeats(prev=>prev.filter((_,position)=>position!==index));
       return;
     }
     const limit=quantity;
-    if(selectedSeats.length>=limit){setSeatWarning(`Bạn đã chọn ${quantity} vé. Vui lòng chọn đúng ${quantity} ghế${returnTripId?' cho mỗi chiều':''}.`);return;}
+    if(selectedSeats.length>=limit){
+      setSeatWarning(`Bạn đã chọn ${quantity} vé. Vui lòng chọn đúng ${quantity} ghế${returnTripId?' cho mỗi chiều':''}.`);
+      return;
+    }
+    // Khứ hồi: số ghế lượt đi không được vượt số ghế trống của chuyến về.
     if(leg==='outbound'&&returnTripId&&returnVehicle){
-      const free=seatCodesByFloor(Number(returnVehicle.capacity),Number(returnVehicle.floors)).flat().filter(code=>!data.occupied.some(item=>item.trip===returnTripId&&item.seat===code)).length;
-      if(outboundSeats.length>=free){setSeatWarning(`Chuyến về chỉ còn ${free} ghế. Vui lòng chọn chuyến về khác hoặc giảm số ghế lượt đi.`);return;}
+      const free=countFreeSeats(data.occupied,returnTripId,returnVehicle);
+      if(outboundSeats.length>=free){
+        setSeatWarning(`Chuyến về chỉ còn ${free} ghế. Vui lòng chọn chuyến về khác hoặc giảm số ghế lượt đi.`);
+        return;
+      }
     }
     setSelectedSeats(prev=>[...prev,seat.code]);
-  };
+  }
 
   const totalPrice = price?.base ?? 0;
   const paymentFee = price?.fee ?? 0;
   const grandTotal = price?.total ?? 0;
 
-  const handleConfirmBooking = async (e: React.FormEvent) => {
+  // Kiểm tra form rồi đặt vé.
+  async function handleConfirmBooking(e: React.FormEvent) {
     e.preventDefault();
     if(pending.current)return;
     setFormError("");
@@ -165,6 +409,7 @@ function SeatBookingContent() {
       setFormError(`Vui lòng chọn đủ ${quantity} ghế${returnTripId?' cho mỗi chiều':''} theo số vé đã chọn.`);
       return;
     }
+    // Chuẩn hóa: bỏ khoảng trắng thừa trong tên, email viết thường.
     const bookingContact = { name: fullName.trim().replace(/\s+/g, ' '), phone: phone.trim(), email: email.trim().toLowerCase() };
     if (!bookingContact.name) {
       setFormError("Vui lòng nhập họ và tên người đi.");
@@ -187,26 +432,88 @@ function SeatBookingContent() {
       return;
     }
 
-    if(!price){setFormError('Vui lòng đợi tính giá vé.');return;}
-    await submitBooking({ action: 'book', ...bookingSelection, voucher: appliedVoucher, expectedTotal: price.total, contact: bookingContact });
-  };
+    if(!price){
+      setFormError('Vui lòng đợi tính giá vé.');
+      return;
+    }
+    await submitBooking({ action: 'book', ...selectionPayload(), voucher: appliedVoucher, expectedTotal: price.total, contact: bookingContact });
+  }
 
-  const submitBooking = async (booking: BookingRequest, acknowledgedTickets?: string[]) => {
+  // Gửi yêu cầu đặt vé. acknowledgedTickets = các vé cùng ngày khách đã xác nhận vẫn muốn đặt thêm.
+  async function submitBooking(booking: BookingRequest, acknowledgedTickets?: string[]) {
     if (pending.current) return;
-    pending.current=true;setSaving(true);setFormError('');
+    pending.current=true;
+    setSaving(true);
+    setFormError('');
     try {
       const response=await fetch('/api/bookings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ ...booking, acknowledgedTickets })});
-      if(response.status===401){router.push('/login?next='+encodeURIComponent(bookingPath));return;}
-      const result=await readJson<{message?:string;code?:string;conflicts?:SameDayBooking[];tickets:{id:string}[]}>(response,'Không thể đặt vé.');
-      if(response.status===409 && result.code==='SAME_DAY_BOOKING' && result.conflicts?.length){setSameDayWarning({conflicts:result.conflicts,booking});return;}
+      if(response.status===401){
+        router.push('/login?next='+encodeURIComponent(bookingPath));
+        return;
+      }
+      const result=await readJson<BookingResponse>(response,'Không thể đặt vé.');
+      // Đã có vé cùng ngày: hiện hộp thoại hỏi lại.
+      if(response.status===409 && result.code==='SAME_DAY_BOOKING' && result.conflicts?.length){
+        setSameDayWarning({conflicts:result.conflicts,booking});
+        return;
+      }
       if(!response.ok)throw Error(result.message??'Không thể đặt vé.');
       setSameDayWarning(null);
+      // Sang trang thanh toán với các vé vừa tạo.
       router.push('/thanh-toan?tickets='+result.tickets.map(t=>encodeURIComponent(t.id)).join(','));
-    }catch(e){setSameDayWarning(null);setFormError(e instanceof Error?e.message:'Không thể đặt vé.');await refresh();}
-    finally{pending.current=false;setSaving(false);}
-  };
+    }catch(e){
+      setSameDayWarning(null);
+      setFormError(e instanceof Error?e.message:'Không thể đặt vé.');
+      await refresh();
+    }finally{
+      pending.current=false;
+      setSaving(false);
+    }
+  }
 
-  const renderSeatButton = (seat: SeatItem,item:typeof seatLegs[number]) => {
+  // Đổi số vé: cập nhật tham số count trên URL (trang tự tải lại theo số vé mới).
+  function changeQuantity(value: string) {
+    const params=new URLSearchParams(searchParams.toString());
+    params.set('count',value);
+    router.replace('/dat-ve?'+params.toString(),{scroll:false});
+  }
+
+  // Bấm chọn/bỏ chọn một mã giảm giá.
+  function toggleVoucher(code: string) {
+    setAppliedVoucher(appliedVoucher===code ? '' : code);
+    setPricingError('');
+    setFormError('');
+  }
+
+  function openBusInfo(leg: Leg) {
+    setActiveLeg(leg);
+    setActiveModal("busInfo");
+  }
+
+  function openTerms() {
+    setActiveModal("terms");
+  }
+
+  function closeModal() {
+    setActiveModal(null);
+  }
+
+  function goBack() {
+    router.back();
+  }
+
+  function continueSameDayBooking() {
+    if (!sameDayWarning) return;
+    // Gom mã các vé cùng ngày mà khách đã xem.
+    const acknowledged: string[] = [];
+    for (const conflict of sameDayWarning.conflicts) {
+      acknowledged.push(...conflict.tickets);
+    }
+    void submitBooking(sameDayWarning.booking, acknowledged);
+  }
+
+  // Nút của một ghế trên sơ đồ.
+  function renderSeatButton(seat: SeatItem,item:SeatLeg) {
     const selectedSeats=item.seats;
     const unitPrice=Number(item.journey?.base??0)+Number(item.journey?.fee??0);
     const isSelected = selectedSeats.includes(seat.code);
@@ -216,6 +523,13 @@ function SeatBookingContent() {
     if (isSold) stateClass = styles.seatSold;
     else if (isSelected) stateClass = styles.seatSelected;
 
+    let title = `Ghế ${seat.code} - Còn trống (${unitPrice.toLocaleString("vi-VN")}đ)`;
+    if (isSold) {
+      title = `Ghế ${seat.code} - Đã đặt${isSelected?' - Bấm để bỏ chọn':''}`;
+    } else if (isSelected) {
+      title = `Ghế ${seat.code} - Đang chọn`;
+    }
+
     return (
       <button
         key={seat.code}
@@ -224,13 +538,7 @@ function SeatBookingContent() {
         onClick={() => handleToggleSeat(seat,item.leg)}
         style={{ gridRow: seat.row, gridColumn: seat.col }}
         className={`${styles.seatItem} ${stateClass}`}
-        title={
-          isSold
-            ? `Ghế ${seat.code} - Đã đặt${isSelected?' - Bấm để bỏ chọn':''}`
-            : isSelected
-            ? `Ghế ${seat.code} - Đang chọn`
-            : `Ghế ${seat.code} - Còn trống (${unitPrice.toLocaleString("vi-VN")}đ)`
-        }
+        title={title}
       >
         <span className={styles.seatArmLeft} />
         <span className={styles.seatBody}>
@@ -240,7 +548,32 @@ function SeatBookingContent() {
         <span className={styles.seatArmRight} />
       </button>
     );
-  };
+  }
+
+  // Khung mã giảm giá: chưa chọn ghế / danh sách mã / không có mã phù hợp.
+  let voucherContent: React.ReactNode;
+  if (!outboundSeats.length) {
+    voucherContent = <p>Chọn ghế để xem các mã giảm giá phù hợp.</p>;
+  } else if (eligibleVouchers.length) {
+    voucherContent = <>
+                      <p>Chọn một mã để áp dụng cho các vé đã chọn.</p>
+                      <div className={styles.voucherList}>{eligibleVouchers.map(voucher => <label key={voucher.code} className={styles.voucherOption} data-selected={appliedVoucher===voucher.code}>
+                        <input type="checkbox" checked={appliedVoucher===voucher.code} onChange={() => toggleVoucher(voucher.code)} />
+                        <span><strong>{voucher.code}</strong><b>Tiết kiệm {voucher.discount.toLocaleString('vi-VN')}đ</b>
+                          <small>{voucher.kind==='Phần trăm' ? `Giảm ${voucher.value}%` : `Giảm ${voucher.value.toLocaleString('vi-VN')}đ mỗi vé`}{voucher.minimum>0 && ` · Vé từ ${voucher.minimum.toLocaleString('vi-VN')}đ`}</small>
+                          {voucher.terms && <small>{voucher.terms}</small>}
+                        </span>
+                      </label>)}</div>
+                    </>;
+  } else {
+    voucherContent = <p role="status">{price || pricingError ? 'Chưa có mã giảm giá phù hợp với các ghế đã chọn.' : 'Đang tìm mã giảm giá phù hợp…'}</p>;
+  }
+
+  // Các lựa chọn số vé: 1..số ghế còn trống.
+  const quantityOptions: number[] = [];
+  for (let count = 1; count <= availableQuantity; count++) {
+    quantityOptions.push(count);
+  }
 
   const seatMapPanel=(
     <div className={returnTripId?styles.roundTripSeatMaps:styles.seatMaps}>
@@ -249,7 +582,7 @@ function SeatBookingContent() {
                 <h2 className={styles.cardTitle}>Chọn ghế{returnTripId?` ${item.label.toLowerCase()}`:''}</h2>
                 <button
                   type="button"
-                  onClick={() => {setActiveLeg(item.leg);setActiveModal("busInfo");}}
+                  onClick={() => openBusInfo(item.leg)}
                   className={styles.textLinkBlue}
                 >
                   Thông tin xe
@@ -315,7 +648,7 @@ function SeatBookingContent() {
         <div className={styles.routeBannerBar}>
           <button
             type="button"
-            onClick={() => router.back()}
+            onClick={goBack}
             className={styles.backBtn}
           >
             ← Quay lại
@@ -339,9 +672,9 @@ function SeatBookingContent() {
       <main className={styles.mainContainer}>
         <div className={styles.quantityControl}>
           <label htmlFor="booking-ticket-count">Số vé</label>
-          <select id="booking-ticket-count" value={quantity<=availableQuantity?quantity:0} disabled={saving||seatRefreshing||availableQuantity===0} onChange={event=>{const params=new URLSearchParams(searchParams.toString());params.set('count',event.target.value);router.replace('/dat-ve?'+params.toString(),{scroll:false});}}>
+          <select id="booking-ticket-count" value={quantity<=availableQuantity?quantity:0} disabled={saving||seatRefreshing||availableQuantity===0} onChange={event=>changeQuantity(event.target.value)}>
             {quantity>availableQuantity&&<option value={0}>{availableQuantity?'Chọn lại số vé':'Hết ghế trống'}</option>}
-            {Array.from({length:availableQuantity},(_,index)=>index+1).map(count=><option key={count} value={count}>{count}</option>)}
+            {quantityOptions.map(count=><option key={count} value={count}>{count}</option>)}
           </select>
           <span>Còn {availableQuantity} ghế trống{returnTripId?' cho mỗi chiều':''}</span>
         </div>
@@ -361,7 +694,7 @@ function SeatBookingContent() {
                 <h2 className={styles.cardTitle}>Thông tin khách hàng</h2>
                 <button
                   type="button"
-                  onClick={() => setActiveModal("terms")}
+                  onClick={openTerms}
                   className={styles.termsHighlightLink}
                 >
                   ĐIỀU KHOẢN &amp; LƯU Ý
@@ -444,17 +777,7 @@ function SeatBookingContent() {
 
                 <fieldset className={styles.vouchers} disabled={saving}>
                   <legend>Mã giảm giá</legend>
-                  {!outboundSeats.length ? <p>Chọn ghế để xem các mã giảm giá phù hợp.</p>
-                    : eligibleVouchers.length ? <>
-                      <p>Chọn một mã để áp dụng cho các vé đã chọn.</p>
-                      <div className={styles.voucherList}>{eligibleVouchers.map(voucher => <label key={voucher.code} className={styles.voucherOption} data-selected={appliedVoucher===voucher.code}>
-                        <input type="checkbox" checked={appliedVoucher===voucher.code} onChange={() => { setAppliedVoucher(appliedVoucher===voucher.code ? '' : voucher.code); setPricingError(''); setFormError(''); }} />
-                        <span><strong>{voucher.code}</strong><b>Tiết kiệm {voucher.discount.toLocaleString('vi-VN')}đ</b>
-                          <small>{voucher.kind==='Phần trăm' ? `Giảm ${voucher.value}%` : `Giảm ${voucher.value.toLocaleString('vi-VN')}đ mỗi vé`}{voucher.minimum>0 && ` · Vé từ ${voucher.minimum.toLocaleString('vi-VN')}đ`}</small>
-                          {voucher.terms && <small>{voucher.terms}</small>}
-                        </span>
-                      </label>)}</div>
-                    </> : <p role="status">{price || pricingError ? 'Chưa có mã giảm giá phù hợp với các ghế đã chọn.' : 'Đang tìm mã giảm giá phù hợp…'}</p>}
+                  {voucherContent}
                 </fieldset>
 
                 <label className={styles.termsCheckboxRow}>
@@ -468,7 +791,7 @@ function SeatBookingContent() {
                     Chấp nhận{" "}
                     <button
                       type="button"
-                      onClick={() => setActiveModal("terms")}
+                      onClick={openTerms}
                       className={styles.inlineTermsBtn}
                     >
                       điều khoản đặt vé
@@ -551,13 +874,13 @@ function SeatBookingContent() {
 
       {sameDayWarning && <SameDayBookingDialog conflicts={sameDayWarning.conflicts} busy={saving}
         onBack={() => setSameDayWarning(null)}
-        onContinue={() => void submitBooking(sameDayWarning.booking, sameDayWarning.conflicts.flatMap(conflict => conflict.tickets))} />}
+        onContinue={continueSameDayBooking} />}
 
       {/* MODAL THÔNG TIN XE / ĐIỀU KHOẢN */}
       {activeModal && (
         <div
           className={styles.modalBackdrop}
-          onClick={() => setActiveModal(null)}
+          onClick={closeModal}
         >
           <div
             className={styles.modalCard}
@@ -587,7 +910,7 @@ function SeatBookingContent() {
                 </ul>
                 <button
                   type="button"
-                  onClick={() => setActiveModal(null)}
+                  onClick={closeModal}
                   className={styles.modalCloseBtn}
                 >
                   Đóng
@@ -617,7 +940,7 @@ function SeatBookingContent() {
                 </ul>
                 <button
                   type="button"
-                  onClick={() => setActiveModal(null)}
+                  onClick={closeModal}
                   className={styles.modalCloseBtn}
                 >
                   Đã hiểu
@@ -631,6 +954,7 @@ function SeatBookingContent() {
   );
 }
 
+// Đổi key khi chuyến/số vé trên URL đổi để trang chọn ghế bắt đầu lại từ đầu.
 function SeatBookingRoute(){
   const params=useSearchParams();
   return <SeatBookingContent key={JSON.stringify([params.get('tripId'),params.get('returnTripId'),params.get('count')])}/>;
