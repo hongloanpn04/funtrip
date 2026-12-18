@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useRef, useState } from "react";
+import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { InlineForm, Modal, Pagination, usePagination } from '../_components/ui';
 import type { Data, Row, TabKey } from '../_lib/operations';
 import { tripSections } from '../_lib/trip-navigation';
@@ -11,49 +11,164 @@ import CityCombobox from '../_components/CityCombobox';
 import DateTime24 from '../_components/DateTime24';
 import { duplicateRouteMessage, routeDirectionKey } from '@/lib/fare-routes';
 
-const endpoints: Record<TabKey, string> = {
+/* ---------- Kiểu dữ liệu ---------- */
+
+// Dữ liệu trong form, theo tên ô (ví dụ { id: 'CX001', route: 'T001' }).
+interface FormValues {
+  [key: string]: string;
+}
+
+// Đường dẫn API của từng nhóm dữ liệu.
+interface Endpoints {
+  routes: string;
+  trips: string;
+  drivers: string;
+  vehicles: string;
+}
+
+const endpoints: Endpoints = {
   routes: '/api/tuyen_duong', drivers: '/api/tai_xe', vehicles: '/api/phuong_tien', trips: '/api/chuyen_xe',
 };
-type Option = { value: string; label: string };
-type Field = {
+
+// Một lựa chọn trong ô chọn.
+interface Option {
+  value: string;
+  label: string;
+}
+
+// Một ô nhập trong form thêm/sửa.
+interface Field {
   key: string;
   label: string;
   type?: "text" | "number" | "select" | "datetime-local" | "city";
   placeholder?: string;
-  options?: (form: Record<string, string>, data: Data) => Option[];
-};
-type Column = { key: string; label: string; align?: 'center'; render?: (row: Row, data: Data) => string };
-type TabConfig = {
-  title: string; description: string;
-  columns: Column[]; fields: Field[];
-};
+  options?: (form: FormValues, data: Data) => Option[]; // danh sách lựa chọn (tính theo dữ liệu hiện có)
+}
+
+// Một cột trong bảng danh sách.
+interface Column {
+  key: string;
+  label: string;
+  align?: 'center';
+  render?: (row: Row, data: Data) => string; // cách hiển thị riêng (nếu có)
+}
+
+// Cấu hình của một tab: tiêu đề, cột bảng và ô nhập.
+interface TabConfig {
+  title: string;
+  description: string;
+  columns: Column[];
+  fields: Field[];
+}
+
+interface TabConfigs {
+  routes: TabConfig;
+  trips: TabConfig;
+  drivers: TabConfig;
+  vehicles: TabConfig;
+}
+
+// Thông báo trên danh sách (ok = thành công, ngược lại là lỗi).
+interface Notice {
+  ok: boolean;
+  text: string;
+}
 
 /* ---------- Hằng số & tiện ích ---------- */
 const VEHICLE_TYPES = ["Limousine", "Giường nằm", "Ghế ngồi"];
-const opt = (list: string[]): Option[] => list.map((v) => ({ value: v, label: v }));
-const pad = (n: number) => String(n).padStart(2, "0");
-const fmt = (s?: string) => {
+
+// Biến danh sách chữ thành danh sách lựa chọn (giá trị = chữ hiển thị).
+function opt(list: string[]): Option[] {
+  const options: Option[] = [];
+  for (const v of list) {
+    options.push({ value: v, label: v });
+  }
+  return options;
+}
+
+// Thêm số 0 phía trước cho đủ 2 chữ số.
+function pad(n: number) {
+  return String(n).padStart(2, "0");
+}
+
+// Định dạng ngày giờ 'DD/MM/YYYY HH:mm' (không có thì '—', không đọc được thì giữ nguyên).
+function fmt(s?: string) {
   if (!s) return "—";
   const d = new Date(s);
   if (isNaN(d.getTime())) return s;
   return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
-};
-const time = (s: string) => new Date(s).getTime();
-const find = (data: Data, tab: TabKey, id: string) => data[tab].find((r) => r.id === id);
-function estimatedArrival(form: Record<string, string>, data: Data) {
+}
+
+// Đổi chuỗi ngày giờ thành số mili giây (để so sánh).
+function time(s: string) {
+  return new Date(s).getTime();
+}
+
+// Tìm một dòng theo mã trong một nhóm dữ liệu.
+function find(data: Data, tab: TabKey, id: string) {
+  return data[tab].find((r) => r.id === id);
+}
+
+// Giờ đến dự kiến = giờ xuất bến + thời gian dự kiến của tuyến (phút). Thiếu dữ liệu thì trả về ''.
+function estimatedArrival(form: FormValues, data: Data) {
   const duration = Number(find(data, 'routes', form.route)?.duration);
   // Calculate with the entered wall-clock date, independent of browser timezone.
   const departure = form.depart ? Date.parse(`${form.depart}:00Z`) : NaN;
   if (!Number.isFinite(departure) || !Number.isFinite(duration) || duration <= 0) return '';
   return new Date(departure + duration * 60_000).toISOString().slice(0, 16);
 }
-const labelOf = (data: Data, tab: TabKey, id: string, key: string) => find(data, tab, id)?.[key] ?? id ?? "—";
-const isUsable = (s = "") => ["Đang hoạt động", "Sẵn sàng", "Đang sử dụng", "Đã lên lịch"].includes(s);
-const statusClass = (s = "") =>
-  s.includes("chạy") ? "running" : isUsable(s) ? "active" : /(bảo trì|tạm|ngưng|hủy)/i.test(s) ? "warn" : "";
+
+// Chữ hiển thị của một dòng liên quan (ví dụ tên tuyến theo mã tuyến); không tìm thấy thì hiện mã.
+function labelOf(data: Data, tab: TabKey, id: string, key: string) {
+  return find(data, tab, id)?.[key] ?? id ?? "—";
+}
+
+// Trạng thái đang dùng được (tuyến hoạt động, xe sẵn sàng, tài xế đang làm, chuyến đã lên lịch).
+function isUsable(s = "") {
+  return ["Đang hoạt động", "Sẵn sàng", "Đang sử dụng", "Đã lên lịch"].includes(s);
+}
+
+// Màu nhãn trạng thái: đang chạy / dùng được / cảnh báo (bảo trì, tạm nghỉ, ngưng, hủy).
+function statusClass(s = "") {
+  if (s.includes("chạy")) {
+    return "running";
+  }
+  if (isUsable(s)) {
+    return "active";
+  }
+  // Không phân biệt hoa thường.
+  if (/(bảo trì|tạm|ngưng|hủy)/i.test(s)) {
+    return "warn";
+  }
+  return "";
+}
+
+// Tên tuyến tự sinh từ điểm đi và điểm đến, ví dụ 'Bến xe A - Bến xe B'.
+function generatedName(fields: FormValues) {
+  if (fields.from?.trim() && fields.to?.trim()) {
+    return `${fields.from.trim()} - ${fields.to.trim()}`;
+  }
+  return '';
+}
+
+// Tuyến chiều ngược lại đã có (để gợi ý khoảng cách và thời gian).
+function reverseOf(fields: FormValues, data: Data) {
+  if (fields.from?.trim() && fields.to?.trim()) {
+    return data.routes.find(route => routeDirectionKey(route.from, route.to) === routeDirectionKey(fields.to, fields.from));
+  }
+  return undefined;
+}
+
+// Giá trị gợi ý của một ô lấy từ tuyến khác (thời gian đổi từ phút sang giờ).
+function suggestedValue(route: Row, field: string) {
+  if (field === 'duration') {
+    return String(Number(route.duration) / 60);
+  }
+  return route.distance;
+}
 
 /* ---------- Cấu hình các đối tượng quản lý ---------- */
-const tabs: Record<TabKey, TabConfig> = {
+const tabs: TabConfigs = {
   routes: {
     title: "Quản lý tuyến đường",
     description: "Quản lý điểm đi, điểm đến và thông tin tuyến đường.",
@@ -129,20 +244,30 @@ const tabs: Record<TabKey, TabConfig> = {
 };
 
 /* ---------- Kiểm tra dữ liệu (thêm mới / chỉnh sửa) ---------- */
-function validate(tab: TabKey, form: Record<string, string>, editingId: string | null, data: Data, fields: Field[]): string[] {
+function validate(tab: TabKey, form: FormValues, editingId: string | null, data: Data, fields: Field[]): string[] {
   const errs: string[] = [];
-  const v = (k: string) => (form[k] ?? "").trim();
+  // Giá trị đã bỏ khoảng trắng hai đầu của một ô.
+  function v(k: string) {
+    return (form[k] ?? "").trim();
+  }
 
   // Thông tin bắt buộc
-  const missing = fields.filter((f) => !v(f.key)).map((f) => f.label);
+  const missing: string[] = [];
+  for (const f of fields) {
+    if (!v(f.key)) {
+      missing.push(f.label);
+    }
+  }
   if (missing.length) errs.push(`Vui lòng nhập: ${missing.join(", ")}.`);
 
   // Mã không trùng lặp
   if (v("id") && data[tab].some((r) => r.id.toLowerCase() === v("id").toLowerCase() && r.id !== editingId))
     errs.push("Mã đã tồn tại, vui lòng chọn mã khác.");
 
-  const hasScheduled = (key: "vehicle" | "driver", id: string) =>
-    data.trips.some((t) => t[key] === id && t.status === "Đã lên lịch");
+  // Xe/tài xế đang được phân công một chuyến chưa chạy.
+  function hasScheduled(key: "vehicle" | "driver", id: string) {
+    return data.trips.some((t) => t[key] === id && t.status === "Đã lên lịch");
+  }
 
   if (tab === "routes") {
     if (v("from") && v("to") && v("from").toLowerCase() === v("to").toLowerCase()) errs.push("Điểm đi và điểm đến không được trùng nhau.");
@@ -172,16 +297,20 @@ function validate(tab: TabKey, form: Record<string, string>, editingId: string |
   }
 
   if (tab === "trips" && v("depart") && v("arrive")) {
-    const dep = time(v("depart")), arr = time(v("arrive"));
+    const dep = time(v("depart"));
+    const arr = time(v("arrive"));
     const old = editingId ? find(data, "trips", editingId) : undefined;
     if (dep < Date.now() && old?.depart !== v("depart")) errs.push("Ngày giờ xuất bến không được ở quá khứ.");
     if (arr < Date.now() && old?.arrive !== v("arrive")) errs.push("Ngày giờ đến dự kiến không được ở quá khứ.");
     if (arr <= dep) errs.push("Ngày giờ đến phải sau ngày giờ xuất bến.");
     else {
       // Xe và tài xế không bị trùng lịch phân công trong khoảng thời gian của chuyến
-      const overlap = (key: "vehicle" | "driver") =>
-        data.trips.find((t) => t.id !== editingId && t[key] === v(key) && t.status !== "Đã hủy" && t.status !== "Hoàn thành" && time(t.depart) < arr && time(t.arrive) > dep);
-      const vOver = overlap("vehicle"), dOver = overlap("driver");
+      // Chuyến khác (chưa hủy/chưa hoàn thành) dùng cùng xe hoặc tài xế và có thời gian chồng lên.
+      function overlap(key: "vehicle" | "driver") {
+        return data.trips.find((t) => t.id !== editingId && t[key] === v(key) && t.status !== "Đã hủy" && t.status !== "Hoàn thành" && time(t.depart) < arr && time(t.arrive) > dep);
+      }
+      const vOver = overlap("vehicle");
+      const dOver = overlap("driver");
       if (vOver) errs.push(`Xe đã được phân công chuyến ${vOver.id} (${fmt(vOver.depart)} – ${fmt(vOver.arrive)}).`);
       if (dOver) errs.push(`Tài xế đã được phân công chuyến ${dOver.id} (${fmt(dOver.depart)} – ${fmt(dOver.arrive)}).`);
     }
@@ -197,47 +326,103 @@ export default function TripsAdminPage({ activeTab }: { activeTab: TabKey }) {
   const [search, setSearch] = useState("");
   const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [form, setForm] = useState<Record<string, string>>({});
+  const [form, setForm] = useState<FormValues>({});
   const [errors, setErrors] = useState<string[]>([]);
-  const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
+  const [notice, setNotice] = useState<Notice | null>(null);
 
   const [saving, setSaving] = useState(false);
 
   const config = tabs[activeTab];
-  const formFields = config.fields.filter(field => field.key !== 'id' || editingId);
+
+  // Ô "Mã" chỉ hiện khi sửa (thêm mới thì server tự sinh mã).
+  const formFields: Field[] = [];
+  for (const field of config.fields) {
+    if (field.key !== 'id' || editingId) {
+      formFields.push(field);
+    }
+  }
+  // activeTab luôn là một trong 4 mục của tripSections nên chắc chắn tìm thấy.
   const label = tripSections.find((section) => section.key === activeTab)!.label;
   const rows = data[activeTab];
-  const previousRoute = data.routes.find(route => route.id === editingId);
-  const duplicateRoutes = activeTab === 'routes' && modalOpen && form.from?.trim() && form.to?.trim()
-    && (!previousRoute || routeDirectionKey(previousRoute.from, previousRoute.to) !== routeDirectionKey(form.from, form.to))
-    ? data.routes.filter(route => route.id !== editingId && routeDirectionKey(route.from, route.to) === routeDirectionKey(form.from, form.to))
-    : [];
-  const filteredRows = (() => {
-    if (duplicateRoutes.length) return duplicateRoutes;
-    const kw = search.trim().toLocaleLowerCase("vi");
-    if (!kw) return rows;
-    return rows.filter((row) =>
-      config.columns.some((c) => (c.render ? c.render(row, data) : row[c.key] ?? "").toLocaleLowerCase("vi").includes(kw)),
-    );
-  })();
+
+  // Đang nhập tuyến: tìm các tuyến đã có cùng chiều điểm đi – điểm đến (để cảnh báo trùng).
+  const duplicateRoutes: Row[] = [];
+  if (activeTab === 'routes' && modalOpen && form.from?.trim() && form.to?.trim()) {
+    const previousRoute = data.routes.find(route => route.id === editingId);
+    const direction = routeDirectionKey(form.from, form.to);
+    // Khi sửa mà không đổi chiều tuyến thì không cần cảnh báo.
+    const directionChanged = !previousRoute || routeDirectionKey(previousRoute.from, previousRoute.to) !== direction;
+    if (directionChanged) {
+      for (const route of data.routes) {
+        if (route.id !== editingId && routeDirectionKey(route.from, route.to) === direction) {
+          duplicateRoutes.push(route);
+        }
+      }
+    }
+  }
+
+  // Chữ hiển thị của một ô trong bảng (dùng để tìm kiếm).
+  function cellText(row: Row, c: Column) {
+    if (c.render) {
+      return c.render(row, data);
+    }
+    return row[c.key] ?? "";
+  }
+
+  // Dòng hiển thị: nếu có tuyến trùng thì chỉ hiện các tuyến trùng; không thì lọc theo từ khóa trên mọi cột.
+  let filteredRows: Row[];
+  const kw = search.trim().toLocaleLowerCase("vi");
+  if (duplicateRoutes.length) {
+    filteredRows = duplicateRoutes;
+  } else if (!kw) {
+    filteredRows = rows;
+  } else {
+    filteredRows = [];
+    for (const row of rows) {
+      if (config.columns.some((c) => cellText(row, c).toLocaleLowerCase("vi").includes(kw))) {
+        filteredRows.push(row);
+      }
+    }
+  }
 
   const pagination = usePagination(filteredRows, activeTab + '|' + search + '|' + filteredRows.map(row => row.id).join('|'));
 
+  // Mở form thêm mới: ô chọn lấy sẵn lựa chọn đầu tiên, các ô khác để trống.
   function openAdd() {
     if (modalOpen && !editingId) return;
-    const initial: Record<string, string> = {};
+    const initial: FormValues = {};
     for (const field of config.fields) {
-      initial[field.key] = field.type === "select" ? field.options?.(initial, data)[0]?.value ?? "" : "";
+      if (field.type === "select") {
+        initial[field.key] = field.options?.(initial, data)[0]?.value ?? "";
+      } else {
+        initial[field.key] = "";
+      }
     }
-    setEditingId(null); setForm(initial); setErrors([]); setModalOpen(true);
+    setEditingId(null);
+    setForm(initial);
+    setErrors([]);
+    setModalOpen(true);
   }
+
+  // Mở form sửa. Tuyến lưu thời gian theo phút, form hiển thị theo giờ.
   function openEdit(row: Row) {
     setEditingId(row.id);
-    setForm({ ...row, ...(activeTab === 'routes' ? { duration: String(Number(row.duration) / 60) } : {}) });
-    setErrors([]); setModalOpen(true);
+    if (activeTab === 'routes') {
+      setForm({ ...row, duration: String(Number(row.duration) / 60) });
+    } else {
+      setForm({ ...row });
+    }
+    setErrors([]);
+    setModalOpen(true);
   }
-  function setField(key: string, value: string) {
+
+  // Cập nhật một ô trong form, kèm các giá trị tự điền:
+  // - Tuyến: tự sinh tên tuyến; gợi ý khoảng cách/thời gian từ tuyến chiều ngược lại (khi thêm mới).
+  // - Chuyến: tự tính giờ đến dự kiến khi đổi tuyến hoặc giờ xuất bến.
+  function setField(key: string, inputValue: string) {
+    let value = inputValue;
     if (activeTab === 'routes' && (key === 'from' || key === 'to')) setErrors([]);
+    // Số ghế: chỉ nhận số, làm tròn xuống và giới hạn 1..50.
     if (activeTab === 'vehicles' && key === 'capacity' && value !== '') {
       const seats = Number(value);
       if (!Number.isFinite(seats)) return;
@@ -246,24 +431,27 @@ export default function TripsAdminPage({ activeTab }: { activeTab: TabKey }) {
     setForm((prev) => {
       const next = { ...prev, [key]: value };
       if (activeTab === 'routes' && (key === 'from' || key === 'to')) {
-        const generatedName = (fields: Record<string, string>) =>
-          fields.from?.trim() && fields.to?.trim()
-            ? `${fields.from.trim()} - ${fields.to.trim()}`
-            : '';
+        // Chỉ tự đổi tên khi tên đang trống hoặc vẫn là tên tự sinh cũ (chưa bị sửa tay).
         if (!prev.name?.trim() || prev.name.trim() === generatedName(prev)) {
           next.name = generatedName(next);
         }
         if (!editingId) {
-          const reverseOf = (fields: Record<string, string>) => fields.from?.trim() && fields.to?.trim()
-            ? data.routes.find(route => routeDirectionKey(route.from, route.to) === routeDirectionKey(fields.to, fields.from)) : undefined;
-          const before = reverseOf(prev), reverse = reverseOf(next);
+          const before = reverseOf(prev, data);
+          const reverse = reverseOf(next, data);
           for (const field of ['distance', 'duration']) {
-            const suggested = (route: Row) => field === 'duration' ? String(Number(route.duration) / 60) : route.distance;
-            if (!prev[field]?.trim() || (before && prev[field] === suggested(before))) next[field] = reverse ? suggested(reverse) : '';
+            // Chỉ điền gợi ý khi ô đang trống hoặc vẫn là giá trị gợi ý cũ.
+            if (!prev[field]?.trim() || (before && prev[field] === suggestedValue(before, field))) {
+              if (reverse) {
+                next[field] = suggestedValue(reverse, field);
+              } else {
+                next[field] = '';
+              }
+            }
           }
         }
       }
       if (activeTab === 'trips' && (key === 'route' || key === 'depart')) {
+        // Chỉ tự tính khi giờ đến đang trống hoặc vẫn là giờ tự tính cũ.
         if (!prev.arrive || prev.arrive === estimatedArrival(prev, data)) {
           next.arrive = estimatedArrival(next, data);
         }
@@ -271,14 +459,29 @@ export default function TripsAdminPage({ activeTab }: { activeTab: TabKey }) {
       return next;
     });
   }
-  async function save(e: React.FormEvent<HTMLFormElement>) {
+
+  // Lưu form: kiểm tra dữ liệu, gửi lên server, tải lại danh sách.
+  // Lưu chuyến xong thì chuyển sang trang giá vé của tuyến + loại xe đó để kiểm tra giá.
+  async function save(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (pending.current) return;
     const problems = validate(activeTab, form, editingId, data, formFields);
-    if (problems.length) { setErrors(problems); return; }
-    const next = Object.fromEntries(formFields.map((f) => [f.key, (form[f.key] ?? '').trim()]));
+    if (problems.length) {
+      setErrors(problems);
+      return;
+    }
+    const next: FormValues = {};
+    for (const f of formFields) {
+      next[f.key] = (form[f.key] ?? '').trim();
+    }
     // The route API stores whole minutes; the form and table use hours.
     if (activeTab === 'routes') next.duration = String(Math.round(Number(next.duration) * 60));
+
+    // Chuyến: đổi giờ Việt Nam (+07:00) sang chuỗi ISO trước khi gửi.
+    let payload: FormValues = { ...next };
+    if (activeTab === 'trips') {
+      payload = { ...payload, depart: new Date(next.depart+':00+07:00').toISOString(), arrive: new Date(next.arrive+':00+07:00').toISOString() };
+    }
     pending.current = true;
     setSaving(true);
     setErrors([]);
@@ -286,12 +489,18 @@ export default function TripsAdminPage({ activeTab }: { activeTab: TabKey }) {
       const response = await fetch(endpoints[activeTab], {
         method: editingId ? 'PUT' : 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...next, ...(activeTab === 'trips' ? { depart: new Date(next.depart+':00+07:00').toISOString(), arrive: new Date(next.arrive+':00+07:00').toISOString() } : {}), originalId: editingId }),
+        body: JSON.stringify({ ...payload, originalId: editingId }),
       });
       const result = await response.json();
-      if (!response.ok) { setErrors([result.message ?? 'Không thể lưu dữ liệu.']); if (activeTab === 'routes' && response.status === 409) await refresh(); return; }
+      if (!response.ok) {
+        setErrors([result.message ?? 'Không thể lưu dữ liệu.']);
+        // Trùng tuyến (409): tải lại để thấy tuyến vừa được người khác thêm.
+        if (activeTab === 'routes' && response.status === 409) await refresh();
+        return;
+      }
       await refresh();
-      setSearch(''); setModalOpen(false);
+      setSearch('');
+      setModalOpen(false);
       setNotice(null);
       if (activeTab === 'trips') {
         const vehicleType = find(data, 'vehicles', next.vehicle)?.type ?? '';
@@ -300,33 +509,120 @@ export default function TripsAdminPage({ activeTab }: { activeTab: TabKey }) {
       }
     } catch {
       setErrors(['Không nhận được phản hồi. Hãy tải lại danh sách để kiểm tra trước khi thử lại.']);
-    } finally { pending.current = false; setSaving(false); }
+    } finally {
+      pending.current = false;
+      setSaving(false);
+    }
   }
+
+  // Xóa một bản ghi sau khi hỏi xác nhận (nêu rõ dữ liệu liên quan bị xóa theo).
   async function remove(row: Row) {
     if (pending.current) return;
-    const related = activeTab === 'routes'
-      ? 'Các chuyến xe và cấu hình giá cơ sở gắn với tuyến cũng sẽ bị xóa.'
-      : activeTab === 'drivers' || activeTab === 'vehicles'
-        ? 'Các chuyến xe gắn với bản ghi này cũng sẽ bị xóa.'
-        : 'Chuyến xe sẽ bị xóa.';
+    let related = 'Chuyến xe sẽ bị xóa.';
+    if (activeTab === 'routes') {
+      related = 'Các chuyến xe và cấu hình giá cơ sở gắn với tuyến cũng sẽ bị xóa.';
+    } else if (activeTab === 'drivers' || activeTab === 'vehicles') {
+      related = 'Các chuyến xe gắn với bản ghi này cũng sẽ bị xóa.';
+    }
     const confirmation = `Bạn có chắc muốn xóa ${row.id}?\n${related}\nChỉ được xóa khi các chuyến liên quan chưa có đơn đặt vé. Đơn đã hủy vẫn được giữ lịch sử.`;
     if (!window.confirm(confirmation)) return;
-    pending.current = true; setSaving(true);
+    pending.current = true;
+    setSaving(true);
     try {
       const response = await fetch(endpoints[activeTab] + '?id=' + encodeURIComponent(row.id), { method: 'DELETE' });
       const result = await response.json();
-      if (!response.ok) { setNotice({ ok: false, text: result.message ?? 'Không thể xóa dữ liệu.' }); return; }
+      if (!response.ok) {
+        setNotice({ ok: false, text: result.message ?? 'Không thể xóa dữ liệu.' });
+        return;
+      }
       await refresh();
       setNotice(null);
-    } catch { setNotice({ ok: false, text: 'Không nhận được phản hồi. Hãy tải lại danh sách để kiểm tra.' }); }
-    finally { pending.current = false; setSaving(false); }
+    } catch {
+      setNotice({ ok: false, text: 'Không nhận được phản hồi. Hãy tải lại danh sách để kiểm tra.' });
+    } finally {
+      pending.current = false;
+      setSaving(false);
+    }
   }
-  const cell = (row: Row, col: Column) => {
+
+  // Nội dung một ô trong bảng: mã in đậm, trạng thái có màu, còn lại theo cách hiển thị của cột.
+  function cell(row: Row, col: Column) {
     if (col.key === "id") return <strong className="ft-id">{row.id}</strong>;
     if (col.key === "status") return <span className={`ft-status ${statusClass(row.status)}`}><span />{row.status}</span>;
-    return col.render ? col.render(row, data) : row[col.key] ?? "—";
-  };
+    if (col.render) {
+      return col.render(row, data);
+    }
+    return row[col.key] ?? "—";
+  }
 
+  function closeEditorIfIdle() {
+    if (!saving) setModalOpen(false);
+  }
+
+  // Ô nhập của một trường: chọn ngày giờ / chọn bến xe / ô chọn / ô nhập chữ-số.
+  function renderFieldInput(f: Field): ReactNode {
+    if (f.type === "datetime-local") {
+      // "Ngày giờ đến" không được chọn ngày trước "Ngày giờ xuất bến".
+      let minDate: string | undefined = undefined;
+      if (f.key === 'arrive') {
+        minDate = form.depart?.slice(0, 10);
+      }
+      return <DateTime24 label={f.label} value={form[f.key] ?? ''} minDate={minDate} onChange={value => setField(f.key, value)} />;
+    }
+    if (f.type === "city") {
+      // Gợi ý thêm các địa điểm đã dùng ở các tuyến khác.
+      const existing: string[] = [];
+      for (const route of data.routes) {
+        existing.push(route.from, route.to);
+      }
+      return <CityCombobox label={f.label} value={form[f.key] ?? ''} existing={existing} onChange={value => setField(f.key, value)} />;
+    }
+    if (f.type === "select") {
+      const options = f.options?.(form, data);
+      // Khi sửa, giá trị đang lưu có thể không còn trong danh sách (ví dụ xe đang bảo trì): vẫn hiện để không mất.
+      const keepCurrent = editingId && form[f.key] && !options?.some(o => o.value === form[f.key]);
+      return (
+                        <select className="ex-select" value={form[f.key] ?? ""} onChange={(e) => setField(f.key, e.target.value)}>
+                          <option value="">— Chọn —</option>
+                          {keepCurrent && <option value={form[f.key]}>{form[f.key]}</option>}
+                          {options?.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                        </select>
+      );
+    }
+    const isCapacity = activeTab === 'vehicles' && f.key === 'capacity';
+    return (
+                        <input
+                          type={f.type ?? "text"}
+                          step={activeTab === 'routes' && f.key === 'duration' ? 'any' : undefined}
+                          min={isCapacity ? 1 : undefined}
+                          max={isCapacity ? 50 : undefined}
+                          inputMode={isCapacity ? 'numeric' : undefined}
+                          onKeyDown={event => {
+                            // Số ghế: không cho gõ dấu, dấu thập phân hay ký hiệu số mũ.
+                            if (isCapacity && ['-', '+', '.', ',', 'e', 'E'].includes(event.key)) event.preventDefault();
+                          }}
+                          value={form[f.key] ?? ""}
+                          placeholder={f.placeholder}
+                          disabled={f.key === "id" && Boolean(editingId)}
+                          onChange={(e) => setField(f.key, e.target.value)}
+                        />
+    );
+  }
+
+  // Số bản ghi đang khai thác (trạng thái dùng được).
+  let usableCount = 0;
+  for (const r of rows) {
+    if (isUsable(r.status)) {
+      usableCount += 1;
+    }
+  }
+
+  let submitText = editingId ? "Lưu thay đổi" : "Lưu";
+  if (saving) {
+    submitText = "Đang lưu...";
+  }
+
+  // Sửa hiện dạng hộp thoại; thêm mới hiện dạng form trong trang.
   const Editor = editingId ? Modal : InlineForm;
 
   return (
@@ -348,34 +644,13 @@ export default function TripsAdminPage({ activeTab }: { activeTab: TabKey }) {
         </nav>
 
         {modalOpen && (
-          <Editor title={`${editingId ? "Chỉnh sửa" : "Thêm mới"} ${label.toLocaleLowerCase("vi")}`} onClose={() => { if (!saving) setModalOpen(false); }}>
+          <Editor title={`${editingId ? "Chỉnh sửa" : "Thêm mới"} ${label.toLocaleLowerCase("vi")}`} onClose={closeEditorIfIdle}>
               <form onSubmit={save} noValidate>
                 <div className="ft-form-grid">
                   {formFields.map((f) => (
                     <label className="ft-form-field" key={f.key}>
                       <span>{f.label}<b> *</b></span>
-                      {f.type === "datetime-local" ? <DateTime24 label={f.label} value={form[f.key] ?? ''} minDate={f.key === 'arrive' ? form.depart?.slice(0, 10) : undefined} onChange={value => setField(f.key, value)} /> : f.type === "city" ? <CityCombobox label={f.label} value={form[f.key] ?? ''} existing={data.routes.flatMap(route => [route.from, route.to])} onChange={value => setField(f.key, value)} /> : f.type === "select" ? (
-                        <select className="ex-select" value={form[f.key] ?? ""} onChange={(e) => setField(f.key, e.target.value)}>
-                          <option value="">— Chọn —</option>
-                          {editingId && form[f.key] && !f.options?.(form, data).some(o => o.value === form[f.key]) && <option value={form[f.key]}>{form[f.key]}</option>}
-                          {f.options?.(form, data).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-                        </select>
-                      ) : (
-                        <input
-                          type={f.type ?? "text"}
-                          step={activeTab === 'routes' && f.key === 'duration' ? 'any' : undefined}
-                          min={activeTab === 'vehicles' && f.key === 'capacity' ? 1 : undefined}
-                          max={activeTab === 'vehicles' && f.key === 'capacity' ? 50 : undefined}
-                          inputMode={activeTab === 'vehicles' && f.key === 'capacity' ? 'numeric' : undefined}
-                          onKeyDown={event => {
-                            if (activeTab === 'vehicles' && f.key === 'capacity' && ['-', '+', '.', ',', 'e', 'E'].includes(event.key)) event.preventDefault();
-                          }}
-                          value={form[f.key] ?? ""}
-                          placeholder={f.placeholder}
-                          disabled={f.key === "id" && Boolean(editingId)}
-                          onChange={(e) => setField(f.key, e.target.value)}
-                        />
-                      )}
+                      {renderFieldInput(f)}
                     </label>
                   ))}
                 </div>
@@ -385,14 +660,14 @@ export default function TripsAdminPage({ activeTab }: { activeTab: TabKey }) {
                 {errors.length > 0 && <ul className="ex-errors" role="alert">{errors.map((m) => <li key={m}>{m}</li>)}</ul>}
                 <div className="ft-modal-actions">
                   <button type="button" className="ft-outline-button" disabled={saving} onClick={() => setModalOpen(false)}>Hủy</button>
-                  <button type="submit" className="ft-primary-button" disabled={saving || duplicateRoutes.length > 0}>{saving ? "Đang lưu..." : editingId ? "Lưu thay đổi" : "Lưu"}</button>
+                  <button type="submit" className="ft-primary-button" disabled={saving || duplicateRoutes.length > 0}>{submitText}</button>
                 </div>
               </form>
           </Editor>
         )}
         <section className="ft-summary-grid ft-trip-stats">
           <article className="ft-summary-card"><div className="ft-summary-icon mint">▦</div><div><span>Tổng số bản ghi</span><strong>{rows.length}</strong></div></article>
-          <article className="ft-summary-card"><div className="ft-summary-icon blue">✓</div><div><span>Đang khai thác</span><strong>{rows.filter((r) => isUsable(r.status)).length}</strong></div></article>
+          <article className="ft-summary-card"><div className="ft-summary-icon blue">✓</div><div><span>Đang khai thác</span><strong>{usableCount}</strong></div></article>
         </section>
 
         <section id="operation-list" className="ft-data-panel">
