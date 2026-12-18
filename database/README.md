@@ -15,6 +15,8 @@ Nếu chạy bằng pgAdmin: chạy `schema.sql` trước, rồi `seed.sql`. Dat
 6. Chạy npm run dev -- --webpack, vào /login, đăng nhập admin với mật khẩu đã đặt ở bước 4.
 7. Xóa BOOTSTRAP_ADMIN_PASSWORD khỏi .env.local sau khi tạo quản trị viên. Mật khẩu đã được băm trong database.
 
+Quên mật khẩu admin: đặt BOOTSTRAP_ADMIN_PASSWORD trong .env.local rồi chạy npm run db:reset-admin (đặt lại mật khẩu tài khoản admin, mở khóa, xóa phiên cũ và số lần đăng nhập sai), sau đó xóa biến này.
+
 Với database đã có: npm run db:setup chỉ thêm cấu trúc còn thiếu, không đặt lại mật khẩu đã có. Dữ liệu mẫu dùng ON CONFLICT DO NOTHING, không ghi đè bản ghi trùng.
 
 `seed.sql` bổ sung email mẫu `@example.com` cho 11 tài khoản mặc định còn thiếu email khi mã, tên và số điện thoại vẫn khớp dữ liệu mẫu. Email đã có được giữ nguyên. Các địa chỉ này dùng để thử giao diện; người dùng thay bằng email thật trong Thông tin cá nhân khi cần.
