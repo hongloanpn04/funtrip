@@ -12,9 +12,40 @@ import { useSearchParams, useRouter } from "next/navigation";
 import styles from "./thanhToan.module.css";
 
 
-type Payment = {ticketId:string;ticketIds:string[];passes?:string[][];emailStatus?:'sent'|'pending'|'unavailable'|null;reference:string;amount:number;bank:string;accountNumber:string;accountName:string;ticketStatus:string;status:string;expiresAt:string;serverTime:string};
-type Details = {operations:Data;tickets:(Ticket&{departure?:string})[]};
+// Thông tin thanh toán của một đơn (từ /api/payments).
+interface Payment {
+  ticketId: string;
+  ticketIds: string[];      // các vé trong đơn
+  passes?: string[][];      // vé khứ hồi: mỗi phần tử là [lượt đi, lượt về]
+  emailStatus?: 'sent' | 'pending' | 'unavailable' | null;
+  reference: string;        // nội dung chuyển khoản
+  amount: number;           // tổng tiền cần trả
+  bank: string;
+  accountNumber: string;
+  accountName: string;
+  ticketStatus: string;
+  status: string;
+  expiresAt: string;        // hạn thanh toán
+  serverTime: string;
+}
 
+// Vé kèm giờ khởi hành (nếu server gửi).
+interface PaymentTicket extends Ticket {
+  departure?: string;
+}
+
+// Dữ liệu chuyến/tuyến/xe và các vé của khách (từ /api/customer).
+interface Details {
+  operations: Data;
+  tickets: PaymentTicket[];
+}
+
+// Mã vé hợp lệ: 'VE' + số, hoặc 'VE-' + chữ/số.
+const TICKET_ID_PATTERN = /^VE(?:[0-9]+|-[a-zA-Z0-9]+)$/;
+
+const EXPIRED_MESSAGE = 'Vé đã hết thời gian thanh toán hoặc bị hủy. Không tiếp tục chuyển tiền. Nếu đã chuyển tiền, vui lòng liên hệ để đối soát.';
+
+// Đổi 'YYYY-MM-DD' thành 'DD/MM/YYYY' (trống thì '—').
 function formatVietnameseDate(dateStr: string): string {
   if (!dateStr) return "—";
   const parts = dateStr.split("-");
@@ -22,62 +53,207 @@ function formatVietnameseDate(dateStr: string): string {
   return `${parts[2]}/${parts[1]}/${parts[0]}`;
 }
 
+// Nội dung trang thanh toán: QR chuyển khoản khi chưa trả, vé điện tử khi đã trả.
 function PaymentContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
 
-  const ids=(searchParams.get('tickets')??searchParams.get('ticket')??'').split(',').filter(id=>/^VE(?:[0-9]+|-[a-zA-Z0-9]+)$/.test(id));
-  const bookingCode=ids[0]??'';
+  // Các mã vé trên URL (?tickets=VE1,VE2 hoặc ?ticket=VE1), chỉ giữ mã hợp lệ.
+  const ids: string[] = [];
+  for (const id of (searchParams.get('tickets') ?? searchParams.get('ticket') ?? '').split(',')) {
+    if (TICKET_ID_PATTERN.test(id)) {
+      ids.push(id);
+    }
+  }
+  const bookingCode=ids[0]??''; // vé đầu tiên đại diện cho đơn
   const requestKey=ids.join(',');
   const [payment,setPayment]=useState<Payment>();
   const [details,setDetails]=useState<Details>();
   const [error,setError]=useState('');
   const [canceling,setCanceling]=useState(false);
-  const cancelPending=useRef(false);
+  const cancelPending=useRef(false); // đang hủy thanh toán, chặn bấm 2 lần và bỏ qua dữ liệu tải về
   const [secondsLeft,setSecondsLeft]=useState(600);
-  const [clockOffset,setClockOffset]=useState(0);
-  const ticket=details?.tickets.find(t=>t.id===(payment?.passes?.[0]?.[0]??bookingCode));
-  const selectedTickets=(payment?.ticketIds??ids).flatMap(id=>details?.tickets.find(t=>t.id===id)??[]);
-  const passes=payment?.passes??selectedTickets.map(t=>[t.id]);
+  const [clockOffset,setClockOffset]=useState(0); // giờ server - giờ máy
+
+  // Tìm vé theo mã trong dữ liệu đã tải.
+  function findTicket(id: string | undefined) {
+    return details?.tickets.find(t=>t.id===id);
+  }
+
+  // Vé chính (lượt đi của vé khứ hồi đầu tiên, hoặc vé đầu tiên).
+  const ticket=findTicket(payment?.passes?.[0]?.[0]??bookingCode);
+  // Các vé trong đơn (bỏ qua mã không tìm thấy).
+  const selectedTickets: PaymentTicket[] = [];
+  for (const id of payment?.ticketIds ?? ids) {
+    const found = findTicket(id);
+    if (found) {
+      selectedTickets.push(found);
+    }
+  }
+  // Các "vé" để hiển thị: vé khứ hồi gồm 2 mã, vé một chiều gồm 1 mã.
+  let passes: string[][];
+  if (payment?.passes) {
+    passes = payment.passes;
+  } else {
+    passes = [];
+    for (const t of selectedTickets) {
+      passes.push([t.id]);
+    }
+  }
   const roundTrip=passes.some(pass=>pass.length===2);
-  const checkoutLegs=[...new Set([ticket?.trip,...selectedTickets.map(t=>t.trip)].filter(Boolean))].map(trip=>selectedTickets.filter(t=>t.trip===trip));
+
+  // Gom vé theo chuyến (mỗi chuyến là một "lượt"), chuyến của vé chính đứng đầu.
+  const legTrips: string[] = [];
+  for (const legTrip of [ticket?.trip, ...selectedTickets.map(t=>t.trip)]) {
+    if (legTrip && !legTrips.includes(legTrip)) {
+      legTrips.push(legTrip);
+    }
+  }
+  const checkoutLegs: PaymentTicket[][] = [];
+  for (const legTrip of legTrips) {
+    checkoutLegs.push(selectedTickets.filter(t=>t.trip===legTrip));
+  }
+
+  // Thông tin chuyến của vé chính (cho dải tiêu đề).
   const trip=details?.operations.trips.find(t=>t.id===ticket?.trip);
   const route=details?.operations.routes.find(r=>r.id===trip?.route);
-  const from=route?.from??'—',to=route?.to??'—',fromStation=from,toStation=to;
+  const from=route?.from??'—';
+  const to=route?.to??'—';
+  const fromStation=from;
+  const toStation=to;
   const departTime=trip?.depart.slice(11,16)??'';
   const date=trip?.depart.slice(0,10)??ticket?.departure?.slice(0,10)??'';
   const seatList=selectedTickets.map(t=>t.seat);
-  const totalPrice=payment?.amount??0,grandTotal=totalPrice;
-  const fullName=ticket?.name??'',phone=ticket?.phone??'';
+  const totalPrice=payment?.amount??0;
+  const grandTotal=totalPrice;
+  const fullName=ticket?.name??'';
+  const phone=ticket?.phone??'';
+  // Email lấy từ ghi chú vé ('Email liên hệ: ...').
   const email=ticket?.note?.match(/Email liên hệ: (.+)/)?.[1]??'—';
   const isPaid=payment&&['Đã thanh toán','Đã lên xe'].includes(payment.ticketStatus);
   const expired=secondsLeft===0||payment?.ticketStatus==='Đã hủy';
-  const paymentError=error||(expired?'Vé đã hết thời gian thanh toán hoặc bị hủy. Không tiếp tục chuyển tiền. Nếu đã chuyển tiền, vui lòng liên hệ để đối soát.':payment?.status==='Cần đối soát'?'Giao dịch cần đối soát. Vui lòng liên hệ nhà xe.':'');
-  useEffect(()=>{if(!bookingCode)return;const controller=new AbortController();let timer:ReturnType<typeof setTimeout>;
-   let initialized=false;
-   async function load(){try{let response=await fetch(!initialized&&requestKey.includes(',')?'/api/payments/group':'/api/payments/'+encodeURIComponent(bookingCode),!initialized&&requestKey.includes(',')?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({tickets:requestKey.split(',')}),signal:controller.signal}:{cache:'no-store',signal:controller.signal});if(response.status===404&&!requestKey.includes(','))response=await fetch('/api/payments/'+encodeURIComponent(bookingCode),{method:'POST',signal:controller.signal});const value=await response.json();if(response.status===401){router.replace('/login?next='+encodeURIComponent('/thanh-toan?tickets='+requestKey));return;}if(!response.ok)throw Error(value.message);initialized=true;const r=await fetch('/api/customer',{cache:'no-store',signal:controller.signal});const d=await r.json();if(!r.ok)throw Error(d.message);if(!controller.signal.aborted&&!cancelPending.current){setPayment(value);setDetails(d);setClockOffset(Date.parse(value.serverTime)-Date.now());setError('');}}catch(e){if(!controller.signal.aborted)setError(e instanceof Error?e.message:'Không thể tải thanh toán.');}finally{if(!controller.signal.aborted)timer=setTimeout(()=>void load(),3000)}}
-   void load();return()=>{controller.abort();clearTimeout(timer)};
-  },[bookingCode,requestKey,router]);
-  useEffect(()=>{if(!payment)return;const tick=()=>setSecondsLeft(Math.max(0,Math.ceil((Date.parse(payment.expiresAt)-Date.now()-clockOffset)/1000)));tick();const timer=setInterval(tick,1000);return()=>clearInterval(timer)},[payment,clockOffset]);
-  async function cancelPayment(){
-   if(cancelPending.current||!bookingCode)return;
-   cancelPending.current=true;setCanceling(true);setError('');
-   try{
-    const response=await fetch('/api/customer',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'cancel',ticket:{id:bookingCode,note:'Khách hàng hủy thanh toán'}})});
-    const result=await response.json();
-    if(response.status===401){router.replace('/login?next='+encodeURIComponent('/thanh-toan?tickets='+bookingCode));return;}
-    if(!response.ok){
-     if(response.status===409){
-      const latest=await fetch('/api/payments/'+encodeURIComponent(bookingCode),{cache:'no-store'});
-      if(latest.ok){const current=await latest.json();setPayment(current);if(current.ticketStatus==='Đã hủy'){router.replace('/ve-cua-toi');router.refresh();return;}if(['Đã thanh toán','Đã lên xe'].includes(current.ticketStatus))throw Error('Vé đã được thanh toán, không thể hủy thanh toán.');}
-     }
-     throw Error(result.message||'Không thể hủy thanh toán. Vui lòng thử lại.');
+
+  // Thông báo lỗi trong khung thanh toán.
+  let paymentError=error;
+  if (!paymentError) {
+    if (expired) {
+      paymentError=EXPIRED_MESSAGE;
+    } else if (payment?.status==='Cần đối soát') {
+      paymentError='Giao dịch cần đối soát. Vui lòng liên hệ nhà xe.';
     }
-    router.replace('/ve-cua-toi');router.refresh();
-   }catch(e){setError(e instanceof Error?e.message:'Không thể hủy thanh toán. Vui lòng thử lại.');}
-   finally{cancelPending.current=false;setCanceling(false);}
   }
-  const minutesStr=String(Math.floor(secondsLeft/60)).padStart(2,'0'),secondsStr=String(secondsLeft%60).padStart(2,'0');
+
+  // Tải thông tin thanh toán và vé, rồi cứ 3 giây tải lại (để biết khi nào đã nhận tiền).
+  useEffect(()=>{
+    if(!bookingCode)return;
+    const controller=new AbortController();
+    let timer:ReturnType<typeof setTimeout>;
+    let initialized=false; // đã tạo/lấy được yêu cầu thanh toán lần đầu
+    const isGroup=requestKey.includes(','); // đơn nhiều vé
+
+    async function load(){
+      try{
+        let response:Response;
+        if(!initialized&&isGroup){
+          // Lần đầu với đơn nhiều vé: tạo yêu cầu thanh toán chung.
+          response=await fetch('/api/payments/group',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({tickets:requestKey.split(',')}),signal:controller.signal});
+        }else{
+          response=await fetch('/api/payments/'+encodeURIComponent(bookingCode),{cache:'no-store',signal:controller.signal});
+        }
+        // Vé lẻ chưa có yêu cầu thanh toán (404): tạo mới.
+        if(response.status===404&&!isGroup){
+          response=await fetch('/api/payments/'+encodeURIComponent(bookingCode),{method:'POST',signal:controller.signal});
+        }
+        const value=await response.json();
+        if(response.status===401){
+          router.replace('/login?next='+encodeURIComponent('/thanh-toan?tickets='+requestKey));
+          return;
+        }
+        if(!response.ok)throw Error(value.message);
+        initialized=true;
+        const r=await fetch('/api/customer',{cache:'no-store',signal:controller.signal});
+        const d=await r.json();
+        if(!r.ok)throw Error(d.message);
+        if(!controller.signal.aborted&&!cancelPending.current){
+          setPayment(value);
+          setDetails(d);
+          setClockOffset(Date.parse(value.serverTime)-Date.now());
+          setError('');
+        }
+      }catch(e){
+        if(!controller.signal.aborted)setError(e instanceof Error?e.message:'Không thể tải thanh toán.');
+      }finally{
+        // Tải xong (kể cả lỗi) thì hẹn 3 giây sau tải lại.
+        if(!controller.signal.aborted)timer=setTimeout(()=>void load(),3000);
+      }
+    }
+
+    void load();
+    return()=>{
+      controller.abort();
+      clearTimeout(timer);
+    };
+  },[bookingCode,requestKey,router]);
+
+  // Đồng hồ đếm ngược thời gian thanh toán (theo giờ server), cập nhật mỗi giây.
+  useEffect(()=>{
+    if(!payment)return;
+    const expiresAt=payment.expiresAt;
+    function tick(){
+      setSecondsLeft(Math.max(0,Math.ceil((Date.parse(expiresAt)-Date.now()-clockOffset)/1000)));
+    }
+    tick();
+    const timer=setInterval(tick,1000);
+    return()=>clearInterval(timer);
+  },[payment,clockOffset]);
+
+  // Hủy thanh toán (trả ghế) rồi về trang "Vé của tôi".
+  async function cancelPayment(){
+    if(cancelPending.current||!bookingCode)return;
+    cancelPending.current=true;
+    setCanceling(true);
+    setError('');
+    try{
+      const response=await fetch('/api/customer',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'cancel',ticket:{id:bookingCode,note:'Khách hàng hủy thanh toán'}})});
+      const result=await response.json();
+      if(response.status===401){
+        router.replace('/login?next='+encodeURIComponent('/thanh-toan?tickets='+bookingCode));
+        return;
+      }
+      if(!response.ok){
+        // 409 = trạng thái vé vừa thay đổi: xem lại trạng thái mới nhất.
+        if(response.status===409){
+          const latest=await fetch('/api/payments/'+encodeURIComponent(bookingCode),{cache:'no-store'});
+          if(latest.ok){
+            const current=await latest.json();
+            setPayment(current);
+            // Vé đã bị hủy rồi: coi như hủy xong.
+            if(current.ticketStatus==='Đã hủy'){
+              router.replace('/ve-cua-toi');
+              router.refresh();
+              return;
+            }
+            if(['Đã thanh toán','Đã lên xe'].includes(current.ticketStatus))throw Error('Vé đã được thanh toán, không thể hủy thanh toán.');
+          }
+        }
+        throw Error(result.message||'Không thể hủy thanh toán. Vui lòng thử lại.');
+      }
+      router.replace('/ve-cua-toi');
+      router.refresh();
+    }catch(e){
+      setError(e instanceof Error?e.message:'Không thể hủy thanh toán. Vui lòng thử lại.');
+    }finally{
+      cancelPending.current=false;
+      setCanceling(false);
+    }
+  }
+
+  function goBack(){
+    router.back();
+  }
+
+  const minutesStr=String(Math.floor(secondsLeft/60)).padStart(2,'0');
+  const secondsStr=String(secondsLeft%60).padStart(2,'0');
   if(!payment||!ticket)return <main className={styles.mainContainer}><p role={error?'alert':'status'}>{error||(!bookingCode?'Chưa chọn vé thanh toán.':'Đang tải thông tin thanh toán...')}</p><Link href="/">Trang chủ</Link></main>;
 
   return (
@@ -90,7 +266,7 @@ function PaymentContent() {
           {!isPaid ? (
             <button
               type="button"
-              onClick={() => router.back()}
+              onClick={goBack}
               className={styles.backBtn}
             >
               ← Quay lại
@@ -121,11 +297,41 @@ function PaymentContent() {
              ============================================================= */
           <div className={styles.ticketSuccessWrapper}>
             {passes.map(pass=>{
-             const issued=selectedTickets.find(t=>t.id===pass[0])!,returnTicket=pass[1]?selectedTickets.find(t=>t.id===pass[1]):undefined;
-             const bookingCode=issued.id,seatList=[issued.seat],grandTotal=Number(issued.price)+Number(returnTicket?.price??0),fullName=issued.name,phone=issued.phone;
-             const trip=details?.operations.trips.find(t=>t.id===issued.trip),route=details?.operations.routes.find(r=>r.id===trip?.route),vehicle=details?.operations.vehicles.find(v=>v.id===trip?.vehicle);
-             const from=route?.from??'—',to=route?.to??'—',pickupPoint=from,dropoffPoint=to,busLabel=vehicle?.type??'';
-             const date=trip?.depart.slice(0,10)??issued.departure?.slice(0,10)??'',departTime=trip?.depart.slice(11,16)??'',arriveTime=trip?.arrive.slice(11,16)??'';
+             // Dấu ! giữ nguyên như bản gốc: mã vé trong passes luôn thuộc đơn đang thanh toán.
+             const issued=selectedTickets.find(t=>t.id===pass[0])!;
+             // Vé lượt về (nếu là vé khứ hồi).
+             let returnTicket:PaymentTicket|undefined=undefined;
+             if(pass[1]){
+               returnTicket=selectedTickets.find(t=>t.id===pass[1]);
+             }
+             const bookingCode=issued.id;
+             const seatList=[issued.seat];
+             const grandTotal=Number(issued.price)+Number(returnTicket?.price??0);
+             const fullName=issued.name;
+             const phone=issued.phone;
+             const trip=details?.operations.trips.find(t=>t.id===issued.trip);
+             const route=details?.operations.routes.find(r=>r.id===trip?.route);
+             const vehicle=details?.operations.vehicles.find(v=>v.id===trip?.vehicle);
+             const from=route?.from??'—';
+             const to=route?.to??'—';
+             const pickupPoint=from;
+             const dropoffPoint=to;
+             const busLabel=vehicle?.type??'';
+             const date=trip?.depart.slice(0,10)??issued.departure?.slice(0,10)??'';
+             const departTime=trip?.depart.slice(11,16)??'';
+             const arriveTime=trip?.arrive.slice(11,16)??'';
+             // Chuyến và tuyến của lượt về.
+             const back=details?.operations.trips.find(t=>t.id===returnTicket?.trip);
+             const backRoute=details?.operations.routes.find(r=>r.id===back?.route);
+             // Chú thích dưới mã QR.
+             let qrCaption='Đưa mã này cho nhân viên khi lên xe';
+             if(returnTicket){
+               if(issued.status==='Đã hủy'||returnTicket.status==='Đã hủy'){
+                 qrCaption='QR chỉ áp dụng cho lượt chưa hủy';
+               }else{
+                 qrCaption='Dùng mã này để soát lượt đi và lượt về';
+               }
+             }
              return <div className={styles.eTicketCard} key={issued.id}>
               <div className={styles.eTicketTop}>
                 <div>
@@ -196,15 +402,15 @@ function PaymentContent() {
                     <Image unoptimized src={'/api/tickets/'+encodeURIComponent(bookingCode)+'/qr'} alt={'QR vé '+bookingCode} width={112} height={112}/>
                   </div>
                   <span className={styles.qrCaption}>
-                    {returnTicket?(issued.status==='Đã hủy'||returnTicket.status==='Đã hủy'?'QR chỉ áp dụng cho lượt chưa hủy':'Dùng mã này để soát lượt đi và lượt về'):'Đưa mã này cho nhân viên khi lên xe'}
+                    {qrCaption}
                   </span>
                   <span className={styles.paidStatusBadge}>{returnTicket?'Lượt đi: '+issued.status:issued.status}</span>
                 </div>
               </div>
-              {returnTicket&&(()=>{const back=details?.operations.trips.find(t=>t.id===returnTicket.trip),backRoute=details?.operations.routes.find(r=>r.id===back?.route);return <div className={styles.returnPassDetails}>
+              {returnTicket&&<div className={styles.returnPassDetails}>
                <strong>Lượt về · {returnTicket.id}</strong><span>{backRoute?.from} → {backRoute?.to}</span>
                <span>{back?.depart.slice(11,16)} {formatVietnameseDate(back?.depart.slice(0,10)??'')} · Ghế {returnTicket.seat} · {returnTicket.status}</span>
-              </div>;})()}
+              </div>}
 
               <div className={styles.eTicketFooter}>
                 <div>
@@ -232,7 +438,7 @@ function PaymentContent() {
             {/* CỘT TRÁI: THANH TOÁN QUA MÃ QR NGÂN HÀNG */}
             <div className={styles.leftColumn}>
               <section className={`${styles.cardBox} ${styles.qrPaymentCard}`}>
-                <div className={styles.qrPaymentHeader}><h2 className={styles.cardTitle}>Thanh toán QR · {roundTrip?`${passes.length} vé khứ hồi`:`${seatList.length} ghế`}</h2><button type="button" onClick={()=>router.back()} aria-label="Đóng thanh toán" className={styles.qrCloseIcon}>×</button></div>
+                <div className={styles.qrPaymentHeader}><h2 className={styles.cardTitle}>Thanh toán QR · {roundTrip?`${passes.length} vé khứ hồi`:`${seatList.length} ghế`}</h2><button type="button" onClick={goBack} aria-label="Đóng thanh toán" className={styles.qrCloseIcon}>×</button></div>
                 <p className={styles.checkoutTotal} aria-label="Tổng tiền thanh toán"><strong>{grandTotal.toLocaleString('vi-VN')}đ</strong></p>
                 {!expired&&<>
                   <div className={styles.qrPaymentFrame}>
@@ -269,9 +475,23 @@ function PaymentContent() {
 
               {/* Card 2: Thông tin chuyến đi / Thông tin vé */}
               {checkoutLegs.map((legTickets,index)=>{
-               const current=legTickets[0],trip=details?.operations.trips.find(t=>t.id===current.trip),route=details?.operations.routes.find(r=>r.id===trip?.route),vehicle=details?.operations.vehicles.find(v=>v.id===trip?.vehicle);
-               const from=route?.from??'—',toStation=route?.to??'—',pickupPoint=from,dropoffPoint=toStation,busLabel=vehicle?.type??'';
-               const departTime=trip?.depart.slice(11,16)??'',date=trip?.depart.slice(0,10)??'',seatList=legTickets.map(t=>t.seat),totalPrice=legTickets.reduce((sum,t)=>sum+Number(t.price),0);
+               const current=legTickets[0];
+               const trip=details?.operations.trips.find(t=>t.id===current.trip);
+               const route=details?.operations.routes.find(r=>r.id===trip?.route);
+               const vehicle=details?.operations.vehicles.find(v=>v.id===trip?.vehicle);
+               const from=route?.from??'—';
+               const toStation=route?.to??'—';
+               const pickupPoint=from;
+               const dropoffPoint=toStation;
+               const busLabel=vehicle?.type??'';
+               const departTime=trip?.depart.slice(11,16)??'';
+               const date=trip?.depart.slice(0,10)??'';
+               const seatList=legTickets.map(t=>t.seat);
+               // Tổng tiền các vé của lượt này.
+               let totalPrice=0;
+               for(const t of legTickets){
+                 totalPrice+=Number(t.price);
+               }
                return <div className={styles.summaryCard} key={current.trip}>
                 <div className={styles.summaryHeader}>
                   <h3 className={styles.summaryTitle}>{roundTrip?(index===0?'Lượt đi':'Lượt về'):'Thông tin chuyến đi'}</h3>
@@ -367,6 +587,7 @@ function PaymentContent() {
   );
 }
 
+// Bọc Suspense vì trang đọc tham số URL (useSearchParams).
 export default function PaymentPage() {
   return (
     <Suspense
