@@ -20,6 +20,7 @@
     "test:scheduling-dates": "node scripts/test-scheduling-dates.mjs",
     "test:profile": "node scripts/test-profile.mjs",
     "test:contact-phone": "node scripts/test-contact-phone.mjs",
+    "test:account-management": "node scripts/test-account-management.mjs",
     "test:booking-warning": "node scripts/test-booking-warning.mjs",
     "test:route-delete": "node scripts/test-route-delete.mjs",
     "test:refunds": "node scripts/test-refunds.mjs",

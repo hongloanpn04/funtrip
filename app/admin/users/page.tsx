@@ -23,7 +23,7 @@ export default function UsersPage() {
   const Editor = editing?.account ? Modal : InlineForm;
 
   return <>
-    <Heading title="Tài khoản và phân quyền" description="Tra cứu tài khoản, cập nhật vai trò và quản lý trạng thái.">
+    <Heading title="Quản lý tài khoản" description="Tra cứu, cập nhật thông tin và khóa hoặc kích hoạt tài khoản.">
       <button type="button" className="ft-primary-button" aria-expanded={Boolean(editing && !editing.account)} onClick={() => { if (!editing) { setFormError(''); setEditing({}); } }}>+ Thêm tài khoản</button>
     </Heading>
     {editing && <Editor title={editing.account ? 'Sửa tài khoản' : 'Thêm tài khoản'} onClose={() => setEditing(undefined)}>
@@ -32,9 +32,9 @@ export default function UsersPage() {
         const fields = new FormData(event.currentTarget);
         const name = String(fields.get('name')).trim();
         const phone = String(fields.get('phone')).trim();
-        const accountRole = roles.find((item) => item === fields.get('role'));
+        const accountRole = editing.account?.role ?? roles.find(item => item === fields.get('role'));
         if (!name || !/^0\d{9}$/.test(phone) || !accountRole) {
-          setFormError('Nhập họ tên, số điện thoại hợp lệ và chọn vai trò.');
+          setFormError('Nhập họ tên, số điện thoại và loại tài khoản hợp lệ.');
           return;
         }
         if (users.some((user) => user.phone === phone && user.phone !== editing.account?.phone)) {
@@ -42,11 +42,7 @@ export default function UsersPage() {
           return;
         }
         const account = editing.account;
-        if (account && accountRole !== adminRole && isLastActiveAdmin(account)) {
-          setFormError('Cần giữ ít nhất một quản trị viên đang hoạt động.');
-          return;
-        }
-        try { await saveAccount({ id: account?.id, originalPhone: account?.phone, name, phone, role: accountRole, locked: account?.locked ?? false,
+        try { await saveAccount({ id: account?.id, originalPhone: account?.phone, name, phone, ...(!account ? {role: accountRole} : {}), locked: account?.locked ?? false,
           username: String(fields.get('username')??'').trim(), email: String(fields.get('email')??'').trim(), password: String(fields.get('password')??'') }); }
         catch(e) { setFormError((e as Error).message); return; }
         setQuery('');
@@ -60,9 +56,9 @@ export default function UsersPage() {
           <label className="ft-form-field"><span>Tên đăng nhập</span><input name="username" required maxLength={50} defaultValue={editing.account?.username ?? editing.account?.phone ?? ''} /></label>
           <label className="ft-form-field"><span>Email</span><input name="email" type="email" defaultValue={editing.account?.email ?? ''} /></label>
           <label className="ft-form-field"><span>{editing.account ? 'Mật khẩu mới (để trống nếu giữ nguyên)' : 'Mật khẩu'}</span><input name="password" type="password" autoComplete="new-password" minLength={8} maxLength={128} required={!editing.account} /></label>
-          <label className="ft-form-field"><span>Vai trò</span><select name="role" required defaultValue={editing.account?.role ?? customerRole}>
-            {roles.map((item) => <option key={item}>{item}</option>)}
-          </select></label>
+          {!editing.account && <label className="ft-form-field"><span>Loại tài khoản</span><select name="role" required defaultValue={customerRole}>
+            {roles.map(item => <option key={item}>{item}</option>)}
+          </select></label>}
         </div>
         {formError && <p className="ft-notice is-error" role="alert">{formError}</p>}
         <div className="ft-modal-actions">
