@@ -8,7 +8,8 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { matchesRouteSearch, normalizeRouteSearch } from '@/lib/route-search';
 import { journeyArrival, journeyTime, vietnamDateAt, sameRoundTripSeatType } from '@/lib/round-trip';
-import { useCatalogue, today } from './useCatalogue';
+import { useCatalogue, today, type Catalogue } from './useCatalogue';
+import type { Row } from '../admin/_lib/operations';
 import AvailableDatePicker from '../_components/AvailableDatePicker';
 import styles from "./page.module.css";
 import bannerImage from '../../public/images/funtrip/banner-4.png';
@@ -31,6 +32,9 @@ const JOURNEY_PHOTOS = [
  {name:'Hà Nội',image:'/images/funtrip/ha-noi.jpg',caption:'Một góc thân quen'},
 ];
 
+type BusCategory = "Ghế" | "Giường" | "Limousine";
+
+// Một chuyến xe đã gộp sẵn thông tin tuyến và xe để hiển thị trên trang chủ.
 interface BusTrip {
   id: string;
   departAt: string;
@@ -44,7 +48,7 @@ interface BusTrip {
   arriveTime: string;
   durationShort: string;
   distance: string;
-  busCategory: "Ghế" | "Giường" | "Limousine";
+  busCategory: BusCategory;
   busLabel: string;
   rowPositions: string[];
   decks: string[];
@@ -60,7 +64,7 @@ const TIME_SLOTS = [
   { id: "18-24", label: "Buổi tối 18:00 - 24:00", start: 18, end: 24 },
 ];
 
-const BUS_TYPES: Array<"Ghế" | "Giường" | "Limousine"> = [
+const BUS_TYPES: BusCategory[] = [
   "Ghế",
   "Giường",
   "Limousine",
@@ -68,6 +72,7 @@ const BUS_TYPES: Array<"Ghế" | "Giường" | "Limousine"> = [
 const ROW_POSITIONS = ["Hàng đầu", "Hàng giữa", "Hàng cuối"];
 const DECK_OPTIONS = ["Tầng trên", "Tầng dưới"];
 
+// Thứ trong tuần của ngày 'YYYY-MM-DD', ví dụ 'Thứ 2'.
 function getVietnameseDayOfWeek(dateStr: string): string {
   if (!dateStr) return "";
   const [year, month, day] = dateStr.split("-").map(Number);
@@ -85,43 +90,173 @@ function getVietnameseDayOfWeek(dateStr: string): string {
   return days[date.getDay()] || "";
 }
 
-function toggleArrayItem<T>(list: T[], item: T): T[] {
-  return list.includes(item)
-    ? list.filter((x) => x !== item)
-    : [...list, item];
+// Bật/tắt một giá trị trong danh sách: có rồi thì bỏ ra, chưa có thì thêm vào cuối.
+function toggleArrayItem(list: string[], item: string): string[] {
+  if (list.includes(item)) {
+    return list.filter((x) => x !== item);
+  }
+  return [...list, item];
 }
 
+// Lần tìm kiếm gần đây.
+interface RecentSearch {
+  from: string;
+  to: string;
+  date: string;      // 'YYYY-MM-DD'
+  labelDate: string; // 'DD/MM/YYYY'
+}
+
+// Một điểm đến trong nhóm tuyến phổ biến.
+interface PopularDestination {
+  to: string;
+  info: string;  // 'quãng đường - thời gian'
+  price: string; // giá đã định dạng, hoặc 'Xem lịch trình'
+}
+
+// Nhóm tuyến phổ biến theo điểm đi.
+interface PopularRoute {
+  origin: string;
+  image: string;
+  destinations: PopularDestination[];
+}
+
+// Thẻ "Đặt nhanh theo điểm đến".
+interface JourneyCard {
+  name: string;
+  image: string;
+  caption: string;
+  reachable: boolean;
+  tripCount: number;        // số chuyến sắp chạy
+  minPrice: number | null;  // giá thấp nhất (null = chưa có giá)
+}
+
+// Thẻ chuyến đang mở phần "Lưu ý".
+interface ExpandedCardTab {
+  tripId: string;
+  tab: "policy";
+}
+
+// Nhóm loại xe dùng cho bộ lọc.
+function busCategoryOf(type: string | undefined): BusCategory {
+  if (type === 'Giường nằm') return 'Giường';
+  if (type === 'Ghế ngồi') return 'Ghế';
+  return 'Limousine';
+}
+
+// Gộp chuyến với tuyến và xe của nó thành dữ liệu hiển thị.
+function toBusTrip(t: Row & { base: number; fee: number }, data: Catalogue): BusTrip {
+  const r = data.routes.find(r => r.id === t.route);
+  const v = data.vehicles.find(v => v.id === t.vehicle);
+  const minutes = Number(r?.duration ?? 0); // thời gian dự kiến (phút)
+  // Số ghế đã có người đặt trên chuyến.
+  let occupiedCount = 0;
+  for (const o of data.occupied) {
+    if (o.trip === t.id) {
+      occupiedCount += 1;
+    }
+  }
+  let decks = ['Tầng dưới'];
+  if (Number(v?.floors) > 1) {
+    decks = ['Tầng trên','Tầng dưới'];
+  }
+  return { id: t.id, departAt:t.depart,arriveAt:journeyArrival(t.depart,t.arrive,minutes),date: t.depart.slice(0,10), from: r?.from ?? '', to: r?.to ?? '',
+    fromStation: r?.from ?? '', toStation: r?.to ?? '', departTime: t.depart.slice(11,16), arriveTime: t.arrive.slice(11,16),
+    durationShort: `${Math.floor(minutes/60)} giờ ${minutes%60 ? `${minutes%60} phút` : ''}`, distance: `${r?.distance ?? ''} km`,
+    busCategory: busCategoryOf(v?.type), busLabel: v?.type ?? '',
+    rowPositions: ['Hàng đầu','Hàng giữa','Hàng cuối'], decks,
+    price: Number(t.base) + Number(t.fee), availableSeats: Math.max(0,Number(v?.capacity ?? 0) - occupiedCount),
+    note: 'Vui lòng có mặt trước giờ khởi hành 15 phút.' };
+}
+
+// Ảnh bìa của nhóm tuyến theo điểm đi.
+function popularRouteImage(origin: string) {
+  if (origin.includes('Miền Đông')) return '/images/funtrip/tp-hcm.jpg';
+  if (origin.includes('Miền Tây')) return '/images/funtrip/tp-hcm-2.jpg';
+  if (origin.includes('Đà Nẵng')) return daNangImage.src;
+  return '/images/funtrip/ha-noi-city.jpg';
+}
+
+// "back" có phải chuyến về hợp lệ của "out" không: ngược chiều, khởi hành sau khi lượt đi đến nơi, cùng loại ghế.
+function isReturnOf(out: BusTrip, back: BusTrip) {
+  return back.from===out.to&&back.to===out.from&&journeyTime(back.departAt)>out.arriveAt&&sameRoundTripSeatType({type:out.busLabel},{type:back.busLabel});
+}
+
+// Các ngày có chuyến (bỏ trùng, giữ thứ tự xuất hiện).
+function uniqueDates(trips: BusTrip[]) {
+  const dates: string[] = [];
+  for (const t of trips) {
+    if (!dates.includes(t.date)) {
+      dates.push(t.date);
+    }
+  }
+  return dates;
+}
+
+// Đọc điểm đi/điểm đến trên URL; đổi key để trang tìm lại khi URL đổi.
 export default function HomePage() {
-  const params = useSearchParams(), from = params.get('from')?.trim() ?? '', to = params.get('to')?.trim() ?? '';
+  const params = useSearchParams();
+  const from = params.get('from')?.trim() ?? '';
+  const to = params.get('to')?.trim() ?? '';
   return <HomeContent key={JSON.stringify([from, to])} initialFrom={from} initialTo={to} />;
 }
 
-function HomeContent({ initialFrom, initialTo }: { initialFrom: string; initialTo: string }) {
+interface HomeContentProps {
+  initialFrom: string;
+  initialTo: string;
+}
+
+// Trang chủ: tìm chuyến (một chiều/khứ hồi), kết quả + bộ lọc, khuyến mãi, tuyến phổ biến.
+function HomeContent({ initialFrom, initialTo }: HomeContentProps) {
   const router = useRouter();
   const { data, error: catalogueError, loading } = useCatalogue();
-  const STATIONS = Array.from(new Set(data.routes.flatMap(r => [r.from, r.to]))).sort();
-  const liveTrips: BusTrip[] = data.trips.map(t => {
-    const r = data.routes.find(r => r.id === t.route)!;
-    const v = data.vehicles.find(v => v.id === t.vehicle)!;
-    const minutes = Number(r?.duration ?? 0);
-    return { id: t.id, departAt:t.depart,arriveAt:journeyArrival(t.depart,t.arrive,minutes),date: t.depart.slice(0,10), from: r?.from ?? '', to: r?.to ?? '',
-      fromStation: r?.from ?? '', toStation: r?.to ?? '', departTime: t.depart.slice(11,16), arriveTime: t.arrive.slice(11,16),
-      durationShort: `${Math.floor(minutes/60)} giờ ${minutes%60 ? `${minutes%60} phút` : ''}`, distance: `${r?.distance ?? ''} km`,
-      busCategory: v?.type === 'Giường nằm' ? 'Giường' : v?.type === 'Ghế ngồi' ? 'Ghế' : 'Limousine', busLabel: v?.type ?? '',
-      rowPositions: ['Hàng đầu','Hàng giữa','Hàng cuối'], decks: Number(v?.floors) > 1 ? ['Tầng trên','Tầng dưới'] : ['Tầng dưới'],
-      price: Number(t.base) + Number(t.fee), availableSeats: Math.max(0,Number(v?.capacity ?? 0) - data.occupied.filter(o => o.trip === t.id).length),
-      note: 'Vui lòng có mặt trước giờ khởi hành 15 phút.' };
-  });
-  const POPULAR_ROUTES = Array.from(new Set(data.routes.map(r => r.from))).slice(0,3).map(origin => ({origin,
-    image: origin.includes('Miền Đông') ? '/images/funtrip/tp-hcm.jpg' : origin.includes('Miền Tây') ? '/images/funtrip/tp-hcm-2.jpg' : origin.includes('Đà Nẵng') ? daNangImage.src : '/images/funtrip/ha-noi-city.jpg',
-    destinations: data.routes.filter(r => r.from === origin).slice(0,3).map(r => {const t = liveTrips.find(t => t.from === r.from && t.to === r.to);return {to:r.to,info:`${r.distance} km - ${Number(r.duration)/60} giờ`,price:t ? `${t.price.toLocaleString('vi-VN')}đ` : 'Xem lịch trình'};})}));
+
+  // Tất cả bến xe (bỏ trùng, sắp xếp).
+  const STATIONS: string[] = [];
+  for (const r of data.routes) {
+    for (const station of [r.from, r.to]) {
+      if (!STATIONS.includes(station)) {
+        STATIONS.push(station);
+      }
+    }
+  }
+  STATIONS.sort();
+
+  const liveTrips: BusTrip[] = [];
+  for (const t of data.trips) {
+    liveTrips.push(toBusTrip(t, data));
+  }
+
+  // Tuyến phổ biến: 3 điểm đi đầu tiên, mỗi điểm tối đa 3 điểm đến (kèm giá của chuyến đầu tiên tìm thấy).
+  const origins: string[] = [];
+  for (const r of data.routes) {
+    if (!origins.includes(r.from)) {
+      origins.push(r.from);
+    }
+  }
+  const POPULAR_ROUTES: PopularRoute[] = [];
+  for (const origin of origins.slice(0,3)) {
+    const destinations: PopularDestination[] = [];
+    for (const r of data.routes.filter(r => r.from === origin).slice(0,3)) {
+      const t = liveTrips.find(t => t.from === r.from && t.to === r.to);
+      destinations.push({to:r.to,info:`${r.distance} km - ${Number(r.duration)/60} giờ`,price:t ? `${t.price.toLocaleString('vi-VN')}đ` : 'Xem lịch trình'});
+    }
+    POPULAR_ROUTES.push({ origin, image: popularRouteImage(origin), destinations });
+  }
 
   // Destination shortcuts: only show places a route actually reaches, with live trip data.
-  const JOURNEY_CARDS = JOURNEY_PHOTOS.map(photo => {
+  const JOURNEY_CARDS: JourneyCard[] = [];
+  for (const photo of JOURNEY_PHOTOS) {
+    const reachable = data.routes.some(r => matchesRouteSearch(r.to, photo.name));
+    if (!reachable) continue;
+    // Các chuyến sắp chạy tới điểm này, và giá thấp nhất (bỏ giá 0).
     const upcoming = liveTrips.filter(t => matchesRouteSearch(t.to, photo.name) && t.date >= today());
     const prices = upcoming.map(t => t.price).filter(p => p > 0);
-    return { ...photo, reachable: data.routes.some(r => matchesRouteSearch(r.to, photo.name)), tripCount: upcoming.length, minPrice: prices.length ? Math.min(...prices) : null };
-  }).filter(card => card.reachable);
+    let minPrice: number | null = null;
+    if (prices.length) {
+      minPrice = Math.min(...prices);
+    }
+    JOURNEY_CARDS.push({ ...photo, reachable, tripCount: upcoming.length, minPrice });
+  }
 
   const [tripType, setTripType] = useState<"oneway" | "roundtrip">("oneway");
   const [fromStation, setFromStation] = useState(initialFrom);
@@ -133,30 +268,81 @@ function HomeContent({ initialFrom, initialTo }: { initialFrom: string; initialT
   const [chosenDepartDate, setDepartDate] = useState(today);
   const [returnDate, setReturnDate] = useState(today);
   const [requestedTicketCount,setTicketCount]=useState(1);
-  const [outboundId,setOutboundId]=useState('');
+  const [outboundId,setOutboundId]=useState(''); // khứ hồi: chuyến đi đã chọn (đang chọn chuyến về)
   const minimumDate = today();
-  const outbound=tripType==='roundtrip'?liveTrips.find(t=>t.id===outboundId):undefined;
+  let outbound: BusTrip | undefined = undefined;
+  if (tripType==='roundtrip') {
+    outbound = liveTrips.find(t=>t.id===outboundId);
+  }
+
+  // Chuyến đúng tuyến đang tìm.
+  function onSearchedRoute(t: BusTrip) {
+    return matchesRouteSearch(t.from,fromStation)&&matchesRouteSearch(t.to,toStation);
+  }
+
   // A chosen date with no open trip (default today, a date that sold out, or yesterday after midnight)
   // falls forward to the nearest date that still has a trip on this route.
-  const isReturnOf=(out:BusTrip,back:BusTrip)=>back.from===out.to&&back.to===out.from&&journeyTime(back.departAt)>out.arriveAt&&sameRoundTripSeatType({type:out.busLabel},{type:back.busLabel});
-  const openRouteTrips=liveTrips.filter(t=>matchesRouteSearch(t.from,fromStation)&&matchesRouteSearch(t.to,toStation)&&t.availableSeats>0&&t.date>=minimumDate);
-  const openDepartDates=[...new Set(openRouteTrips.map(t=>t.date))].sort();
-  const departDate=openDepartDates.includes(chosenDepartDate)?chosenDepartDate:(openDepartDates.find(d=>d>=chosenDepartDate)??openDepartDates[0]??chosenDepartDate);
-  const earliestReturn=outbound?vietnamDateAt(outbound.arriveAt):departDate;
-  const requestedReturnDate=returnDate<earliestReturn?earliestReturn:returnDate;
-  const returnOutbounds=outbound?[outbound]:openRouteTrips.filter(t=>t.date===departDate);
-  const openReturnDates=[...new Set(liveTrips.filter(t=>t.availableSeats>0&&t.date>=requestedReturnDate&&returnOutbounds.some(out=>isReturnOf(out,t))).map(t=>t.date))].sort();
-  const effectiveReturnDate=openReturnDates[0]&&!openReturnDates.includes(requestedReturnDate)?openReturnDates[0]:requestedReturnDate;
-  const quantityTrips=liveTrips.filter(t=>outbound
-    ? t.from===outbound.to&&t.to===outbound.from&&t.date===effectiveReturnDate&&journeyTime(t.departAt)>outbound.arriveAt&&sameRoundTripSeatType({type:outbound.busLabel},{type:t.busLabel})
-    : matchesRouteSearch(t.from,fromStation)&&matchesRouteSearch(t.to,toStation)&&t.date===departDate);
-  const availableQuantity=Math.max(0,...quantityTrips.map(t=>outbound?Math.min(outbound.availableSeats,t.availableSeats):t.availableSeats));
+  const openRouteTrips=liveTrips.filter(t=>onSearchedRoute(t)&&t.availableSeats>0&&t.date>=minimumDate);
+  const openDepartDates=uniqueDates(openRouteTrips).sort();
+  let departDate=chosenDepartDate;
+  if (!openDepartDates.includes(chosenDepartDate)) {
+    departDate=openDepartDates.find(d=>d>=chosenDepartDate)??openDepartDates[0]??chosenDepartDate;
+  }
+
+  // Ngày về sớm nhất: ngày lượt đi đến nơi (hoặc ngày đi).
+  let earliestReturn=departDate;
+  if (outbound) {
+    earliestReturn=vietnamDateAt(outbound.arriveAt);
+  }
+  let requestedReturnDate=returnDate;
+  if (returnDate<earliestReturn) {
+    requestedReturnDate=earliestReturn;
+  }
+  // Ngày về: nếu ngày đã chọn không có chuyến về phù hợp thì lấy ngày gần nhất có chuyến.
+  let returnOutbounds: BusTrip[];
+  if (outbound) {
+    returnOutbounds=[outbound];
+  } else {
+    returnOutbounds=openRouteTrips.filter(t=>t.date===departDate);
+  }
+  const openReturnTrips=liveTrips.filter(t=>t.availableSeats>0&&t.date>=requestedReturnDate&&returnOutbounds.some(out=>isReturnOf(out,t)));
+  const openReturnDates=uniqueDates(openReturnTrips).sort();
+  let effectiveReturnDate=requestedReturnDate;
+  if (openReturnDates[0]&&!openReturnDates.includes(requestedReturnDate)) {
+    effectiveReturnDate=openReturnDates[0];
+  }
+
+  // Các chuyến hiển thị trong ngày: khứ hồi đã chọn lượt đi thì là các chuyến về, ngược lại là chuyến đi.
+  function isShownTrip(t: BusTrip, routeFrom: string, routeTo: string) {
+    if (outbound) {
+      return isReturnOf(outbound,t)&&t.date===effectiveReturnDate;
+    }
+    return matchesRouteSearch(t.from,routeFrom)&&matchesRouteSearch(t.to,routeTo)&&t.date===departDate;
+  }
+
+  // Số vé tối đa có thể chọn = số ghế trống nhiều nhất trong các chuyến (khứ hồi: tính cả lượt đi).
+  const quantityTrips=liveTrips.filter(t=>isShownTrip(t,fromStation,toStation));
+  let availableQuantity=0;
+  for (const t of quantityTrips) {
+    let seats=t.availableSeats;
+    if (outbound) {
+      seats=Math.min(outbound.availableSeats,t.availableSeats);
+    }
+    availableQuantity=Math.max(availableQuantity,seats);
+  }
   const ticketCount=Math.min(requestedTicketCount,Math.max(1,availableQuantity));
-  const departureChoices=liveTrips.filter(t=>matchesRouteSearch(t.from,fromStation)&&matchesRouteSearch(t.to,toStation)&&t.availableSeats>=ticketCount&&t.date>=minimumDate);
-  const availableDepartDates=[...new Set(departureChoices.map(t=>t.date))];
-  const outboundChoices=outbound?[outbound]:departureChoices.filter(t=>t.date===departDate);
-  const returnChoices=liveTrips.filter(t=>t.date>=minimumDate&&t.availableSeats>=ticketCount&&outboundChoices.some(out=>t.from===out.to&&t.to===out.from&&journeyTime(t.departAt)>out.arriveAt&&sameRoundTripSeatType({type:out.busLabel},{type:t.busLabel})));
-  const availableReturnDates=[...new Set(returnChoices.map(t=>t.date))];
+
+  // Các ngày đi/ngày về chọn được (còn đủ ghế cho số vé).
+  const departureChoices=liveTrips.filter(t=>onSearchedRoute(t)&&t.availableSeats>=ticketCount&&t.date>=minimumDate);
+  const availableDepartDates=uniqueDates(departureChoices);
+  let outboundChoices: BusTrip[];
+  if (outbound) {
+    outboundChoices=[outbound];
+  } else {
+    outboundChoices=departureChoices.filter(t=>t.date===departDate);
+  }
+  const returnChoices=liveTrips.filter(t=>t.date>=minimumDate&&t.availableSeats>=ticketCount&&outboundChoices.some(out=>isReturnOf(out,t)));
+  const availableReturnDates=uniqueDates(returnChoices);
   const [searchError,setSearchError]=useState('');
   const [promoPage, setPromoPage] = useState(0);
 
@@ -173,12 +359,9 @@ function HomeContent({ initialFrom, initialTo }: { initialFrom: string; initialT
   const [sortBy, setSortBy] = useState<"price" | "time" | "seats">("price");
 
   // Tab mở rộng bên dưới từng thẻ chuyến xe
-  const [expandedCardTab, setExpandedCardTab] = useState<{
-    tripId: string;
-    tab: "policy";
-  } | null>(null);
+  const [expandedCardTab, setExpandedCardTab] = useState<ExpandedCardTab | null>(null);
 
-  const [recentSearches, setRecentSearches] = useState<{from:string;to:string;date:string;labelDate:string}[]>([]);
+  const [recentSearches, setRecentSearches] = useState<RecentSearch[]>([]);
 
   const [searchedRoute, setSearchedRoute] = useState({
     from: initialFrom,
@@ -199,26 +382,39 @@ function HomeContent({ initialFrom, initialTo }: { initialFrom: string; initialT
     document.getElementById('ket-qua')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }, [initialFrom, initialTo, loading]);
 
-  const handleSwap = () => {
+  // Đổi chiều điểm đi/điểm đến.
+  function handleSwap() {
     setFromStation(toStation);
     setToStation(fromStation);
-    setOutboundId('');setSearchError('');
-  };
+    setOutboundId('');
+    setSearchError('');
+  }
 
-  const scrollToResults = () => {
+  // Cuộn tới khu vực kết quả (đợi một chút để khu vực kịp hiện ra).
+  function scrollToResults() {
     setTimeout(() => {
       const el = document.getElementById("ket-qua");
       if (el) {
         el.scrollIntoView({ behavior: "smooth", block: "start" });
       }
     }, 60);
-  };
+  }
 
-  const handleSearch = (e: React.FormEvent) => {
+  // Bấm "Tìm chuyến xe": kiểm tra lựa chọn, hiện kết quả và lưu vào "Tìm kiếm gần đây".
+  function handleSearch(e: React.FormEvent) {
     e.preventDefault();
-    if (sameStation) { setSearchError('Điểm đi và điểm đến phải khác nhau.'); return; }
-    if (!availableDepartDates.includes(departDate)) { setSearchError('Vui lòng chọn ngày đi có chuyến đang mở và còn đủ ghế.'); return; }
-    if(tripType==='roundtrip'&&!availableReturnDates.includes(effectiveReturnDate)){setSearchError('Vui lòng chọn ngày về có chuyến phù hợp sau khi lượt đi đến nơi.');return;}
+    if (sameStation) {
+      setSearchError('Điểm đi và điểm đến phải khác nhau.');
+      return;
+    }
+    if (!availableDepartDates.includes(departDate)) {
+      setSearchError('Vui lòng chọn ngày đi có chuyến đang mở và còn đủ ghế.');
+      return;
+    }
+    if(tripType==='roundtrip'&&!availableReturnDates.includes(effectiveReturnDate)){
+      setSearchError('Vui lòng chọn ngày về có chuyến phù hợp sau khi lượt đi đến nơi.');
+      return;
+    }
     setSearchError('');
     setSearchedRoute({ from: fromStation, to: toStation });
     setShowResults(true);
@@ -227,6 +423,7 @@ function HomeContent({ initialFrom, initialTo }: { initialFrom: string; initialT
     const [y, m, d] = departDate.split("-");
     const formattedLabel = `${d}/${m}/${y}`;
 
+    // Thêm vào đầu danh sách (bỏ qua nếu đã có), giữ tối đa 3 mục.
     setRecentSearches((prev) => {
       const exists = prev.some(
         (item) =>
@@ -247,24 +444,102 @@ function HomeContent({ initialFrom, initialTo }: { initialFrom: string; initialT
     });
 
     scrollToResults();
-  };
+  }
 
-  const handleSelectPopularRoute = (from: string, to: string) => {
-    setOutboundId('');setSearchError('');
+  // Bấm một tuyến phổ biến: điền điểm đi/đến và hiện kết quả.
+  function handleSelectPopularRoute(from: string, to: string) {
+    setOutboundId('');
+    setSearchError('');
     setFromStation(from);
     setToStation(to);
     setSearchedRoute({ from, to });
     setShowResults(true);
     setExpandedCardTab(null);
     scrollToResults();
-  };
+  }
 
-  const handleClearFilters = () => {
+  // Bấm một mục "Tìm kiếm gần đây".
+  function handleSelectRecentSearch(item: RecentSearch) {
+    setFromStation(item.from);
+    setToStation(item.to);
+    setDepartDate(item.date);
+    setOutboundId('');
+    setSearchError('');
+    setSearchedRoute({ from: item.from, to: item.to });
+    setShowResults(true);
+    scrollToResults();
+  }
+
+  function handleClearFilters() {
     setSelectedTimeSlots([]);
     setSelectedBusTypes([]);
     setSelectedRows([]);
     setSelectedDecks([]);
-  };
+  }
+
+  // Đổi một chiều/khứ hồi thì chọn lại chuyến đi.
+  function changeTripType(type: "oneway" | "roundtrip") {
+    setTripType(type);
+    setOutboundId('');
+  }
+
+  function changeFromStation(value: string) {
+    setFromStation(value);
+    setOutboundId('');
+    setSearchError('');
+  }
+
+  function changeToStation(value: string) {
+    setToStation(value);
+    setOutboundId('');
+    setSearchError('');
+  }
+
+  function changeDepartDate(value: string) {
+    setDepartDate(value);
+    setOutboundId('');
+    setSearchError('');
+  }
+
+  function changeReturnDate(value: string) {
+    setReturnDate(value);
+    setSearchError('');
+  }
+
+  function changeTicketCount(value: string) {
+    setTicketCount(Number(value));
+    setOutboundId('');
+  }
+
+  // Bấm "Chọn chuyến": khứ hồi chưa chọn lượt đi thì ghi nhớ lượt đi và chuyển sang chọn chuyến về;
+  // ngược lại sang trang đặt vé.
+  function handleChooseTrip(trip: BusTrip) {
+    if(tripType==='roundtrip'&&!outbound){
+      setOutboundId(trip.id);
+      // Ngày về không được trước ngày lượt đi đến nơi.
+      const arrivalDate=vietnamDateAt(trip.arriveAt);
+      setReturnDate(returnDate<arrivalDate?arrivalDate:returnDate);
+      handleClearFilters();
+      setExpandedCardTab(null);
+      scrollToResults();
+      return;
+    }
+    const params = new URLSearchParams({
+      tripId: outbound?.id??trip.id,
+      count: String(ticketCount),
+      from: trip.from,
+      to: trip.to,
+      fromStation: trip.fromStation,
+      toStation: trip.toStation,
+      departTime: trip.departTime,
+      arriveTime: trip.arriveTime,
+      date: trip.date,
+      busLabel: trip.busLabel,
+      price: String(trip.price),
+    });
+    if(outbound)params.set('returnTripId',trip.id);
+    router.push(`/dat-ve?${params.toString()}`);
+  }
 
   const hasActiveFilters =
     selectedTimeSlots.length > 0 ||
@@ -272,69 +547,87 @@ function HomeContent({ initialFrom, initialTo }: { initialFrom: string; initialT
     selectedRows.length > 0 ||
     selectedDecks.length > 0;
 
-  // Lọc và sắp xếp danh sách chuyến xe
-  const filteredAndSortedTrips = (() => {
-    const byRoute = liveTrips.filter(
-      (t) => (outbound
-        ? t.from===outbound.to&&t.to===outbound.from&&t.date===effectiveReturnDate&&journeyTime(t.departAt)>outbound.arriveAt&&sameRoundTripSeatType({type:outbound.busLabel},{type:t.busLabel})
-        : matchesRouteSearch(t.from,searchedRoute.from)&&matchesRouteSearch(t.to,searchedRoute.to)&&t.date===departDate) && t.availableSeats>=ticketCount
-    );
+  // Chuyến có qua được bộ lọc bên trái không.
+  function passesFilters(trip: BusTrip) {
+    // Lọc theo giờ đi
+    if (selectedTimeSlots.length > 0) {
+      const hour = Number(trip.departTime.split(":")[0]);
+      const matchTime = selectedTimeSlots.some((slotId) => {
+        const slot = TIME_SLOTS.find((s) => s.id === slotId);
+        return slot ? hour >= slot.start && hour < slot.end : false;
+      });
+      if (!matchTime) return false;
+    }
 
-    const filtered = byRoute.filter((trip) => {
-      // Lọc theo giờ đi
-      if (selectedTimeSlots.length > 0) {
-        const hour = Number(trip.departTime.split(":")[0]);
-        const matchTime = selectedTimeSlots.some((slotId) => {
-          const slot = TIME_SLOTS.find((s) => s.id === slotId);
-          return slot ? hour >= slot.start && hour < slot.end : false;
-        });
-        if (!matchTime) return false;
-      }
+    // Lọc theo loại xe
+    if (
+      selectedBusTypes.length > 0 &&
+      !selectedBusTypes.includes(trip.busCategory)
+    ) {
+      return false;
+    }
 
-      // Lọc theo loại xe
-      if (
-        selectedBusTypes.length > 0 &&
-        !selectedBusTypes.includes(trip.busCategory)
-      ) {
-        return false;
-      }
+    // Lọc theo hàng ghế
+    if (
+      selectedRows.length > 0 &&
+      !selectedRows.some((r) => trip.rowPositions.includes(r))
+    ) {
+      return false;
+    }
 
-      // Lọc theo hàng ghế
-      if (
-        selectedRows.length > 0 &&
-        !selectedRows.some((r) => trip.rowPositions.includes(r))
-      ) {
-        return false;
-      }
+    // Lọc theo tầng
+    if (
+      selectedDecks.length > 0 &&
+      !selectedDecks.some((d) => trip.decks.includes(d))
+    ) {
+      return false;
+    }
 
-      // Lọc theo tầng
-      if (
-        selectedDecks.length > 0 &&
-        !selectedDecks.some((d) => trip.decks.includes(d))
-      ) {
-        return false;
-      }
+    return true;
+  }
 
-      return true;
-    });
+  // Lọc và sắp xếp danh sách chuyến xe (theo tuyến đã bấm tìm, đủ ghế, qua bộ lọc).
+  const filteredAndSortedTrips: BusTrip[] = [];
+  for (const t of liveTrips) {
+    if (isShownTrip(t,searchedRoute.from,searchedRoute.to) && t.availableSeats>=ticketCount && passesFilters(t)) {
+      filteredAndSortedTrips.push(t);
+    }
+  }
+  filteredAndSortedTrips.sort((a, b) => {
+    if (sortBy === "price") return a.price - b.price;
+    if (sortBy === "seats") return b.availableSeats - a.availableSeats;
+    return a.departTime.localeCompare(b.departTime);
+  });
 
-    return [...filtered].sort((a, b) => {
-      if (sortBy === "price") return a.price - b.price;
-      if (sortBy === "seats") return b.availableSeats - a.availableSeats;
-      return a.departTime.localeCompare(b.departTime);
-    });
-  })();
+  // "Tìm kiếm gần đây" chỉ hiện các mục còn chuyến đủ ghế.
+  const visibleRecentSearches = recentSearches.filter(item => item.date >= minimumDate&&liveTrips.some(trip=>trip.date===item.date&&matchesRouteSearch(trip.from,item.from)&&matchesRouteSearch(trip.to,item.to)&&trip.availableSeats>=ticketCount));
 
-  const toggleCardDetailTab = (
-    tripId: string,
-    tab: "policy"
-  ) => {
+  // Các lựa chọn số vé: 1..số vé tối đa.
+  const ticketCountOptions: number[] = [];
+  for (let count = 1; count <= availableQuantity; count++) {
+    ticketCountOptions.push(count);
+  }
+
+  // Ngày về nhỏ nhất được chọn.
+  let minReturnDate=minimumDate;
+  if (earliestReturn>minimumDate) {
+    minReturnDate=earliestReturn;
+  }
+
+  // Bấm lại "Lưu ý" của thẻ đang mở thì đóng, bấm thẻ khác thì mở thẻ đó.
+  function toggleCardDetailTab(tripId: string, tab: "policy") {
     setExpandedCardTab((prev) =>
       prev && prev.tripId === tripId && prev.tab === tab
         ? null
         : { tripId, tab }
     );
-  };
+  }
+
+  // Nhãn nút chọn chuyến.
+  let chooseTripText = 'Chọn chuyến';
+  if (tripType==='roundtrip') {
+    chooseTripText = outbound ? 'Chọn chuyến về' : 'Chọn chuyến đi';
+  }
 
   return (
     <div className={styles.pageWrapper}>
@@ -375,7 +668,7 @@ function HomeContent({ initialFrom, initialTo }: { initialFrom: string; initialT
                   type="radio"
                   name="tripType"
                   checked={tripType === "oneway"}
-                  onChange={() => {setTripType("oneway");setOutboundId('');}}
+                  onChange={() => changeTripType("oneway")}
                   className={styles.radioInput}
                 />
                 Một chiều
@@ -390,7 +683,7 @@ function HomeContent({ initialFrom, initialTo }: { initialFrom: string; initialT
                   type="radio"
                   name="tripType"
                   checked={tripType === "roundtrip"}
-                  onChange={() => {setTripType("roundtrip");setOutboundId('');}}
+                  onChange={() => changeTripType("roundtrip")}
                   className={styles.radioInput}
                 />
                 Khứ hồi
@@ -412,7 +705,7 @@ function HomeContent({ initialFrom, initialTo }: { initialFrom: string; initialT
                 <span className={styles.inputLabel}>Điểm đi</span>
                 <select
                   value={fromStation}
-                  onChange={(e) => {setFromStation(e.target.value);setOutboundId('');setSearchError('');}}
+                  onChange={(e) => changeFromStation(e.target.value)}
                   className={styles.selectField}
                 >
                   <option value="">Tất cả bến xe</option>
@@ -438,7 +731,7 @@ function HomeContent({ initialFrom, initialTo }: { initialFrom: string; initialT
                 <span className={styles.inputLabel}>Điểm đến</span>
                 <select
                   value={toStation}
-                  onChange={(e) => {setToStation(e.target.value);setOutboundId('');setSearchError('');}}
+                  onChange={(e) => changeToStation(e.target.value)}
                   className={styles.selectField}
                 >
                   <option value="">Tất cả bến xe</option>
@@ -454,7 +747,7 @@ function HomeContent({ initialFrom, initialTo }: { initialFrom: string; initialT
 
             <div className={styles.inputBox}>
               <span className={styles.inputLabel}>Ngày đi</span>
-              <AvailableDatePicker label="Ngày đi" value={departDate} availableDates={availableDepartDates} minDate={minimumDate} disabled={loading} onChange={value=>{setDepartDate(value);setOutboundId('');setSearchError('');}}/>
+              <AvailableDatePicker label="Ngày đi" value={departDate} availableDates={availableDepartDates} minDate={minimumDate} disabled={loading} onChange={changeDepartDate}/>
               <span className={styles.dayOfWeekText}>
                 {availableDepartDates.includes(departDate)?getVietnameseDayOfWeek(departDate):''}
               </span>
@@ -463,7 +756,7 @@ function HomeContent({ initialFrom, initialTo }: { initialFrom: string; initialT
             {tripType === "roundtrip" && (
               <div className={styles.inputBox}>
                 <span className={styles.inputLabel}>Ngày về</span>
-                <AvailableDatePicker label="Ngày về" value={effectiveReturnDate} availableDates={availableReturnDates} minDate={earliestReturn>minimumDate?earliestReturn:minimumDate} disabled={loading} onChange={value=>{setReturnDate(value);setSearchError('');}}/>
+                <AvailableDatePicker label="Ngày về" value={effectiveReturnDate} availableDates={availableReturnDates} minDate={minReturnDate} disabled={loading} onChange={changeReturnDate}/>
                 <span className={styles.dayOfWeekText}>
                   {availableReturnDates.includes(effectiveReturnDate)?getVietnameseDayOfWeek(effectiveReturnDate):''}
                 </span>
@@ -472,9 +765,9 @@ function HomeContent({ initialFrom, initialTo }: { initialFrom: string; initialT
 
             <div className={styles.inputBox}>
               <label htmlFor="search-ticket-count" className={styles.inputLabel}>Số vé</label>
-              <select id="search-ticket-count" value={availableQuantity?ticketCount:0} disabled={loading||availableQuantity===0} onChange={event=>{setTicketCount(Number(event.target.value));setOutboundId('');}} className={styles.selectField}>
+              <select id="search-ticket-count" value={availableQuantity?ticketCount:0} disabled={loading||availableQuantity===0} onChange={event=>changeTicketCount(event.target.value)} className={styles.selectField}>
                 {availableQuantity===0&&<option value={0}>{loading?'Đang tải…':quantityTrips.length?'Không còn ghế trống':'Chưa có chuyến phù hợp'}</option>}
-                {Array.from({length:availableQuantity},(_,index)=>index+1).map(count=><option key={count} value={count}>{count}</option>)}
+                {ticketCountOptions.map(count=><option key={count} value={count}>{count}</option>)}
               </select>
             </div>
 
@@ -484,19 +777,11 @@ function HomeContent({ initialFrom, initialTo }: { initialFrom: string; initialT
           <div className={styles.recentSection}>
             <div className={styles.recentTitle}>Tìm kiếm gần đây</div>
             <div className={styles.recentList}>
-              {recentSearches.filter(item => item.date >= minimumDate&&liveTrips.some(trip=>trip.date===item.date&&matchesRouteSearch(trip.from,item.from)&&matchesRouteSearch(trip.to,item.to)&&trip.availableSeats>=ticketCount)).map((item, idx) => (
+              {visibleRecentSearches.map((item, idx) => (
                 <button
                   key={idx}
                   type="button"
-                  onClick={() => {
-                    setFromStation(item.from);
-                    setToStation(item.to);
-                    setDepartDate(item.date);
-                    setOutboundId('');setSearchError('');
-                    setSearchedRoute({ from: item.from, to: item.to });
-                    setShowResults(true);
-                    scrollToResults();
-                  }}
+                  onClick={() => handleSelectRecentSearch(item)}
                   className={styles.recentChip}
                 >
                   <div className={styles.recentRoute}>
@@ -829,27 +1114,10 @@ function HomeContent({ initialFrom, initialTo }: { initialFrom: string; initialT
                         </button>
                         <button
                           type="button"
-                          onClick={() => {
-                            if(tripType==='roundtrip'&&!outbound){setOutboundId(trip.id);setReturnDate(returnDate<vietnamDateAt(trip.arriveAt)?vietnamDateAt(trip.arriveAt):returnDate);handleClearFilters();setExpandedCardTab(null);scrollToResults();return;}
-                            const params = new URLSearchParams({
-                              tripId: outbound?.id??trip.id,
-                              count: String(ticketCount),
-                              from: trip.from,
-                              to: trip.to,
-                              fromStation: trip.fromStation,
-                              toStation: trip.toStation,
-                              departTime: trip.departTime,
-                              arriveTime: trip.arriveTime,
-                              date: trip.date,
-                              busLabel: trip.busLabel,
-                              price: String(trip.price),
-                            });
-                            if(outbound)params.set('returnTripId',trip.id);
-                            router.push(`/dat-ve?${params.toString()}`);
-                          }}
+                          onClick={() => handleChooseTrip(trip)}
                           className={styles.chooseTripBtn}
                         >
-                          {tripType==='roundtrip'?(outbound?'Chọn chuyến về':'Chọn chuyến đi'):'Chọn chuyến'}
+                          {chooseTripText}
                         </button>
                       </div>
 
