@@ -5,8 +5,13 @@ import CustomerAccountButton from './CustomerAccountButton';
 import HeaderRouteSearch from './HeaderRouteSearch';
 import styles from './CustomerHeader.module.css';
 
+// Thanh trên cùng của trang khách hàng: logo, ô tìm tuyến (nếu bật) và nút tài khoản.
 export function CustomerTopbar({search=false}:{search?:boolean}) {
-  return <div className={styles.topBar + (search ? ' ' + styles.withSearch : '')}>
+  let topBarClass = styles.topBar;
+  if (search) {
+    topBarClass += ' ' + styles.withSearch;
+  }
+  return <div className={topBarClass}>
     <Link prefetch={false} href="/" className={styles.brandLink} aria-label="Funtrip — Trang chủ"><BrandLogo /></Link>
     {search && <div className={styles.searchSlot}><HeaderRouteSearch /></div>}
     <div className={styles.authAction}>
@@ -17,21 +22,47 @@ export function CustomerTopbar({search=false}:{search?:boolean}) {
   </div>;
 }
 
-const navigation = [
+// Một mục trong menu điều hướng.
+interface NavigationItem {
+  href: string;
+  label: string;
+  id: string;
+}
+
+const navigation: NavigationItem[] = [
   {href:'/',label:'TRANG CHỦ',id:'home'},
   {href:'/lich-trinh',label:'LỊCH TRÌNH',id:'schedule'},
   {href:'/#tuyen-pho-bien',label:'TUYẾN PHỔ BIẾN',id:'popular'},
   {href:'/#khuyen-mai',label:'KHUYẾN MÃI',id:'promotions'},
   {href:'/ve-cua-toi',label:'VÉ CỦA TÔI',id:'tickets'},
 ];
+
+// Phần trên trang chủ mà mục menu cuộn tới (null = mục menu là trang riêng).
+function homeSectionOf(id: string): 'tuyen-pho-bien' | 'khuyen-mai' | null {
+  if (id === 'popular') {
+    return 'tuyen-pho-bien';
+  }
+  if (id === 'promotions') {
+    return 'khuyen-mai';
+  }
+  return null;
+}
+
+// Menu điều hướng chính; mục đang mở được tô đậm.
 export function CustomerNav({active}:{active:'home'|'schedule'|'tickets'|'profile'}) {
   return <nav className={styles.navMenu} aria-label="Điều hướng chính">
     {navigation.map(item => {
-      const className = styles.navItem + (item.id === active ? ' ' + styles.navItemActive : '');
-      const section = item.id === 'popular' ? 'tuyen-pho-bien' : item.id === 'promotions' ? 'khuyen-mai' : null;
-      return section
-        ? <HomeSectionLink key={item.id} section={section} className={className}>{item.label}</HomeSectionLink>
-        : <Link prefetch={false} key={item.id} href={item.href} className={className} aria-current={item.id === active ? 'page' : undefined}>{item.label}</Link>;
+      const isActive = item.id === active;
+      let className = styles.navItem;
+      if (isActive) {
+        className += ' ' + styles.navItemActive;
+      }
+      // Mục "Tuyến phổ biến" và "Khuyến mãi" cuộn tới phần tương ứng trên trang chủ.
+      const section = homeSectionOf(item.id);
+      if (section) {
+        return <HomeSectionLink key={item.id} section={section} className={className}>{item.label}</HomeSectionLink>;
+      }
+      return <Link prefetch={false} key={item.id} href={item.href} className={className} aria-current={isActive ? 'page' : undefined}>{item.label}</Link>;
     })}
   </nav>;
 }
