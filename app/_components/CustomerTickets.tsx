@@ -42,7 +42,7 @@ function TicketCard({ticket,returnTicket,serverNow,onChanged}:{ticket:CustomerTi
   <h3 className={styles.route}>{ticket.from} <span aria-hidden="true">→</span> {ticket.to}</h3>
   <p className={styles.meta}>{dateTime(ticket.departure)} · {ticket.trip} · Ghế {ticket.seat}</p><p className={styles.booked}>Ngày đặt: {ticket.booked}</p>
   {returnTicket&&<div><strong>Vé khứ hồi</strong><p className={styles.meta}>Lượt đi: {statusLabel(ticket)}</p><p className={styles.meta}>Lượt về: {returnTicket.from} → {returnTicket.to}<br/>{dateTime(returnTicket.departure)} · {returnTicket.trip} · Ghế {returnTicket.seat} · {statusLabel(returnTicket)}</p></div>}
-  {ticket.exchangeOrigin&&<p className={styles.booked}>Vé được đổi từ vé {ticket.exchangeOrigin} (không được đổi thêm).</p>}
+  {ticket.exchangeOrigin&&<p className={styles.booked}>Vé được đổi từ vé {ticket.exchangeOrigin}.</p>}
   {ticket.exchangedTo&&<p className={styles.booked}>Đã đổi sang vé {ticket.exchangedTo}. Ghế cũ đã được trả.</p>}
   {ticket.refundStatus&&ticket.refundAmount!=null&&<p className={styles.booked}>{ticket.refundKind==='Hoàn chênh lệch đổi vé'?'Hoàn chênh lệch đổi vé':ticket.refundKind==='Hủy vé'?'Hoàn tiền hủy vé (đã trừ phí)':'Số tiền hoàn'}: {money(ticket.refundAmount)}</p>}
   {ticket.refundStatus && <p className={styles.booked}>{ticket.refundStatus === 'Chờ chuyển tiền' ? 'Đang chờ hoàn tiền qua ngân hàng.' : ticket.refundStatus === 'Đã hoàn tiền' ? 'Đã hoàn tiền qua ngân hàng.' : 'Giao dịch hoàn tiền đang được kiểm tra, đối soát.'}</p>}
@@ -68,7 +68,7 @@ function TicketCard({ticket,returnTicket,serverNow,onChanged}:{ticket:CustomerTi
       <button type="button" className={styles.cancel} disabled={!cancel.allowed||canceling} title={cancel.reason??undefined} onClick={()=>setCancelTicket(item)}>{returnTicket?(item.id===ticket.id?'Hủy lượt đi':'Hủy lượt về'):'Hủy vé'}</button>
     </div>
     {exchange.allowed&&<p className={styles.booked}>Đổi vé lúc này: {exchange.feePercent?`phí ${exchange.feePercent}% số tiền đã trả`:'miễn phí'} + chênh lệch giá.</p>}
-    {cancel.allowed&&cancel.settlement&&<p className={styles.booked}>Hủy lúc này: phí {cancel.settlement.feePercent}% ({money(cancel.settlement.fee)}), hoàn {money(cancel.settlement.refund)}.</p>}
+    {cancel.allowed&&cancel.settlement&&<p className={styles.booked}>Hủy lúc này: miễn phí, hoàn {money(cancel.settlement.refund)}.</p>}
     {reasons.map(reason=><p key={reason} className={styles.expired} role="note">{reason}</p>)}</div>;
   })}
   </div>

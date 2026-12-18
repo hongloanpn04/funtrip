@@ -611,8 +611,8 @@ function SeatBookingContent() {
                   </li>
                   <li>
                     Đổi/hủy vé trực tuyến trước giờ khởi hành ít nhất{" "}
-                    <strong>{CHANGE_LOCK_HOURS} tiếng</strong>. Hủy: phí 10% (còn ≥ 24 tiếng) hoặc 30% (còn {CHANGE_LOCK_HOURS} – dưới 24 tiếng) trên số tiền đã trả.
-                    Đổi (tối đa 1 lần): miễn phí (còn ≥ 24 tiếng) hoặc phí 10% (còn {CHANGE_LOCK_HOURS} – dưới 24 tiếng), cộng chênh lệch giá vé.
+                    <strong>{CHANGE_LOCK_HOURS} tiếng</strong>, miễn phí hủy và phí đổi.
+                    Hủy vé được hoàn toàn bộ số tiền đã trả. Đổi vé không giới hạn số lần, có thể sang tuyến khác và chỉ thanh toán thêm hoặc hoàn lại phần chênh lệch giá.
                   </li>
                 </ul>
                 <button

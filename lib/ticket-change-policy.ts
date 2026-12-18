@@ -3,20 +3,17 @@
 // All money is computed from what the customer actually paid (ve.gia_ve: base + surcharge - voucher),
 // never from the listed fare, so a voucher discount can never be turned into a cash refund.
 
-export const CHANGE_LOCK_HOURS = 4;
-export const CHANGE_FREE_HOURS = 24;
-// Cancellation fee by hours left before departure (first matching tier wins; below the last tier: locked).
-export const CANCEL_FEE_TIERS = [{ minHours: 24, percent: 10 }, { minHours: CHANGE_LOCK_HOURS, percent: 30 }] as const;
-// Exchange fee, a percentage of the amount paid for the old ticket.
-export const EXCHANGE_FEE_TIERS = [{ minHours: 24, percent: 0 }, { minHours: CHANGE_LOCK_HOURS, percent: 10 }] as const;
-export const MAX_EXCHANGES_PER_TICKET = 1;
+export const CHANGE_LOCK_HOURS = 12;
+// Eligible cancellations and exchanges are free; only the new ticket's price difference is settled.
+export const CANCEL_FEE_TIERS = [{ minHours: CHANGE_LOCK_HOURS, percent: 0 }] as const;
+export const EXCHANGE_FEE_TIERS = [{ minHours: CHANGE_LOCK_HOURS, percent: 0 }] as const;
 
 export type ChangeTicket = {
   status: string;
   refunded?: boolean;
   // A refund request already exists for the ticket.
   refundPending?: boolean;
-  // The ticket was itself issued by an exchange, or already has an exchange (pending or completed).
+  // Origin is retained for history; it does not limit subsequent exchanges.
   exchangeOrigin?: string | null;
   exchangePending?: boolean;
   tripStatus?: string | null;
@@ -52,8 +49,7 @@ export function cancellationEligibility(ticket: ChangeTicket, now: string | Date
 
 export function exchangeEligibility(ticket: ChangeTicket, now: string | Date | number): ChangeEligibility {
   const hours = hoursBefore(ticket.departure, now);
-  const reason = blocked(ticket, hours, 'đổi')
-    ?? (ticket.exchangeOrigin ? `Mỗi vé chỉ được đổi tối đa ${MAX_EXCHANGES_PER_TICKET} lần. Vé này được tạo từ lần đổi vé ${ticket.exchangeOrigin}.` : null);
+  const reason = blocked(ticket, hours, 'đổi');
   return { allowed: !reason, reason, hoursLeft: hours, feePercent: reason ? 0 : tierPercent(EXCHANGE_FEE_TIERS, hours)! };
 }
 
@@ -78,4 +74,4 @@ export function exchangeTargetReason(departure: string | Date, now: string | Dat
   return hoursBefore(departure, now) < CHANGE_LOCK_HOURS ? `Chuyến mới phải khởi hành sau thời điểm hiện tại ít nhất ${CHANGE_LOCK_HOURS} tiếng.` : null;
 }
 
-export const changePolicySummary = `Đổi/hủy trực tuyến trước giờ khởi hành ít nhất ${CHANGE_LOCK_HOURS} tiếng. Hủy: trước ≥ 24 tiếng phí 10%, từ ${CHANGE_LOCK_HOURS} đến dưới 24 tiếng phí 30% số tiền đã trả. Đổi (tối đa ${MAX_EXCHANGES_PER_TICKET} lần): trước ≥ 24 tiếng miễn phí, từ ${CHANGE_LOCK_HOURS} đến dưới 24 tiếng phí 10% số tiền đã trả, cộng chênh lệch giá vé.`;
+export const changePolicySummary = `Đổi/hủy trực tuyến miễn phí khi còn ít nhất ${CHANGE_LOCK_HOURS} tiếng trước giờ khởi hành. Hủy vé được hoàn toàn bộ số tiền đã trả. Đổi vé không giới hạn số lần, có thể sang tuyến khác và chỉ thanh toán thêm hoặc hoàn lại chênh lệch giá vé. Còn dưới ${CHANGE_LOCK_HOURS} tiếng không được đổi/hủy trực tuyến.`;

@@ -1,7 +1,7 @@
 'use client';
 import {useEffect,useRef,useState,type FormEvent} from 'react';
 import {refundBanks} from '@/lib/refund-banks';
-import type {CancellationSettlement} from '@/lib/ticket-change-policy';
+import {CHANGE_LOCK_HOURS,type CancellationSettlement} from '@/lib/ticket-change-policy';
 import {CancellationBreakdown} from './TicketChangeBreakdown';
 import styles from './PaidCancellationDialog.module.css';
 import changeStyles from './TicketChange.module.css';
@@ -39,11 +39,11 @@ export default function PaidCancellationDialog({ticket,onClose,onSaved,lateRefun
     <h2 id="paid-cancellation-title">{lateRefund?(returnTicket?'Yêu cầu hoàn tiền cả hai lượt ·':'Yêu cầu hoàn tiền ·'):'Hủy vé'} {ticket.id}</h2>
     <p>{returnTicket?'Lượt đi: ':''}{ticket.trip} · Ghế {ticket.seat}</p>{returnTicket&&<p>Lượt về: {returnTicket.trip} · Ghế {returnTicket.seat}</p>}
     {!feeBased&&<p className={styles.amount}>Số tiền được hoàn: <strong>{(ticket.price+(returnTicket?.price??0)).toLocaleString('vi-VN')}đ</strong></p>}
-    {feeBased&&!preview&&!previewError&&<p role="status">Đang tính phí hủy và số tiền hoàn…</p>}
+    {feeBased&&!preview&&!previewError&&<p role="status">Đang kiểm tra điều kiện hủy và số tiền hoàn…</p>}
     {previewError&&<p role="alert" className={changeStyles.reason}>{previewError}</p>}
     {preview&&!preview.eligibility.allowed&&<p role="alert" className={changeStyles.reason}>{preview.eligibility.reason}</p>}
     {preview?.settlement&&<CancellationBreakdown settlement={preview.settlement} hoursLeft={preview.eligibility.hoursLeft}/>}
-    {lateRefund?<><p>Đã nhận tiền sau khi hủy thanh toán. Vé vẫn bị hủy và ghế đã được trả.</p><p>Số điện thoại liên hệ: {ticket.phone||'Theo tài khoản khách hàng'}</p></>:<p>{ticket.price===0?'Xác nhận hủy sẽ trả ghế ngay, không phát sinh hoàn tiền.':'Phí hủy tính trên số tiền bạn đã thực trả (sau giảm giá): 10% nếu còn ≥ 24 tiếng, 30% nếu còn 4 – dưới 24 tiếng; dưới 4 tiếng không hủy trực tuyến. Xác nhận hủy sẽ trả ghế ngay và gửi yêu cầu hoàn tiền đến quản trị viên.'}</p>}
+    {lateRefund?<><p>Đã nhận tiền sau khi hủy thanh toán. Vé vẫn bị hủy và ghế đã được trả.</p><p>Số điện thoại liên hệ: {ticket.phone||'Theo tài khoản khách hàng'}</p></>:<p>{ticket.price===0?`Chỉ hủy khi còn ít nhất ${CHANGE_LOCK_HOURS} tiếng trước giờ khởi hành. Xác nhận hủy sẽ trả ghế ngay, không phát sinh hoàn tiền.`:`Miễn phí hủy khi còn ít nhất ${CHANGE_LOCK_HOURS} tiếng trước giờ khởi hành, hoàn toàn bộ số tiền đã thực trả sau giảm giá. Còn dưới ${CHANGE_LOCK_HOURS} tiếng không hủy trực tuyến. Xác nhận hủy sẽ trả ghế ngay và gửi yêu cầu hoàn tiền đến quản trị viên.`}</p>}
     {refundable&&<p>Nhập tài khoản nhận tiền để quản trị viên chuyển hoàn:</p>}
     <form onSubmit={submit}>
       <fieldset disabled={busy||blocked}>
