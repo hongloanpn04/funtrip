@@ -4,9 +4,10 @@ import {CustomerTopbar, CustomerNav} from "../../_components/CustomerHeader";
 import React, { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { matchesRouteSearch } from '@/lib/route-search';
-import { useCatalogue } from '../useCatalogue';
+import { useCatalogue, type Catalogue } from '../useCatalogue';
 import styles from "./lichTrinh.module.css";
 
+// Một dòng trong bảng lịch trình.
 interface ScheduleRoute {
   id: string;
   from: string;
@@ -17,47 +18,98 @@ interface ScheduleRoute {
   price: number;
 }
 
+// Nhóm các tuyến có cùng điểm đi.
 interface RouteGroup {
   groupId: string;
   originTitle: string;
   routes: ScheduleRoute[];
 }
 
+// Gom các tuyến theo điểm đi. Mỗi tuyến lấy loại xe và giá vé từ chuyến đầu tiên của tuyến đó.
+function buildScheduleGroups(data: Catalogue): RouteGroup[] {
+  // Các điểm đi (không trùng, giữ thứ tự xuất hiện).
+  const origins: string[] = [];
+  for (const r of data.routes) {
+    if (!origins.includes(r.from)) {
+      origins.push(r.from);
+    }
+  }
+  const groups: RouteGroup[] = [];
+  for (const origin of origins) {
+    const routes: ScheduleRoute[] = [];
+    for (const r of data.routes) {
+      if (r.from !== origin) continue;
+      const t = data.trips.find(t => t.route === r.id);
+      const v = data.vehicles.find(v => v.id === t?.vehicle);
+      let price = 0;
+      if (t) {
+        price = Number(t.base) + Number(t.fee); // giá cơ sở + phụ thu
+      }
+      routes.push({
+        id: r.id,
+        from: r.from,
+        to: r.to,
+        busType: v?.type ?? 'Xem chuyến',
+        distance: `${r.distance} km`,
+        duration: `${Number(r.duration) / 60} giờ`, // server lưu theo phút
+        price,
+      });
+    }
+    groups.push({ groupId: origin, originTitle: `Tuyến từ ${origin}`, routes });
+  }
+  return groups;
+}
+
 // Keep schedule filters in sync with searches from the home header.
+// (Đổi key khi tham số tìm kiếm trên URL đổi để ô nhập lấy lại giá trị mới.)
 export default function SchedulePage() {
-  const params = useSearchParams(), from = params.get('from') ?? '', to = params.get('to') ?? '';
+  const params = useSearchParams();
+  const from = params.get('from') ?? '';
+  const to = params.get('to') ?? '';
   return <ScheduleContent key={JSON.stringify([from,to])} initialFrom={from} initialTo={to} />;
 }
 
-function ScheduleContent({initialFrom,initialTo}:{initialFrom:string;initialTo:string}) {
+interface ScheduleContentProps {
+  initialFrom: string;
+  initialTo: string;
+}
+
+// Trang lịch trình: bảng các tuyến, lọc theo điểm đi/điểm đến.
+function ScheduleContent({initialFrom,initialTo}:ScheduleContentProps) {
   const router = useRouter();
   const { data, error } = useCatalogue();
-  const SCHEDULE_GROUPS: RouteGroup[] = Array.from(new Set(data.routes.map(r=>r.from))).map(origin=>({groupId:origin,originTitle:`Tuyến từ ${origin}`,routes:data.routes.filter(r=>r.from===origin).map(r=>{const t=data.trips.find(t=>t.route===r.id);const v=data.vehicles.find(v=>v.id===t?.vehicle);return{id:r.id,from:r.from,to:r.to,busType:v?.type??'Xem chuyến',distance:`${r.distance} km`,duration:`${Number(r.duration)/60} giờ`,price:t?Number(t.base)+Number(t.fee):0};})}));
+  const SCHEDULE_GROUPS = buildScheduleGroups(data);
   const [fromInput, setFromInput] = useState(initialFrom);
   const [toInput, setToInput] = useState(initialTo);
 
-  const handleSwap = () => {
+  function handleSwap() {
     setFromInput(toInput);
     setToInput(fromInput);
-  };
+  }
 
-  // Lọc danh sách tuyến theo điểm đi và điểm đến
-  const filteredGroups = (() => {
-    return SCHEDULE_GROUPS.map((group) => {
-      const matchedRoutes = group.routes.filter((route) =>
-        matchesRouteSearch(route.from, fromInput) && matchesRouteSearch(route.to, toInput)
-      );
+  function clearFilters() {
+    setFromInput("");
+    setToInput("");
+  }
 
-      return {
-        ...group,
-        routes: matchedRoutes,
-      };
-    }).filter((group) => group.routes.length > 0);
-  })();
+  // Lọc danh sách tuyến theo điểm đi và điểm đến (bỏ các nhóm không còn tuyến nào)
+  const filteredGroups: RouteGroup[] = [];
+  for (const group of SCHEDULE_GROUPS) {
+    const matchedRoutes: ScheduleRoute[] = [];
+    for (const route of group.routes) {
+      if (matchesRouteSearch(route.from, fromInput) && matchesRouteSearch(route.to, toInput)) {
+        matchedRoutes.push(route);
+      }
+    }
+    if (matchedRoutes.length > 0) {
+      filteredGroups.push({ ...group, routes: matchedRoutes });
+    }
+  }
 
-  const handleSelectRoute = (from: string, to: string) => {
+  // Chọn tuyến: về trang chủ với điểm đi/điểm đến đã điền sẵn để tìm chuyến.
+  function handleSelectRoute(from: string, to: string) {
     router.push(`/?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`);
-  };
+  }
 
   return (
     <div className={styles.pageWrapper}>
@@ -169,10 +221,7 @@ function ScheduleContent({initialFrom,initialTo}:{initialFrom:string;initialTo:s
             </p>
             <button
               type="button"
-              onClick={() => {
-                setFromInput("");
-                setToInput("");
-              }}
+              onClick={clearFilters}
               className={styles.resetFilterBtn}
             >
               Hiển thị tất cả tuyến xe
