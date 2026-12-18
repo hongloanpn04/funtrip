@@ -1,25 +1,48 @@
 'use client';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type SyntheticEvent } from 'react';
 import type { SameDayBooking } from '@/lib/booking-warning';
 import styles from './datVe.module.css';
 
-const day = (value: string) => new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date(value));
-const time = (value: string) => new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(value));
+// Ngày theo giờ Việt Nam, dạng 'DD/MM/YYYY'.
+function day(value: string) {
+  return new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date(value));
+}
 
-export default function SameDayBookingDialog({ conflicts, busy, onBack, onContinue }: {
-  conflicts: SameDayBooking[];
-  busy: boolean;
+// Giờ theo giờ Việt Nam, dạng 24 giờ 'HH:mm'.
+function time(value: string) {
+  return new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(value));
+}
+
+interface SameDayBookingDialogProps {
+  conflicts: SameDayBooking[]; // các vé đã có cùng ngày khởi hành
+  busy: boolean;               // đang đặt vé
   onBack: () => void;
   onContinue: () => void;
-}) {
+}
+
+// Hộp thoại cảnh báo khách đã có vé cùng ngày, cho chọn quay lại hoặc vẫn đặt tiếp.
+export default function SameDayBookingDialog({ conflicts, busy, onBack, onContinue }: SameDayBookingDialogProps) {
   const dialog = useRef<HTMLDialogElement>(null);
+
+  // Mở hộp thoại và khóa cuộn trang phía sau; khi đóng thì trả lại như cũ.
   useEffect(() => {
-    const element = dialog.current, previousOverflow = document.body.style.overflow;
+    const element = dialog.current;
+    const previousOverflow = document.body.style.overflow;
     element?.showModal();
     document.body.style.overflow = 'hidden';
-    return () => { element?.close(); document.body.style.overflow = previousOverflow; };
+    return () => {
+      element?.close();
+      document.body.style.overflow = previousOverflow;
+    };
   }, []);
-  return <dialog ref={dialog} className={styles.sameDayDialog} aria-labelledby="same-day-title" aria-describedby="same-day-description" aria-busy={busy} onCancel={event => { event.preventDefault(); if (!busy) onBack(); }}>
+
+  // Nhấn Escape: quay lại (trừ khi đang đặt vé).
+  function handleCancel(event: SyntheticEvent<HTMLDialogElement>) {
+    event.preventDefault();
+    if (!busy) onBack();
+  }
+
+  return <dialog ref={dialog} className={styles.sameDayDialog} aria-labelledby="same-day-title" aria-describedby="same-day-description" aria-busy={busy} onCancel={handleCancel}>
     <span className={styles.warningIcon} aria-hidden="true">!</span>
     <h2 id="same-day-title">Bạn đã có vé cùng ngày</h2>
     <p id="same-day-description">Bạn đã có vé khởi hành ngày <strong>{day(conflicts[0].departure)}</strong> vào các giờ dưới đây. Vui lòng kiểm tra để tránh đặt nhầm lịch đi.</p>
