@@ -1,8 +1,9 @@
 import { db } from '@/server/db';
 import { hashPassword, verifyPassword, createSession, logout, currentUser, checkOrigin, requireUser } from '@/server/auth';
 import { ApiError, errorResponse, text } from '@/server/http';
-import { createHash } from 'node:crypto';
-import { RegisterError, sendRegisterOtp, verifyRegisterOtp, registerAccount } from '@/server/register-otp';
+import { createHash, randomUUID } from 'node:crypto';
+import { assertLoginName } from '@/server/login-name';
+import { assertAccountPhone, lockContactPhone } from '@/server/customer-contact';
 export async function GET() {try{const user=await currentUser();return Response.json({user});}catch(e){return errorResponse(e);}}
 export async function POST(request:Request, context:{params:Promise<{action:string}>}) {
  try {
@@ -27,11 +28,18 @@ export async function POST(request:Request, context:{params:Promise<{action:stri
   await db.query('DELETE FROM public.thu_dang_nhap WHERE ip=$1',[account]);
   await createSession(user.ma_tai_khoan); return Response.json({role:user.vai_tro});
  }
- // Đăng ký bằng OTP: gửi mã (bước 2–4), xác thực mã (bước 6), tạo tài khoản (bước 8–9).
- const clientIp=request.headers.get('x-forwarded-for')?.split(',')[0].trim()||'local';
- if(action==='register-send-otp') return Response.json(await sendRegisterOtp(body,clientIp));
- if(action==='register-verify-otp') return Response.json(await verifyRegisterOtp(body,clientIp));
- if(action==='register') return Response.json(await registerAccount(body),{status:201});
+ if(action==='register') {
+  const username=text(body.username,50),name=text(body.name),phone=text(body.phone,10),email=text(body.email).toLowerCase();
+  if(!/^0[0-9]{9}$/.test(phone)||!/^\S+@\S+\.\S+$/.test(email))throw new ApiError('Số điện thoại hoặc email không hợp lệ.');
+  assertLoginName(username,phone);
+  const hash=await hashPassword(body.password);
+  const id='TK-'+randomUUID();
+  const client=await db.connect();
+  try{await client.query('BEGIN');await lockContactPhone(client,phone);await assertAccountPhone(client,phone,name,id);
+   await client.query("INSERT INTO public.tai_khoan(ma_tai_khoan,ho_ten,so_dien_thoai,vai_tro,ten_dang_nhap,email,mat_khau_hash) VALUES($1,$2,$3,'Khách hàng',$4,$5,$6)",[id,name,phone,username,email,hash]);await client.query('COMMIT');
+  }catch(error){await client.query('ROLLBACK');throw error;}finally{client.release();}
+  await createSession(id);return Response.json({role:'Khách hàng'},{status:201});
+ }
  if(action==='reset') {
   const email=text(body.email).toLowerCase();
   await db.query('INSERT INTO public.yeu_cau_mat_khau(ma_tai_khoan) SELECT ma_tai_khoan FROM public.tai_khoan a WHERE lower(email)=$1 AND NOT EXISTS(SELECT 1 FROM public.yeu_cau_mat_khau q WHERE q.ma_tai_khoan=a.ma_tai_khoan AND NOT q.da_xu_ly)',[email]);
@@ -44,9 +52,5 @@ export async function POST(request:Request, context:{params:Promise<{action:stri
   await db.query('DELETE FROM public.phien_dang_nhap WHERE ma_tai_khoan=$1',[user.id]);await createSession(user.id);return Response.json({message:'Đã đổi mật khẩu.'});
  }
  throw new ApiError('Không tìm thấy chức năng.',404);
- }catch(e){
-  // Lỗi đăng ký kèm tên ô bị sai để giao diện hiện lỗi ngay dưới ô đó.
-  if(e instanceof RegisterError)return Response.json({message:e.message,field:e.field,code:e.code},{status:e.status});
-  return errorResponse(e);
- }
+ }catch(e){return errorResponse(e);}
 }

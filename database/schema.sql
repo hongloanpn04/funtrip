@@ -147,17 +147,6 @@ CREATE TABLE IF NOT EXISTS public.yeu_cau_mat_khau (
  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, ma_tai_khoan varchar(50) NOT NULL REFERENCES public.tai_khoan(ma_tai_khoan), thoi_diem timestamptz NOT NULL DEFAULT now(), da_xu_ly boolean NOT NULL DEFAULT false
 );
 CREATE TABLE IF NOT EXISTS public.thu_dang_nhap (ip text NOT NULL, thoi_diem timestamptz NOT NULL DEFAULT now());
--- Mã OTP đăng ký tài khoản (mỗi số điện thoại một dòng; gửi lại mã thì ghi đè).
-CREATE TABLE IF NOT EXISTS public.otp_dang_ky (
-    so_dien_thoai varchar(10) PRIMARY KEY CHECK (so_dien_thoai ~ '^0[0-9]{9}$'),
-    ma_hash text NOT NULL,              -- băm của mã OTP, không lưu mã gốc
-    het_han timestamptz NOT NULL,       -- hạn của mã OTP (5 phút)
-    gui_luc timestamptz NOT NULL DEFAULT now(),
-    so_lan_sai int NOT NULL DEFAULT 0,  -- sai quá 5 lần phải gửi lại mã
-    token_hash text,                    -- băm của token sau khi xác thực OTP
-    token_het_han timestamptz,          -- hạn hoàn tất form đăng ký (15 phút)
-    da_dung boolean NOT NULL DEFAULT false
-);
 
 ALTER TABLE public.ma_giam_gia ADD COLUMN IF NOT EXISTS don_toi_thieu bigint NOT NULL DEFAULT 0 CHECK(don_toi_thieu>=0);
 
