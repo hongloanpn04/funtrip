@@ -10,7 +10,6 @@ export const STATIONS={
   'Bến xe Cần Thơ':[10.0080,105.7580],'Bến xe Đà Lạt':[11.9285,108.4447],'Bến xe Nha Trang':[12.2557,109.1717],
   'Bến xe Đà Nẵng':[16.0596,108.1736],'Bến xe Huế':[16.4520,107.5970],'Bến xe Mỹ Đình':[21.0285,105.7787],
   'Bến xe Gia Lâm':[21.0485,105.8778],'Bến xe Vĩnh Niệm':[20.8327,106.6730],'Bến xe Sa Pa':[22.3364,103.8438],
-  'Bến xe Cao Lãnh':[10.4560,105.6340],
 };
 const key=s=>s.normalize('NFC').trim().toLowerCase();
 const coords=new Map(Object.entries(STATIONS).map(([n,c])=>[key(n),c]));
