@@ -14,7 +14,7 @@ const root=process.cwd(),cache=new Map(),config={bank:'BIDV',account:'111111111'
 function load(relative){
   const file=path.resolve(root,relative);
   if(cache.has(file))return cache.get(file).exports;
-  const module={exports:{}};cache.set(file,module);
+  const settlementModule={exports:{}};cache.set(file,settlementModule);
   function dependency(id){
     if(id.startsWith('.')||id.startsWith('@/')){
       const target=id.startsWith('@/')?path.resolve(root,id.slice(2)):path.resolve(path.dirname(file),id);
@@ -26,8 +26,8 @@ function load(relative){
     }
     return require(id);
   }
-  new Function('require','module','exports',ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020,esModuleInterop:true}}).outputText)(dependency,module,module.exports);
-  return module.exports;
+  new Function('require','module','exports',ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020,esModuleInterop:true}}).outputText)(dependency,settlementModule,settlementModule.exports);
+  return settlementModule.exports;
 }
 const owner={id:'TESTCUSTOMER',role:'Khách hàng'},admin={id:'TESTADMIN',role:'Quản trị viên'};
 const bank={bankBin:'970436',accountNumber:'222222222',accountName:'KHACH THU'};
