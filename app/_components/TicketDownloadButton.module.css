@@ -1,3 +1,6 @@
-.wrapper { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+.wrapper { display: flex; flex-direction: column; align-items: flex-end; max-width: 100%; }
 .button { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 10px 18px; border: 1px solid var(--ft-blue); border-radius: var(--ft-r-md); background: #fff; color: var(--ft-blue); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; white-space: nowrap; text-decoration: none; }
 .button:focus-visible { outline: 3px solid var(--ft-focus); outline-offset: 3px; }
+
+.downloadHelp { max-width: 14rem; color: #475569; font-size: 13px; line-height: 1.5; }
+.downloadHelp p { margin: 6px 0 0; }

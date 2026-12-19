@@ -10,7 +10,6 @@ import { validateRoundTrip } from './round-trip';
 import { queueTicketEmail } from './ticket-email';
 import { quote } from './tickets';
 import { seatCodesByFloor } from '@/app/admin/_lib/operations';
-import { EXCHANGE_ROUTE_MESSAGE, sameExchangeRoute } from '@/lib/exchange-policy';
 import {
   CHANGE_LOCK_HOURS, cancellationEligibility, cancellationSettlement, exchangeEligibility, exchangeSettlement, exchangeTargetReason,
   type ChangeTicket,
@@ -65,7 +64,10 @@ export async function cancellationPreview(user: User, id: string) {
 async function roundTripPair(c: PoolClient, id: string) {
   const pair = (await c.query('SELECT ma_ve_luot_di FROM public.thanh_toan WHERE ma_ve=$1', [id])).rows[0]?.ma_ve_luot_di as string | undefined;
   if (!pair) return null;
-  const legs = (await c.query('SELECT v.ma_ve AS id,v.ma_chuyen AS trip FROM public.ve v JOIN public.thanh_toan p ON p.ma_ve=v.ma_ve WHERE p.ma_ve_luot_di=$1', [pair])).rows;
+  const legs = (await c.query(`SELECT v.ma_ve AS id,v.ma_chuyen AS trip,
+    EXISTS(SELECT 1 FROM public.doi_ve d WHERE d.ma_ve_cu=v.ma_ve AND d.trang_thai='Chờ thanh toán') AS pending
+    FROM public.ve v JOIN public.thanh_toan p ON p.ma_ve=v.ma_ve WHERE p.ma_ve_luot_di=$1`, [pair])).rows;
+  if (legs.some(leg => leg.id !== id && leg.pending)) throw new ApiError('Lượt còn lại đang chờ thanh toán đổi vé. Vui lòng hoàn tất hoặc hủy yêu cầu đó trước.', 409);
   const out = legs.find(t => t.id === pair), back = legs.find(t => t.id !== pair);
   return out && back ? { out, back } : null;
 }
@@ -86,12 +88,11 @@ export async function exchangeOptions(user: User, id: string) {
     const candidates = (await c.query(`SELECT t.ma_chuyen AS id,t.gio_xuat_ben AS departure,t.gio_den_du_kien AS arrival,r.diem_di AS "from",r.diem_den AS "to",x.loai_xe AS type,x.bien_so AS plate,x.so_cho AS capacity,x.so_tang AS floors
       FROM public.chuyen_xe t JOIN public.tuyen_duong r USING(ma_tuyen) JOIN public.phuong_tien x USING(ma_xe)
       WHERE t.trang_thai='Đã lên lịch' AND t.gio_xuat_ben>=clock_timestamp()+$1::int*interval '1 hour' AND r.trang_thai='Đang hoạt động' AND x.trang_thai='Sẵn sàng'
-        AND lower(btrim(r.diem_di))=lower(btrim($2)) AND lower(btrim(r.diem_den))=lower(btrim($3))
         AND EXISTS(SELECT 1 FROM public.gia_co_so g JOIN public.tuyen_duong priced ON priced.ma_tuyen=g.ma_tuyen
           WHERE g.loai_xe=x.loai_xe AND (
             (lower(btrim(priced.diem_di))=lower(btrim(r.diem_di)) AND lower(btrim(priced.diem_den))=lower(btrim(r.diem_den))) OR
             (lower(btrim(priced.diem_di))=lower(btrim(r.diem_den)) AND lower(btrim(priced.diem_den))=lower(btrim(r.diem_di)))))
-      ORDER BY t.gio_xuat_ben,t.ma_chuyen`, [CHANGE_LOCK_HOURS, ticket.from, ticket.to])).rows;
+      ORDER BY t.gio_xuat_ben,t.ma_chuyen`, [CHANGE_LOCK_HOURS])).rows;
     const occupied = (await c.query(`SELECT ma_chuyen AS trip,ma_ghe AS seat FROM public.ve WHERE ma_chuyen=ANY($1::text[]) AND ma_ve<>$2 AND ${occupiedSql}`, [candidates.map(t => t.id), id])).rows;
     const pair = await roundTripPair(c, id), trips = [];
     for (const candidate of candidates) {
@@ -103,7 +104,7 @@ export async function exchangeOptions(user: User, id: string) {
     await c.query('COMMIT');
     return {
       ticket: { id: ticket.ma_ve, trip: ticket.ma_chuyen, seat: ticket.ma_ghe, price: Number(ticket.gia_ve), from: ticket.from, to: ticket.to, type: ticket.type, departure: ticket.departure },
-      eligibility, trips,
+      eligibility, trips, roundTrip: !!pair,
     };
   } catch (error) { await c.query('ROLLBACK'); throw error; } finally { c.release(); }
 }
@@ -116,7 +117,6 @@ async function prepareExchange(c: PoolClient, user: User, id: string, trip: stri
   if (trip === ticket.ma_chuyen && seat === ticket.ma_ghe) throw new ApiError('Vui lòng chọn chuyến hoặc ghế khác với vé hiện tại.');
   const target = (await c.query('SELECT t.gio_xuat_ben AS departure,r.diem_di AS "from",r.diem_den AS "to",x.loai_xe AS type FROM public.chuyen_xe t JOIN public.tuyen_duong r USING(ma_tuyen) JOIN public.phuong_tien x USING(ma_xe) WHERE t.ma_chuyen=$1', [trip])).rows[0];
   if (!target) throw new ApiError('Chuyến mới không tồn tại.', 404);
-  if (!sameExchangeRoute(ticket, target)) throw new ApiError(EXCHANGE_ROUTE_MESSAGE, 409);
   const targetReason = exchangeTargetReason(target.departure, ticket.server_now);
   if (targetReason) throw new ApiError(targetReason, 409);
   const taken = await c.query(`SELECT 1 FROM public.ve WHERE ma_chuyen=$1 AND ma_ghe=$2 AND ${occupiedSql} LIMIT 1`, [trip, seat]);
@@ -188,19 +188,25 @@ export async function confirmExchange(user: User, id: string, body: Record<strin
 export async function completeExchange(c: PoolClient, exchangeId: string, actor: string | null, refund: RefundAccount | null) {
   const ex = (await c.query("SELECT * FROM public.doi_ve WHERE id=$1 AND trang_thai='Chờ thanh toán' FOR UPDATE", [exchangeId])).rows[0];
   if (!ex) throw new ApiError('Yêu cầu đổi vé không còn chờ xử lý.', 409);
-  const tickets = (await c.query('SELECT ma_ve,trang_thai,da_hoan_tien FROM public.ve WHERE ma_ve=ANY($1::text[]) ORDER BY ma_ve FOR UPDATE', [[ex.ma_ve_cu, ex.ma_ve_moi]])).rows;
+  const tickets = (await c.query('SELECT ma_ve,ma_chuyen,trang_thai,da_hoan_tien FROM public.ve WHERE ma_ve=ANY($1::text[]) ORDER BY ma_ve FOR UPDATE', [[ex.ma_ve_cu, ex.ma_ve_moi]])).rows;
   const old = tickets.find(t => t.ma_ve === ex.ma_ve_cu), next = tickets.find(t => t.ma_ve === ex.ma_ve_moi);
   if (old?.trang_thai !== 'Đã thanh toán' || old.da_hoan_tien || next?.trang_thai !== 'Chờ thanh toán') throw new ApiError('Trạng thái vé đã thay đổi; cần đối soát trước khi hoàn tất đổi vé.', 409);
+  await assertRoundTrip(c, ex.ma_ve_cu, next.ma_chuyen);
   const difference = Number(ex.chenh_lech);
   if (difference < 0 && !refund) throw new ApiError('Thiếu tài khoản nhận hoàn chênh lệch.');
   await c.query("UPDATE public.ve SET trang_thai='Đã đổi',ghi_chu=concat_ws(E'\\n',nullif(ghi_chu,''),$2::text) WHERE ma_ve=$1", [ex.ma_ve_cu, `Đã đổi sang vé ${ex.ma_ve_moi} · ${ex.ma_doi}`]);
   await c.query("UPDATE public.ve SET trang_thai='Đã thanh toán' WHERE ma_ve=$1", [ex.ma_ve_moi]);
-  // A round trip whose leg was exchanged becomes two separate boarding passes.
-  const pair = (await c.query('SELECT ma_ve_luot_di FROM public.thanh_toan WHERE ma_ve=$1', [ex.ma_ve_cu])).rows[0]?.ma_ve_luot_di;
-  if (pair) await c.query('UPDATE public.thanh_toan SET ma_ve_luot_di=NULL WHERE ma_ve_luot_di=$1', [pair]);
-  await c.query(`INSERT INTO public.thanh_toan(ma_ve,ma_thanh_toan,so_tien,ngan_hang,so_tai_khoan,ten_chu_tai_khoan,trang_thai,thanh_toan_luc)
-    VALUES($1,$2,$3,$4,$5,$6,'Đã thanh toán',now())`,
-    [ex.ma_ve_moi, ex.ma_doi, Math.max(difference, 0), ex.ngan_hang ?? 'MIENPHI', ex.so_tai_khoan ?? '0', ex.ten_chu_tai_khoan ?? 'Funtrip']);
+  // Keep the replacement leg linked to its return/outbound partner for later exchanges and boarding.
+  const previous = (await c.query('SELECT ma_ve_luot_di,ma_nhom FROM public.thanh_toan WHERE ma_ve=$1', [ex.ma_ve_cu])).rows[0];
+  const pair = previous?.ma_ve_luot_di;
+  const anchor = pair === ex.ma_ve_cu ? ex.ma_ve_moi : pair ?? null;
+  if (pair) {
+    await c.query('UPDATE public.thanh_toan SET ma_ve_luot_di=NULL WHERE ma_ve=$1', [ex.ma_ve_cu]);
+    await c.query('UPDATE public.thanh_toan SET ma_ve_luot_di=$2 WHERE ma_ve_luot_di=$1', [pair, anchor]);
+  }
+  await c.query(`INSERT INTO public.thanh_toan(ma_ve,ma_thanh_toan,so_tien,ngan_hang,so_tai_khoan,ten_chu_tai_khoan,trang_thai,thanh_toan_luc,ma_nhom,ma_ve_luot_di)
+    VALUES($1,$2,$3,$4,$5,$6,'Đã thanh toán',now(),$7,$8)`,
+    [ex.ma_ve_moi, ex.ma_doi, Math.max(difference, 0), ex.ngan_hang ?? 'MIENPHI', ex.so_tai_khoan ?? '0', ex.ten_chu_tai_khoan ?? 'Funtrip', pair ? previous.ma_nhom : null, anchor]);
   await c.query("UPDATE public.doi_ve SET trang_thai='Hoàn tất',hoan_tat_luc=clock_timestamp() WHERE id=$1", [exchangeId]);
   if (difference < 0) await insertRefund(c, actor ?? ex.ma_nguoi_tao, refund!, {
     ticketId: ex.ma_ve_cu, amount: -difference, kind: 'Hoàn chênh lệch đổi vé', paid: Number(ex.tien_da_tra),

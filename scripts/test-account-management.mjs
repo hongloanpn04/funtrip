@@ -1,0 +1,73 @@
+// Exercise the real account API and authentication against a disposable local PostgreSQL database.
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import {createRequire} from 'node:module';
+import {randomBytes,createHash} from 'node:crypto';
+const require=createRequire(import.meta.url),ts=require('typescript');
+require('@next/env').loadEnvConfig(process.cwd());
+assert.ok(!process.env.DATABASE_URL&&['localhost','127.0.0.1','::1'].includes(process.env.PGHOST??'localhost'),'Local database only.');
+const {Client,Pool}=require('pg'),control=new Client(),name='funtrip_accounts_test_'+randomBytes(6).toString('hex');
+let db,created=false,activeToken='';
+const root=process.cwd(),cache=new Map();
+function load(relative){
+  const file=path.resolve(root,relative);
+  if(cache.has(file))return cache.get(file).exports;
+  const loadedModule={exports:{}};cache.set(file,loadedModule);
+  function dependency(id){
+    if(id==='next/headers')return {cookies:async()=>({get:key=>key==='funtrip_session'&&activeToken?{value:activeToken}:undefined})};
+    if(id.startsWith('.')||id.startsWith('@/')){
+      const target=id.startsWith('@/')?path.resolve(root,id.slice(2)):path.resolve(path.dirname(file),id);
+      if(path.relative(root,target).replaceAll('\\','/')==='server/db')return {db};
+      return load(path.relative(root,target)+'.ts');
+    }
+    return require(id);
+  }
+  new Function('require','module','exports',ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020,esModuleInterop:true}}).outputText)(dependency,loadedModule,loadedModule.exports);
+  return loadedModule.exports;
+}
+try{
+  await control.connect();await control.query(`CREATE DATABASE ${name}`);created=true;
+  db=new Pool({database:name});await db.query(fs.readFileSync('database/schema.sql','utf8'));
+  const auth=load('server/auth.ts'),api=load('app/api/admin/accounts/route.ts');
+  const password=await auth.hashPassword('AccountTest123!');
+  for(const [id,role,phone] of [['ADMIN1','Quản trị viên','0900000001'],['ADMIN2','Quản trị viên','0900000002'],['CUSTOMER','Khách hàng','0900000003']]){
+    await db.query('INSERT INTO public.tai_khoan(ma_tai_khoan,ho_ten,so_dien_thoai,vai_tro,ten_dang_nhap,mat_khau_hash) VALUES($1,$2,$3,$2,$4,$5)',[id,role,phone,id.toLowerCase(),password]);
+  }
+  async function session(id){const token=randomBytes(32).toString('hex');await db.query("INSERT INTO public.phien_dang_nhap VALUES($1,$2,now()+interval '10 minutes')",[createHash('sha256').update(token).digest('hex'),id]);return token;}
+  const adminToken=await session('ADMIN1'),customerToken=await session('CUSTOMER');
+  const read=async id=>(await db.query('SELECT * FROM public.tai_khoan WHERE ma_tai_khoan=$1',[id])).rows[0];
+  async function call(method,body,status){const response=await api[method](new Request('http://localhost/api/admin/accounts',{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}));const data=await response.json();assert.equal(response.status,status,JSON.stringify(data));return data;}
+  const draft={name:'Khách mới',phone:'0900000004',username:'newcustomer',password:'AccountTest123!'};
+  await call('POST',draft,401);
+  activeToken=customerToken;await call('POST',draft,403);await call('POST',{...draft,role:'Quản trị viên'},403);
+  activeToken=adminToken;
+  await call('POST',{...draft,role:'Không hợp lệ'},400);
+  assert.equal((await db.query("SELECT count(*)::int AS n FROM public.tai_khoan WHERE so_dien_thoai='0900000004'")).rows[0].n,0);
+  const createdAccount=await call('POST',draft,201);assert.equal((await read(createdAccount.id)).vai_tro,'Khách hàng');
+  const newAdmin=await call('POST',{...draft,name:'Quản trị mới',phone:'0900000005',username:'newadmin',role:'Quản trị viên'},201);
+  assert.equal((await read(newAdmin.id)).vai_tro,'Quản trị viên');
+  await call('PUT',{id:newAdmin.id,name:'Quản trị mới',phone:'0900000005',username:'newadmin',locked:true},200);
+  const edit={id:'CUSTOMER',name:'Khách đã cập nhật',phone:'0900000003',username:'customer',locked:false};
+  await call('PUT',{...edit,role:'Quản trị viên'},403);assert.equal((await read('CUSTOMER')).vai_tro,'Khách hàng');
+  assert.equal((await read('CUSTOMER')).ho_ten,'Khách hàng','Rejected role changes are atomic.');
+  await call('PUT',edit,200);assert.equal((await read('CUSTOMER')).ho_ten,edit.name);assert.equal((await read('CUSTOMER')).vai_tro,'Khách hàng');
+  await call('PUT',{...edit,role:'Khách hàng'},200); // Older clients may submit the unchanged role.
+  await call('PUT',{...edit,locked:true},200);assert.equal((await read('CUSTOMER')).da_khoa,true);
+  assert.equal((await db.query("SELECT count(*)::int AS n FROM public.phien_dang_nhap WHERE ma_tai_khoan='CUSTOMER'")).rows[0].n,0);
+  await call('PUT',edit,200);assert.equal((await read('CUSTOMER')).da_khoa,false);
+  await session('CUSTOMER');await call('PUT',{...edit,password:'NewAccountPass123!'},200);
+  assert.ok(await auth.verifyPassword('NewAccountPass123!',(await read('CUSTOMER')).mat_khau_hash));
+  assert.equal((await db.query("SELECT count(*)::int AS n FROM public.phien_dang_nhap WHERE ma_tai_khoan='CUSTOMER'")).rows[0].n,0);
+  const adminEdit={id:'ADMIN2',name:'Quản trị viên',phone:'0900000002',username:'admin2',locked:false};
+  await call('PUT',{...adminEdit,role:'Khách hàng'},403);assert.equal((await read('ADMIN2')).vai_tro,'Quản trị viên');
+  await call('PUT',{...adminEdit,name:'Quản trị cập nhật'},200);assert.equal((await read('ADMIN2')).vai_tro,'Quản trị viên');
+  await call('PUT',{...adminEdit,locked:true},200);
+  await call('PUT',{id:'ADMIN1',name:'Quản trị viên',phone:'0900000001',username:'admin1',locked:true},409);
+  assert.equal((await read('ADMIN1')).da_khoa,false);
+  console.log('PASS: account API authentication, role chosen only at creation (customer default), immutable existing roles, profile edits, lock/unlock, password reset, session revocation and last-admin protection.');
+}finally{
+  if(db)await db.end();
+  if(created)await control.query(`DROP DATABASE ${name} WITH (FORCE)`);
+  await control.end();
+}

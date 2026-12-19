@@ -18,10 +18,13 @@ const selectRefund = `r.id,r.ma_ve AS "ticketId",r.ma_hoan AS reference,r.so_tie
  (SELECT g.ghi_chu FROM public.giao_dich_hoan_tien g WHERE g.hoan_tien_id=r.id AND g.ket_qua='Cần đối soát' ORDER BY g.nhan_luc DESC,g.sepay_id DESC LIMIT 1) AS issue`;
 
 export async function readRefund(ticketId: string) {
-  const ticket = (await db.query('SELECT v.ma_ve AS id,v.ten_hanh_khach AS name,v.gia_ve::float8 AS amount,v.trang_thai AS status,v.da_hoan_tien AS refunded,c.gio_xuat_ben AS departure,clock_timestamp() AS server_now FROM public.ve v JOIN public.chuyen_xe c ON c.ma_chuyen=v.ma_chuyen WHERE v.ma_ve=$1', [ticketId])).rows[0];
+  const ticket = (await db.query(`SELECT v.ma_ve AS id,v.ten_hanh_khach AS name,v.gia_ve::float8 AS amount,v.trang_thai AS status,v.da_hoan_tien AS refunded,
+    c.gio_xuat_ben AS departure,c.trang_thai AS trip_status,clock_timestamp() AS server_now,
+    EXISTS(SELECT 1 FROM public.doi_ve d WHERE d.ma_ve_cu=v.ma_ve AND d.trang_thai='Chờ thanh toán') AS exchange_pending
+    FROM public.ve v JOIN public.chuyen_xe c ON c.ma_chuyen=v.ma_chuyen WHERE v.ma_ve=$1`, [ticketId])).rows[0];
   if (!ticket) throw new ApiError('Không tìm thấy vé.', 404);
   const refund = (await db.query(`SELECT ${selectRefund} FROM public.hoan_tien r JOIN public.ve v ON v.ma_ve=r.ma_ve WHERE r.ma_ve=$1`, [ticketId])).rows[0] as Refund | undefined;
-  return { ticket, refund: refund ?? null, eligibility: adminRefundEligibility(ticket.status, ticket.refunded, ticket.departure, ticket.server_now) };
+  return { ticket, refund: refund ?? null, eligibility: adminRefundEligibility(ticket.status, ticket.refunded, ticket.departure, ticket.server_now, {tripStatus:ticket.trip_status,exchangePending:ticket.exchange_pending}) };
 }
 
 type RefundOptions={ownerId?:string;cancelPaid?:boolean;latePayment?:boolean;expectedRefund?:number};
@@ -84,7 +87,7 @@ async function createRefundWithClient(actor: string, body: Record<string, unknow
       if (options.expectedRefund !== undefined && options.expectedRefund !== settlement.refund) throw new ApiError(`Số tiền hoàn đã thay đổi thành ${settlement.refund.toLocaleString('vi-VN')}đ (phí hủy ${settlement.feePercent}%). Vui lòng xem lại trước khi xác nhận.`, 409);
       record = { ticketId, amount: settlement.refund, kind: 'Hủy vé', paid, feePercent: settlement.feePercent, fee: settlement.fee, cancelled: true, reason };
     } else {
-      const eligibility = adminRefundEligibility(ticket.trang_thai, ticket.da_hoan_tien, ticket.departure, ticket.server_now);
+      const eligibility = adminRefundEligibility(ticket.trang_thai, ticket.da_hoan_tien, ticket.departure, ticket.server_now, {tripStatus:ticket.trip_status,exchangePending:ticket.exchange_pending});
       if (!eligibility.allowed) throw new ApiError(eligibility.reason!, 409);
       record = { ticketId, amount: paid, kind: 'Hoàn toàn bộ', paid, feePercent: 0, fee: 0, cancelled: false, reason };
     }

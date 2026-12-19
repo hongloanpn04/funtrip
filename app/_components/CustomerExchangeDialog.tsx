@@ -2,15 +2,16 @@
 import {useCallback,useEffect,useRef,useState,type FormEvent,type SyntheticEvent} from 'react';
 import {journeyTime,vietnamDateAt} from '@/lib/round-trip';
 import {todayInVietnam} from '@/lib/dates';
+import {filterExchangeTrips,exchangeRouteKey} from '@/lib/exchange-search';
 import {refundBanks} from '@/lib/refund-banks';
-import {CHANGE_LOCK_HOURS,MAX_EXCHANGES_PER_TICKET,type ExchangeSettlement} from '@/lib/ticket-change-policy';
+import {CHANGE_LOCK_HOURS,type ExchangeSettlement} from '@/lib/ticket-change-policy';
 import AvailableDatePicker from './AvailableDatePicker';
 import {ExchangeBreakdown,vnd} from './TicketChangeBreakdown';
 import {ExchangePaymentPanel} from './ExchangePayment';
 import styles from './CustomerExchangeDialog.module.css';
 import changeStyles from './TicketChange.module.css';
 
-// Một chuyến có thể đổi sang (cùng tuyến, còn ghế trống).
+// Một chuyến có thể đổi sang (còn ghế trống, có thể khác tuyến).
 interface TripOption {
   id: string;
   departure: string;
@@ -38,6 +39,7 @@ interface CurrentTicket {
 interface Options {
   ticket: CurrentTicket;
   eligibility: { feePercent: number; hoursLeft: number };
+  roundTrip: boolean; // vé thuộc cặp khứ hồi
   trips: TripOption[];
 }
 
@@ -74,6 +76,8 @@ export default function CustomerExchangeDialog({ticketId,onClose,onSaved}:Custom
   const [loading,setLoading]=useState(true);
   const [error,setError]=useState('');
   const [busy,setBusy]=useState(false);
+  const [search,setSearch]=useState(''); // ô tìm chuyến xe
+  const [route,setRoute]=useState('');   // tuyến mới (khóa điểm đi + điểm đến)
   const [day,setDay]=useState('');      // ngày đi mới
   const [tripId,setTripId]=useState(''); // chuyến mới
   const [seat,setSeat]=useState('');     // ghế mới
@@ -91,11 +95,14 @@ export default function CustomerExchangeDialog({ticketId,onClose,onSaved}:Custom
       if(!response.ok)throw Error(data.message||'Không thể tải chuyến và ghế trống.');
       if(signal?.aborted)return;
       setOptions(data);
+      setSearch('');
       setError('');
       const first=data.trips.find((trip:TripOption)=>trip.id===data.ticket.trip)??data.trips[0];
       if(first){
+        setRoute(exchangeRouteKey(first));
         setDay(tripDay(first));
       }else{
+        setRoute('');
         setDay('');
       }
       setTripId(first?.id??'');
@@ -151,11 +158,27 @@ export default function CustomerExchangeDialog({ticketId,onClose,onSaved}:Custom
     };
   },[ticketId,tripId,seat]);
 
-  // Các chuyến trong ngày đã chọn, và chuyến đang chọn.
+  // Các chuyến khớp ô tìm kiếm.
+  const matchingTrips=filterExchangeTrips(options?.trips??[],search);
+
+  // Danh sách tuyến (bỏ trùng), mỗi tuyến lấy một chuyến đại diện để hiện điểm đi/điểm đến.
+  const routeKeys:string[]=[];
+  const routeSamples:TripOption[]=[];
+  for(const trip of matchingTrips){
+    const key=exchangeRouteKey(trip);
+    if(!routeKeys.includes(key)){
+      routeKeys.push(key);
+      routeSamples.push(trip);
+    }
+  }
+
+  // Trong tuyến đã chọn: các chuyến của ngày đã chọn, và các ngày có chuyến (bỏ trùng, tăng dần).
   const trips:TripOption[]=[];
-  // Các ngày có chuyến (bỏ trùng, sắp xếp tăng dần).
   const days:string[]=[];
-  for(const trip of options?.trips??[]){
+  for(const trip of matchingTrips){
+    if(exchangeRouteKey(trip)!==route){
+      continue;
+    }
     const tripDate=tripDay(trip);
     if(tripDate===day){
       trips.push(trip);
@@ -166,6 +189,33 @@ export default function CustomerExchangeDialog({ticketId,onClose,onSaved}:Custom
   }
   days.sort();
   const selected=trips.find(trip=>trip.id===tripId);
+
+  // Chọn tuyến mới: tự chọn ngày của chuyến đầu tiên trong tuyến, bỏ chọn chuyến và ghế.
+  function selectRoute(value:string,candidates:TripOption[]=matchingTrips){
+    const first=candidates.find(trip=>exchangeRouteKey(trip)===value);
+    setRoute(value);
+    if(first){
+      setDay(tripDay(first));
+    }else{
+      setDay('');
+    }
+    setTripId('');
+    setSeat('');
+    setQuote(undefined);
+  }
+
+  // Gõ tìm kiếm: giữ tuyến đang chọn nếu vẫn còn khớp, nếu không thì chọn tuyến khớp đầu tiên.
+  function changeSearch(value:string){
+    setSearch(value);
+    const matches=filterExchangeTrips(options?.trips??[],value);
+    let nextRoute='';
+    if(matches.some(trip=>exchangeRouteKey(trip)===route)){
+      nextRoute=route;
+    }else if(matches[0]){
+      nextRoute=exchangeRouteKey(matches[0]);
+    }
+    selectRoute(nextRoute,matches);
+  }
 
   // Chỉ dùng bảng giá nếu nó đúng với chuyến + ghế đang chọn.
   let currentQuote:Quote|undefined=undefined;
@@ -243,16 +293,20 @@ export default function CustomerExchangeDialog({ticketId,onClose,onSaved}:Custom
   return <dialog ref={dialog} className={styles.dialog} aria-labelledby="customer-exchange-title" onCancel={handleCancel}>
     <h2 id="customer-exchange-title">Đổi chuyến/ghế · {ticketId}</h2>
     {exchangeId?<><ExchangePaymentPanel exchangeId={exchangeId} onFinished={handlePaymentFinished}/><div className={styles.actions}><button type="button" onClick={onClose}>Đóng</button></div></>:<>
-    <p>Đổi trước giờ khởi hành ít nhất {CHANGE_LOCK_HOURS} tiếng, sang chuyến cùng tuyến khởi hành sau ít nhất {CHANGE_LOCK_HOURS} tiếng. Mỗi vé đổi tối đa {MAX_EXCHANGES_PER_TICKET} lần. Phí đổi: miễn phí nếu còn ≥ 24 tiếng, 10% số tiền đã trả nếu còn {CHANGE_LOCK_HOURS} – dưới 24 tiếng. Chênh lệch giá được thu thêm hoặc hoàn lại.</p>
+    <p>Miễn phí đổi vé khi còn ít nhất {CHANGE_LOCK_HOURS} tiếng trước giờ khởi hành, không giới hạn số lần và có thể đổi sang tuyến khác. Chuyến mới phải đang mở, còn ghế trống và khởi hành sau ít nhất {CHANGE_LOCK_HOURS} tiếng. Chỉ thanh toán thêm hoặc hoàn lại phần chênh lệch giá vé.</p>
     {loading&&<p role="status">Đang tải chuyến và ghế trống…</p>}
     {error&&<p role="alert" className={styles.error}>{error}</p>}
     {!options&&!loading&&<button type="button" onClick={()=>void load()}>Tải lại</button>}
     {options&&<form onSubmit={submit}>
       <p className={styles.summary}>{options.ticket.from} → {options.ticket.to}<br/>Vé hiện tại: {options.ticket.trip} · {dateTime(options.ticket.departure)} · Ghế {options.ticket.seat} · {options.ticket.type}<br/>Đã thanh toán: <strong>{vnd(options.ticket.price)}</strong> · Phí đổi hiện tại: <strong>{options.eligibility.feePercent?options.eligibility.feePercent+'%':'Miễn phí'}</strong></p>
+      {options.roundTrip&&<p>Vé khứ hồi: chuyến mới phải ngược tuyến với lượt còn lại, cùng loại ghế; lượt về phải khởi hành sau khi lượt đi đến nơi.</p>}
       <fieldset disabled={busy||loading}>
+        <label>Tìm chuyến xe<input type="search" value={search} placeholder="Mã chuyến, điểm đi, điểm đến, loại xe, biển số…" onChange={event=>changeSearch(event.target.value)}/></label>
+        <p role="status">Tìm thấy {matchingTrips.length} chuyến phù hợp.</p>
+        <label>Tuyến mới<select value={route} required onChange={event=>selectRoute(event.target.value)}><option value="">Chọn tuyến xe</option>{routeSamples.map(trip=><option key={exchangeRouteKey(trip)} value={exchangeRouteKey(trip)}>{trip.from} → {trip.to}</option>)}</select></label>
         <div><span className={styles.dateLabel}>Ngày đi mới</span><AvailableDatePicker label="Ngày đi mới" value={day} availableDates={days} minDate={todayInVietnam()} disabled={busy||loading} inline onChange={changeDay}/></div>
         <label>Chuyến xe<select name="trip" required value={tripId} onChange={event=>changeTrip(event.target.value)}><option value="">Chọn chuyến xe</option>{trips.map(trip=><option key={trip.id} value={trip.id}>{trip.id} · {dateTime(trip.departure)} · {trip.type} · {trip.seats.length} ghế còn trống</option>)}</select></label>
-        {!options.trips.length&&<p role="status">Không có chuyến cùng tuyến còn ghế trống và khởi hành sau ít nhất {CHANGE_LOCK_HOURS} tiếng.</p>}
+        {!options.trips.length&&<p role="status">Không có chuyến còn ghế trống và khởi hành sau ít nhất {CHANGE_LOCK_HOURS} tiếng.</p>}
         <label>Ghế mới<select name="seat" required disabled={!selected||busy||loading} value={seat} onChange={event=>setSeat(event.target.value)}><option value="">Chọn ghế còn trống</option>{selected?.seats.map(code=><option key={code} value={code}>{code}</option>)}</select></label>
         {quoting&&<p role="status">Đang tính chênh lệch…</p>}
         {currentQuote&&<ExchangeBreakdown settlement={currentQuote.settlement} hoursLeft={currentQuote.hoursLeft}/>}
