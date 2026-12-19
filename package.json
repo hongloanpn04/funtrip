@@ -21,9 +21,12 @@
     "test:scheduling-dates": "node scripts/test-scheduling-dates.mjs",
     "test:profile": "node scripts/test-profile.mjs",
     "test:contact-phone": "node scripts/test-contact-phone.mjs",
+    "test:account-management": "node scripts/test-account-management.mjs",
     "test:booking-warning": "node scripts/test-booking-warning.mjs",
     "test:route-delete": "node scripts/test-route-delete.mjs",
     "test:refunds": "node scripts/test-refunds.mjs",
+    "test:change-policy": "node scripts/test-change-policy.mjs",
+    "test:change-settlement": "node scripts/test-change-settlement.mjs",
     "test:customer-exchange": "node scripts/test-customer-exchange.mjs",
     "test:password-email": "node scripts/test-password-email.mjs"
   },

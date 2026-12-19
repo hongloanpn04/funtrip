@@ -22,6 +22,6 @@ export async function POST(request:Request,{params}:{params:Promise<{id:string}>
       return Response.json({message:'Đã hủy vé 0đ và trả ghế. Không phát sinh hoàn tiền.',refundStatus:null});
     }
     const result=await createRefund(user.id,{...body,ticketId:id},{cancelPaid:true,...(body.expectedRefund!==undefined?{expectedRefund:Number(body.expectedRefund)}:{}),...(user.role==='Quản trị viên'?{}:{ownerId:user.id})});
-    return Response.json({message:`Đã hủy vé và trả ghế. Yêu cầu hoàn ${(result.refund?.amount??0).toLocaleString('vi-VN')}đ (đã trừ phí hủy ${result.refund?.feePercent??0}%) đã được gửi đến quản trị viên.`,refundStatus:result.refund?.status},{status:result.reused?200:201});
+    return Response.json({message:`Đã hủy vé và trả ghế. Yêu cầu hoàn ${(result.refund?.amount??0).toLocaleString('vi-VN')}đ đã được gửi đến quản trị viên.${result.refund?.fee?'':' Không thu phí hủy.'}`,refundStatus:result.refund?.status},{status:result.reused?200:201});
   } catch(error) {return errorResponse(error);}
 }
