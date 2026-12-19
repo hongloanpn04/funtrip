@@ -118,7 +118,7 @@
       "diem_den": "Bến xe Vĩnh Niệm",
       "quang_duong_km": 120,
       "thoi_gian_phut": 150,
-      "trang_thai": "Đang hoạt động",
+      "trang_thai": "Tạm ngưng",
       "gia": [
         {
           "loai_xe": "Ghế ngồi",
@@ -245,7 +245,7 @@
       "diem_den": "Bến xe Gia Lâm",
       "quang_duong_km": 120,
       "thoi_gian_phut": 150,
-      "trang_thai": "Đang hoạt động",
+      "trang_thai": "Tạm ngưng",
       "gia": [
         {
           "loai_xe": "Ghế ngồi",
@@ -261,7 +261,7 @@
       "diem_den": "Bến xe Đà Lạt",
       "quang_duong_km": 470,
       "thoi_gian_phut": 540,
-      "trang_thai": "Đang hoạt động",
+      "trang_thai": "Tạm ngưng",
       "gia": [
         {
           "loai_xe": "Giường nằm",
@@ -277,7 +277,7 @@
       "diem_den": "Bến xe Cần Thơ",
       "quang_duong_km": 470,
       "thoi_gian_phut": 540,
-      "trang_thai": "Đang hoạt động",
+      "trang_thai": "Tạm ngưng",
       "gia": [
         {
           "loai_xe": "Giường nằm",
@@ -325,7 +325,7 @@
       "diem_den": "Bến xe Gia Lâm",
       "quang_duong_km": 1595,
       "thoi_gian_phut": 1770,
-      "trang_thai": "Đang hoạt động",
+      "trang_thai": "Tạm ngưng",
       "gia": [
         {
           "loai_xe": "Giường nằm",
@@ -341,7 +341,7 @@
       "diem_den": "Bến xe Cần Thơ",
       "quang_duong_km": 1595,
       "thoi_gian_phut": 1770,
-      "trang_thai": "Đang hoạt động",
+      "trang_thai": "Tạm ngưng",
       "gia": [
         {
           "loai_xe": "Giường nằm",
@@ -357,7 +357,7 @@
       "diem_den": "Bến xe Huế",
       "quang_duong_km": 965,
       "thoi_gian_phut": 1080,
-      "trang_thai": "Đang hoạt động",
+      "trang_thai": "Tạm ngưng",
       "gia": [
         {
           "loai_xe": "Giường nằm",
@@ -373,7 +373,7 @@
       "diem_den": "Bến xe Cần Thơ",
       "quang_duong_km": 965,
       "thoi_gian_phut": 1080,
-      "trang_thai": "Đang hoạt động",
+      "trang_thai": "Tạm ngưng",
       "gia": [
         {
           "loai_xe": "Giường nằm",
@@ -389,7 +389,7 @@
       "diem_den": "Bến xe Miền Đông",
       "quang_duong_km": 180,
       "thoi_gian_phut": 225,
-      "trang_thai": "Đang hoạt động",
+      "trang_thai": "Tạm ngưng",
       "gia": [
         {
           "loai_xe": "Limousine",
@@ -405,7 +405,7 @@
       "diem_den": "Bến xe Cần Thơ",
       "quang_duong_km": 180,
       "thoi_gian_phut": 225,
-      "trang_thai": "Đang hoạt động",
+      "trang_thai": "Tạm ngưng",
       "gia": [
         {
           "loai_xe": "Limousine",
@@ -421,7 +421,7 @@
       "diem_den": "Bến xe Mỹ Đình",
       "quang_duong_km": 1595,
       "thoi_gian_phut": 1770,
-      "trang_thai": "Đang hoạt động",
+      "trang_thai": "Tạm ngưng",
       "gia": [
         {
           "loai_xe": "Giường nằm",
@@ -437,7 +437,7 @@
       "diem_den": "Bến xe Cần Thơ",
       "quang_duong_km": 1595,
       "thoi_gian_phut": 1770,
-      "trang_thai": "Đang hoạt động",
+      "trang_thai": "Tạm ngưng",
       "gia": [
         {
           "loai_xe": "Giường nằm",
@@ -453,7 +453,7 @@
       "diem_den": "Bến xe Nha Trang",
       "quang_duong_km": 585,
       "thoi_gian_phut": 660,
-      "trang_thai": "Đang hoạt động",
+      "trang_thai": "Tạm ngưng",
       "gia": [
         {
           "loai_xe": "Giường nằm",
@@ -469,7 +469,7 @@
       "diem_den": "Bến xe Cần Thơ",
       "quang_duong_km": 585,
       "thoi_gian_phut": 660,
-      "trang_thai": "Đang hoạt động",
+      "trang_thai": "Tạm ngưng",
       "gia": [
         {
           "loai_xe": "Giường nằm",
@@ -485,7 +485,7 @@
       "diem_den": "Bến xe Sa Pa",
       "quang_duong_km": 1800,
       "thoi_gian_phut": 1995,
-      "trang_thai": "Đang hoạt động",
+      "trang_thai": "Tạm ngưng",
       "gia": [
         {
           "loai_xe": "Giường nằm",
@@ -501,7 +501,7 @@
       "diem_den": "Bến xe Cần Thơ",
       "quang_duong_km": 1800,
       "thoi_gian_phut": 1995,
-      "trang_thai": "Đang hoạt động",
+      "trang_thai": "Tạm ngưng",
       "gia": [
         {
           "loai_xe": "Giường nằm",
@@ -517,7 +517,7 @@
       "diem_den": "Bến xe Vĩnh Niệm",
       "quang_duong_km": 1570,
       "thoi_gian_phut": 1740,
-      "trang_thai": "Đang hoạt động",
+      "trang_thai": "Tạm ngưng",
       "gia": [
         {
           "loai_xe": "Giường nằm",
@@ -533,7 +533,7 @@
       "diem_den": "Bến xe Cần Thơ",
       "quang_duong_km": 1570,
       "thoi_gian_phut": 1740,
-      "trang_thai": "Đang hoạt động",
+      "trang_thai": "Tạm ngưng",
       "gia": [
         {
           "loai_xe": "Giường nằm",
@@ -549,7 +549,7 @@
       "diem_den": "Bến xe Vũng Tàu",
       "quang_duong_km": 195,
       "thoi_gian_phut": 240,
-      "trang_thai": "Đang hoạt động",
+      "trang_thai": "Tạm ngưng",
       "gia": [
         {
           "loai_xe": "Limousine",
@@ -565,7 +565,7 @@
       "diem_den": "Bến xe Cần Thơ",
       "quang_duong_km": 195,
       "thoi_gian_phut": 240,
-      "trang_thai": "Đang hoạt động",
+      "trang_thai": "Tạm ngưng",
       "gia": [
         {
           "loai_xe": "Limousine",
@@ -613,7 +613,7 @@
       "diem_den": "Bến xe Gia Lâm",
       "quang_duong_km": 1365,
       "thoi_gian_phut": 1515,
-      "trang_thai": "Đang hoạt động",
+      "trang_thai": "Tạm ngưng",
       "gia": [
         {
           "loai_xe": "Giường nằm",
@@ -629,7 +629,7 @@
       "diem_den": "Bến xe Đà Lạt",
       "quang_duong_km": 1365,
       "thoi_gian_phut": 1515,
-      "trang_thai": "Đang hoạt động",
+      "trang_thai": "Tạm ngưng",
       "gia": [
         {
           "loai_xe": "Giường nằm",
@@ -645,7 +645,7 @@
       "diem_den": "Bến xe Huế",
       "quang_duong_km": 665,
       "thoi_gian_phut": 750,
-      "trang_thai": "Đang hoạt động",
+      "trang_thai": "Tạm ngưng",
       "gia": [
         {
           "loai_xe": "Giường nằm",
@@ -661,7 +661,7 @@
       "diem_den": "Bến xe Đà Lạt",
       "quang_duong_km": 665,
       "thoi_gian_phut": 750,
-      "trang_thai": "Đang hoạt động",
+      "trang_thai": "Tạm ngưng",
       "gia": [
         {
           "loai_xe": "Giường nằm",
@@ -709,7 +709,7 @@
       "diem_den": "Bến xe Mỹ Đình",
       "quang_duong_km": 1365,
       "thoi_gian_phut": 1515,
-      "trang_thai": "Đang hoạt động",
+      "trang_thai": "Tạm ngưng",
       "gia": [
         {
           "loai_xe": "Giường nằm",
@@ -725,7 +725,7 @@
       "diem_den": "Bến xe Đà Lạt",
       "quang_duong_km": 1365,
       "thoi_gian_phut": 1515,
-      "trang_thai": "Đang hoạt động",
+      "trang_thai": "Tạm ngưng",
       "gia": [
         {
           "loai_xe": "Giường nằm",
@@ -773,7 +773,7 @@
       "diem_den": "Bến xe Sa Pa",
       "quang_duong_km": 1635,
       "thoi_gian_phut": 1815,
-      "trang_thai": "Đang hoạt động",
+      "trang_thai": "Tạm ngưng",
       "gia": [
         {
           "loai_xe": "Giường nằm",
@@ -789,7 +789,7 @@
       "diem_den": "Bến xe Đà Lạt",
       "quang_duong_km": 1635,
       "thoi_gian_phut": 1815,
-      "trang_thai": "Đang hoạt động",
+      "trang_thai": "Tạm ngưng",
       "gia": [
         {
           "loai_xe": "Giường nằm",
@@ -805,7 +805,7 @@
       "diem_den": "Bến xe Vĩnh Niệm",
       "quang_duong_km": 1310,
       "thoi_gian_phut": 1455,
-      "trang_thai": "Đang hoạt động",
+      "trang_thai": "Tạm ngưng",
       "gia": [
         {
           "loai_xe": "Giường nằm",
@@ -821,7 +821,7 @@
       "diem_den": "Bến xe Đà Lạt",
       "quang_duong_km": 1310,
       "thoi_gian_phut": 1455,
-      "trang_thai": "Đang hoạt động",
+      "trang_thai": "Tạm ngưng",
       "gia": [
         {
           "loai_xe": "Giường nằm",
@@ -837,7 +837,7 @@
       "diem_den": "Bến xe Vũng Tàu",
       "quang_duong_km": 300,
       "thoi_gian_phut": 360,
-      "trang_thai": "Đang hoạt động",
+      "trang_thai": "Tạm ngưng",
       "gia": [
         {
           "loai_xe": "Limousine",
@@ -853,7 +853,7 @@
       "diem_den": "Bến xe Đà Lạt",
       "quang_duong_km": 300,
       "thoi_gian_phut": 360,
-      "trang_thai": "Đang hoạt động",
+      "trang_thai": "Tạm ngưng",
       "gia": [
         {
           "loai_xe": "Limousine",
@@ -869,7 +869,7 @@
       "diem_den": "Bến xe Gia Lâm",
       "quang_duong_km": 785,
       "thoi_gian_phut": 885,
-      "trang_thai": "Đang hoạt động",
+      "trang_thai": "Tạm ngưng",
       "gia": [
         {
           "loai_xe": "Giường nằm",
@@ -885,7 +885,7 @@
       "diem_den": "Bến xe Đà Nẵng",
       "quang_duong_km": 785,
       "thoi_gian_phut": 885,
-      "trang_thai": "Đang hoạt động",
+      "trang_thai": "Tạm ngưng",
       "gia": [
         {
           "loai_xe": "Giường nằm",
@@ -901,7 +901,7 @@
       "diem_den": "Bến xe Miền Đông",
       "quang_duong_km": 785,
       "thoi_gian_phut": 885,
-      "trang_thai": "Đang hoạt động",
+      "trang_thai": "Tạm ngưng",
       "gia": [
         {
           "loai_xe": "Giường nằm",
@@ -917,7 +917,7 @@
       "diem_den": "Bến xe Đà Nẵng",
       "quang_duong_km": 785,
       "thoi_gian_phut": 885,
-      "trang_thai": "Đang hoạt động",
+      "trang_thai": "Tạm ngưng",
       "gia": [
         {
           "loai_xe": "Giường nằm",
@@ -965,7 +965,7 @@
       "diem_den": "Bến xe Mỹ Đình",
       "quang_duong_km": 790,
       "thoi_gian_phut": 885,
-      "trang_thai": "Đang hoạt động",
+      "trang_thai": "Tạm ngưng",
       "gia": [
         {
           "loai_xe": "Giường nằm",
@@ -981,7 +981,7 @@
       "diem_den": "Bến xe Đà Nẵng",
       "quang_duong_km": 790,
       "thoi_gian_phut": 885,
-      "trang_thai": "Đang hoạt động",
+      "trang_thai": "Tạm ngưng",
       "gia": [
         {
           "loai_xe": "Giường nằm",
@@ -997,7 +997,7 @@
       "diem_den": "Bến xe Nha Trang",
       "quang_duong_km": 565,
       "thoi_gian_phut": 645,
-      "trang_thai": "Đang hoạt động",
+      "trang_thai": "Tạm ngưng",
       "gia": [
         {
           "loai_xe": "Giường nằm",
@@ -1013,7 +1013,7 @@
       "diem_den": "Bến xe Đà Nẵng",
       "quang_duong_km": 565,
       "thoi_gian_phut": 645,
-      "trang_thai": "Đang hoạt động",
+      "trang_thai": "Tạm ngưng",
       "gia": [
         {
           "loai_xe": "Giường nằm",
@@ -1029,7 +1029,7 @@
       "diem_den": "Bến xe Sa Pa",
       "quang_duong_km": 1085,
       "thoi_gian_phut": 1215,
-      "trang_thai": "Đang hoạt động",
+      "trang_thai": "Tạm ngưng",
       "gia": [
         {
           "loai_xe": "Giường nằm",
@@ -1045,7 +1045,7 @@
       "diem_den": "Bến xe Đà Nẵng",
       "quang_duong_km": 1085,
       "thoi_gian_phut": 1215,
-      "trang_thai": "Đang hoạt động",
+      "trang_thai": "Tạm ngưng",
       "gia": [
         {
           "loai_xe": "Giường nằm",
@@ -1061,7 +1061,7 @@
       "diem_den": "Bến xe Vĩnh Niệm",
       "quang_duong_km": 720,
       "thoi_gian_phut": 810,
-      "trang_thai": "Đang hoạt động",
+      "trang_thai": "Tạm ngưng",
       "gia": [
         {
           "loai_xe": "Giường nằm",
@@ -1077,7 +1077,7 @@
       "diem_den": "Bến xe Đà Nẵng",
       "quang_duong_km": 720,
       "thoi_gian_phut": 810,
-      "trang_thai": "Đang hoạt động",
+      "trang_thai": "Tạm ngưng",
       "gia": [
         {
           "loai_xe": "Giường nằm",
@@ -1093,7 +1093,7 @@
       "diem_den": "Bến xe Vũng Tàu",
       "quang_duong_km": 840,
       "thoi_gian_phut": 945,
-      "trang_thai": "Đang hoạt động",
+      "trang_thai": "Tạm ngưng",
       "gia": [
         {
           "loai_xe": "Giường nằm",
@@ -1109,7 +1109,7 @@
       "diem_den": "Bến xe Đà Nẵng",
       "quang_duong_km": 840,
       "thoi_gian_phut": 945,
-      "trang_thai": "Đang hoạt động",
+      "trang_thai": "Tạm ngưng",
       "gia": [
         {
           "loai_xe": "Giường nằm",
@@ -1125,7 +1125,7 @@
       "diem_den": "Bến xe Huế",
       "quang_duong_km": 705,
       "thoi_gian_phut": 795,
-      "trang_thai": "Đang hoạt động",
+      "trang_thai": "Tạm ngưng",
       "gia": [
         {
           "loai_xe": "Giường nằm",
@@ -1141,7 +1141,7 @@
       "diem_den": "Bến xe Gia Lâm",
       "quang_duong_km": 705,
       "thoi_gian_phut": 795,
-      "trang_thai": "Đang hoạt động",
+      "trang_thai": "Tạm ngưng",
       "gia": [
         {
           "loai_xe": "Giường nằm",
@@ -1157,7 +1157,7 @@
       "diem_den": "Bến xe Miền Đông",
       "quang_duong_km": 1485,
       "thoi_gian_phut": 1650,
-      "trang_thai": "Đang hoạt động",
+      "trang_thai": "Tạm ngưng",
       "gia": [
         {
           "loai_xe": "Giường nằm",
@@ -1173,7 +1173,7 @@
       "diem_den": "Bến xe Gia Lâm",
       "quang_duong_km": 1485,
       "thoi_gian_phut": 1650,
-      "trang_thai": "Đang hoạt động",
+      "trang_thai": "Tạm ngưng",
       "gia": [
         {
           "loai_xe": "Giường nằm",
@@ -1189,7 +1189,7 @@
       "diem_den": "Bến xe Miền Tây",
       "quang_duong_km": 1495,
       "thoi_gian_phut": 1665,
-      "trang_thai": "Đang hoạt động",
+      "trang_thai": "Tạm ngưng",
       "gia": [
         {
           "loai_xe": "Giường nằm",
@@ -1205,7 +1205,7 @@
       "diem_den": "Bến xe Gia Lâm",
       "quang_duong_km": 1495,
       "thoi_gian_phut": 1665,
-      "trang_thai": "Đang hoạt động",
+      "trang_thai": "Tạm ngưng",
       "gia": [
         {
           "loai_xe": "Giường nằm",
@@ -1221,7 +1221,7 @@
       "diem_den": "Bến xe Mỹ Đình",
       "quang_duong_km": 15,
       "thoi_gian_phut": 45,
-      "trang_thai": "Đang hoạt động",
+      "trang_thai": "Tạm ngưng",
       "gia": [
         {
           "loai_xe": "Ghế ngồi",
@@ -1237,7 +1237,7 @@
       "diem_den": "Bến xe Gia Lâm",
       "quang_duong_km": 15,
       "thoi_gian_phut": 45,
-      "trang_thai": "Đang hoạt động",
+      "trang_thai": "Tạm ngưng",
       "gia": [
         {
           "loai_xe": "Ghế ngồi",
@@ -1253,7 +1253,7 @@
       "diem_den": "Bến xe Nha Trang",
       "quang_duong_km": 1350,
       "thoi_gian_phut": 1500,
-      "trang_thai": "Đang hoạt động",
+      "trang_thai": "Tạm ngưng",
       "gia": [
         {
           "loai_xe": "Giường nằm",
@@ -1269,7 +1269,7 @@
       "diem_den": "Bến xe Gia Lâm",
       "quang_duong_km": 1350,
       "thoi_gian_phut": 1500,
-      "trang_thai": "Đang hoạt động",
+      "trang_thai": "Tạm ngưng",
       "gia": [
         {
           "loai_xe": "Giường nằm",
@@ -1285,7 +1285,7 @@
       "diem_den": "Bến xe Sa Pa",
       "quang_duong_km": 330,
       "thoi_gian_phut": 390,
-      "trang_thai": "Đang hoạt động",
+      "trang_thai": "Tạm ngưng",
       "gia": [
         {
           "loai_xe": "Limousine",
@@ -1301,7 +1301,7 @@
       "diem_den": "Bến xe Gia Lâm",
       "quang_duong_km": 330,
       "thoi_gian_phut": 390,
-      "trang_thai": "Đang hoạt động",
+      "trang_thai": "Tạm ngưng",
       "gia": [
         {
           "loai_xe": "Limousine",
@@ -1317,7 +1317,7 @@
       "diem_den": "Bến xe Vũng Tàu",
       "quang_duong_km": 1555,
       "thoi_gian_phut": 1725,
-      "trang_thai": "Đang hoạt động",
+      "trang_thai": "Tạm ngưng",
       "gia": [
         {
           "loai_xe": "Giường nằm",
@@ -1333,7 +1333,7 @@
       "diem_den": "Bến xe Gia Lâm",
       "quang_duong_km": 1555,
       "thoi_gian_phut": 1725,
-      "trang_thai": "Đang hoạt động",
+      "trang_thai": "Tạm ngưng",
       "gia": [
         {
           "loai_xe": "Giường nằm",
@@ -1349,7 +1349,7 @@
       "diem_den": "Bến xe Miền Đông",
       "quang_duong_km": 825,
       "thoi_gian_phut": 930,
-      "trang_thai": "Đang hoạt động",
+      "trang_thai": "Tạm ngưng",
       "gia": [
         {
           "loai_xe": "Giường nằm",
@@ -1365,7 +1365,7 @@
       "diem_den": "Bến xe Huế",
       "quang_duong_km": 825,
       "thoi_gian_phut": 930,
-      "trang_thai": "Đang hoạt động",
+      "trang_thai": "Tạm ngưng",
       "gia": [
         {
           "loai_xe": "Giường nằm",
@@ -1381,7 +1381,7 @@
       "diem_den": "Bến xe Miền Tây",
       "quang_duong_km": 835,
       "thoi_gian_phut": 945,
-      "trang_thai": "Đang hoạt động",
+      "trang_thai": "Tạm ngưng",
       "gia": [
         {
           "loai_xe": "Giường nằm",
@@ -1397,7 +1397,7 @@
       "diem_den": "Bến xe Huế",
       "quang_duong_km": 835,
       "thoi_gian_phut": 945,
-      "trang_thai": "Đang hoạt động",
+      "trang_thai": "Tạm ngưng",
       "gia": [
         {
           "loai_xe": "Giường nằm",
@@ -1413,7 +1413,7 @@
       "diem_den": "Bến xe Mỹ Đình",
       "quang_duong_km": 705,
       "thoi_gian_phut": 795,
-      "trang_thai": "Đang hoạt động",
+      "trang_thai": "Tạm ngưng",
       "gia": [
         {
           "loai_xe": "Giường nằm",
@@ -1429,7 +1429,7 @@
       "diem_den": "Bến xe Huế",
       "quang_duong_km": 705,
       "thoi_gian_phut": 795,
-      "trang_thai": "Đang hoạt động",
+      "trang_thai": "Tạm ngưng",
       "gia": [
         {
           "loai_xe": "Giường nằm",
@@ -1445,7 +1445,7 @@
       "diem_den": "Bến xe Nha Trang",
       "quang_duong_km": 645,
       "thoi_gian_phut": 735,
-      "trang_thai": "Đang hoạt động",
+      "trang_thai": "Tạm ngưng",
       "gia": [
         {
           "loai_xe": "Giường nằm",
@@ -1461,7 +1461,7 @@
       "diem_den": "Bến xe Huế",
       "quang_duong_km": 645,
       "thoi_gian_phut": 735,
-      "trang_thai": "Đang hoạt động",
+      "trang_thai": "Tạm ngưng",
       "gia": [
         {
           "loai_xe": "Giường nằm",
@@ -1477,7 +1477,7 @@
       "diem_den": "Bến xe Sa Pa",
       "quang_duong_km": 995,
       "thoi_gian_phut": 1110,
-      "trang_thai": "Đang hoạt động",
+      "trang_thai": "Tạm ngưng",
       "gia": [
         {
           "loai_xe": "Giường nằm",
@@ -1493,7 +1493,7 @@
       "diem_den": "Bến xe Huế",
       "quang_duong_km": 995,
       "thoi_gian_phut": 1110,
-      "trang_thai": "Đang hoạt động",
+      "trang_thai": "Tạm ngưng",
       "gia": [
         {
           "loai_xe": "Giường nằm",
@@ -1509,7 +1509,7 @@
       "diem_den": "Bến xe Vĩnh Niệm",
       "quang_duong_km": 645,
       "thoi_gian_phut": 735,
-      "trang_thai": "Đang hoạt động",
+      "trang_thai": "Tạm ngưng",
       "gia": [
         {
           "loai_xe": "Giường nằm",
@@ -1525,7 +1525,7 @@
       "diem_den": "Bến xe Huế",
       "quang_duong_km": 645,
       "thoi_gian_phut": 735,
-      "trang_thai": "Đang hoạt động",
+      "trang_thai": "Tạm ngưng",
       "gia": [
         {
           "loai_xe": "Giường nằm",
@@ -1541,7 +1541,7 @@
       "diem_den": "Bến xe Vũng Tàu",
       "quang_duong_km": 885,
       "thoi_gian_phut": 990,
-      "trang_thai": "Đang hoạt động",
+      "trang_thai": "Tạm ngưng",
       "gia": [
         {
           "loai_xe": "Giường nằm",
@@ -1557,7 +1557,7 @@
       "diem_den": "Bến xe Huế",
       "quang_duong_km": 885,
       "thoi_gian_phut": 990,
-      "trang_thai": "Đang hoạt động",
+      "trang_thai": "Tạm ngưng",
       "gia": [
         {
           "loai_xe": "Giường nằm",
@@ -1573,7 +1573,7 @@
       "diem_den": "Bến xe Miền Tây",
       "quang_duong_km": 15,
       "thoi_gian_phut": 45,
-      "trang_thai": "Đang hoạt động",
+      "trang_thai": "Tạm ngưng",
       "gia": [
         {
           "loai_xe": "Ghế ngồi",
@@ -1589,7 +1589,7 @@
       "diem_den": "Bến xe Miền Đông",
       "quang_duong_km": 15,
       "thoi_gian_phut": 45,
-      "trang_thai": "Đang hoạt động",
+      "trang_thai": "Tạm ngưng",
       "gia": [
         {
           "loai_xe": "Ghế ngồi",
@@ -1605,7 +1605,7 @@
       "diem_den": "Bến xe Mỹ Đình",
       "quang_duong_km": 1480,
       "thoi_gian_phut": 1635,
-      "trang_thai": "Đang hoạt động",
+      "trang_thai": "Tạm ngưng",
       "gia": [
         {
           "loai_xe": "Giường nằm",
@@ -1621,7 +1621,7 @@
       "diem_den": "Bến xe Miền Đông",
       "quang_duong_km": 1480,
       "thoi_gian_phut": 1635,
-      "trang_thai": "Đang hoạt động",
+      "trang_thai": "Tạm ngưng",
       "gia": [
         {
           "loai_xe": "Giường nằm",
@@ -1637,7 +1637,7 @@
       "diem_den": "Bến xe Sa Pa",
       "quang_duong_km": 1710,
       "thoi_gian_phut": 1890,
-      "trang_thai": "Đang hoạt động",
+      "trang_thai": "Tạm ngưng",
       "gia": [
         {
           "loai_xe": "Giường nằm",
@@ -1653,7 +1653,7 @@
       "diem_den": "Bến xe Miền Đông",
       "quang_duong_km": 1710,
       "thoi_gian_phut": 1890,
-      "trang_thai": "Đang hoạt động",
+      "trang_thai": "Tạm ngưng",
       "gia": [
         {
           "loai_xe": "Giường nằm",
@@ -1669,7 +1669,7 @@
       "diem_den": "Bến xe Vĩnh Niệm",
       "quang_duong_km": 1450,
       "thoi_gian_phut": 1605,
-      "trang_thai": "Đang hoạt động",
+      "trang_thai": "Tạm ngưng",
       "gia": [
         {
           "loai_xe": "Giường nằm",
@@ -1685,7 +1685,7 @@
       "diem_den": "Bến xe Miền Đông",
       "quang_duong_km": 1450,
       "thoi_gian_phut": 1605,
-      "trang_thai": "Đang hoạt động",
+      "trang_thai": "Tạm ngưng",
       "gia": [
         {
           "loai_xe": "Giường nằm",
@@ -1701,7 +1701,7 @@
       "diem_den": "Bến xe Mỹ Đình",
       "quang_duong_km": 1490,
       "thoi_gian_phut": 1650,
-      "trang_thai": "Đang hoạt động",
+      "trang_thai": "Tạm ngưng",
       "gia": [
         {
           "loai_xe": "Giường nằm",
@@ -1717,7 +1717,7 @@
       "diem_den": "Bến xe Miền Tây",
       "quang_duong_km": 1490,
       "thoi_gian_phut": 1650,
-      "trang_thai": "Đang hoạt động",
+      "trang_thai": "Tạm ngưng",
       "gia": [
         {
           "loai_xe": "Giường nằm",
@@ -1733,7 +1733,7 @@
       "diem_den": "Bến xe Nha Trang",
       "quang_duong_km": 425,
       "thoi_gian_phut": 495,
-      "trang_thai": "Đang hoạt động",
+      "trang_thai": "Tạm ngưng",
       "gia": [
         {
           "loai_xe": "Giường nằm",
@@ -1749,7 +1749,7 @@
       "diem_den": "Bến xe Miền Tây",
       "quang_duong_km": 425,
       "thoi_gian_phut": 495,
-      "trang_thai": "Đang hoạt động",
+      "trang_thai": "Tạm ngưng",
       "gia": [
         {
           "loai_xe": "Giường nằm",
@@ -1765,7 +1765,7 @@
       "diem_den": "Bến xe Sa Pa",
       "quang_duong_km": 1720,
       "thoi_gian_phut": 1905,
-      "trang_thai": "Đang hoạt động",
+      "trang_thai": "Tạm ngưng",
       "gia": [
         {
           "loai_xe": "Giường nằm",
@@ -1781,7 +1781,7 @@
       "diem_den": "Bến xe Miền Tây",
       "quang_duong_km": 1720,
       "thoi_gian_phut": 1905,
-      "trang_thai": "Đang hoạt động",
+      "trang_thai": "Tạm ngưng",
       "gia": [
         {
           "loai_xe": "Giường nằm",
@@ -1797,7 +1797,7 @@
       "diem_den": "Bến xe Vĩnh Niệm",
       "quang_duong_km": 1460,
       "thoi_gian_phut": 1620,
-      "trang_thai": "Đang hoạt động",
+      "trang_thai": "Tạm ngưng",
       "gia": [
         {
           "loai_xe": "Giường nằm",
@@ -1813,7 +1813,7 @@
       "diem_den": "Bến xe Miền Tây",
       "quang_duong_km": 1460,
       "thoi_gian_phut": 1620,
-      "trang_thai": "Đang hoạt động",
+      "trang_thai": "Tạm ngưng",
       "gia": [
         {
           "loai_xe": "Giường nằm",
@@ -1829,7 +1829,7 @@
       "diem_den": "Bến xe Vũng Tàu",
       "quang_duong_km": 85,
       "thoi_gian_phut": 120,
-      "trang_thai": "Đang hoạt động",
+      "trang_thai": "Tạm ngưng",
       "gia": [
         {
           "loai_xe": "Ghế ngồi",
@@ -1845,7 +1845,7 @@
       "diem_den": "Bến xe Miền Tây",
       "quang_duong_km": 85,
       "thoi_gian_phut": 120,
-      "trang_thai": "Đang hoạt động",
+      "trang_thai": "Tạm ngưng",
       "gia": [
         {
           "loai_xe": "Ghế ngồi",
@@ -1861,7 +1861,7 @@
       "diem_den": "Bến xe Nha Trang",
       "quang_duong_km": 1350,
       "thoi_gian_phut": 1500,
-      "trang_thai": "Đang hoạt động",
+      "trang_thai": "Tạm ngưng",
       "gia": [
         {
           "loai_xe": "Giường nằm",
@@ -1877,7 +1877,7 @@
       "diem_den": "Bến xe Mỹ Đình",
       "quang_duong_km": 1350,
       "thoi_gian_phut": 1500,
-      "trang_thai": "Đang hoạt động",
+      "trang_thai": "Tạm ngưng",
       "gia": [
         {
           "loai_xe": "Giường nằm",
@@ -1893,7 +1893,7 @@
       "diem_den": "Bến xe Vĩnh Niệm",
       "quang_duong_km": 125,
       "thoi_gian_phut": 165,
-      "trang_thai": "Đang hoạt động",
+      "trang_thai": "Tạm ngưng",
       "gia": [
         {
           "loai_xe": "Ghế ngồi",
@@ -1909,7 +1909,7 @@
       "diem_den": "Bến xe Mỹ Đình",
       "quang_duong_km": 125,
       "thoi_gian_phut": 165,
-      "trang_thai": "Đang hoạt động",
+      "trang_thai": "Tạm ngưng",
       "gia": [
         {
           "loai_xe": "Ghế ngồi",
@@ -1925,7 +1925,7 @@
       "diem_den": "Bến xe Vũng Tàu",
       "quang_duong_km": 1555,
       "thoi_gian_phut": 1725,
-      "trang_thai": "Đang hoạt động",
+      "trang_thai": "Tạm ngưng",
       "gia": [
         {
           "loai_xe": "Giường nằm",
@@ -1941,7 +1941,7 @@
       "diem_den": "Bến xe Mỹ Đình",
       "quang_duong_km": 1555,
       "thoi_gian_phut": 1725,
-      "trang_thai": "Đang hoạt động",
+      "trang_thai": "Tạm ngưng",
       "gia": [
         {
           "loai_xe": "Giường nằm",
@@ -1957,7 +1957,7 @@
       "diem_den": "Bến xe Sa Pa",
       "quang_duong_km": 1630,
       "thoi_gian_phut": 1800,
-      "trang_thai": "Đang hoạt động",
+      "trang_thai": "Tạm ngưng",
       "gia": [
         {
           "loai_xe": "Giường nằm",
@@ -1973,7 +1973,7 @@
       "diem_den": "Bến xe Nha Trang",
       "quang_duong_km": 1630,
       "thoi_gian_phut": 1800,
-      "trang_thai": "Đang hoạt động",
+      "trang_thai": "Tạm ngưng",
       "gia": [
         {
           "loai_xe": "Giường nằm",
@@ -1989,7 +1989,7 @@
       "diem_den": "Bến xe Vĩnh Niệm",
       "quang_duong_km": 1285,
       "thoi_gian_phut": 1425,
-      "trang_thai": "Đang hoạt động",
+      "trang_thai": "Tạm ngưng",
       "gia": [
         {
           "loai_xe": "Giường nằm",
@@ -2005,7 +2005,7 @@
       "diem_den": "Bến xe Nha Trang",
       "quang_duong_km": 1285,
       "thoi_gian_phut": 1425,
-      "trang_thai": "Đang hoạt động",
+      "trang_thai": "Tạm ngưng",
       "gia": [
         {
           "loai_xe": "Giường nằm",
@@ -2021,7 +2021,7 @@
       "diem_den": "Bến xe Vũng Tàu",
       "quang_duong_km": 405,
       "thoi_gian_phut": 465,
-      "trang_thai": "Đang hoạt động",
+      "trang_thai": "Tạm ngưng",
       "gia": [
         {
           "loai_xe": "Giường nằm",
@@ -2037,7 +2037,7 @@
       "diem_den": "Bến xe Nha Trang",
       "quang_duong_km": 405,
       "thoi_gian_phut": 465,
-      "trang_thai": "Đang hoạt động",
+      "trang_thai": "Tạm ngưng",
       "gia": [
         {
           "loai_xe": "Giường nằm",
@@ -2053,7 +2053,7 @@
       "diem_den": "Bến xe Vĩnh Niệm",
       "quang_duong_km": 440,
       "thoi_gian_phut": 510,
-      "trang_thai": "Đang hoạt động",
+      "trang_thai": "Tạm ngưng",
       "gia": [
         {
           "loai_xe": "Giường nằm",
@@ -2069,7 +2069,7 @@
       "diem_den": "Bến xe Sa Pa",
       "quang_duong_km": 440,
       "thoi_gian_phut": 510,
-      "trang_thai": "Đang hoạt động",
+      "trang_thai": "Tạm ngưng",
       "gia": [
         {
           "loai_xe": "Giường nằm",
@@ -2085,7 +2085,7 @@
       "diem_den": "Bến xe Vũng Tàu",
       "quang_duong_km": 1790,
       "thoi_gian_phut": 1980,
-      "trang_thai": "Đang hoạt động",
+      "trang_thai": "Tạm ngưng",
       "gia": [
         {
           "loai_xe": "Giường nằm",
@@ -2101,7 +2101,7 @@
       "diem_den": "Bến xe Sa Pa",
       "quang_duong_km": 1790,
       "thoi_gian_phut": 1980,
-      "trang_thai": "Đang hoạt động",
+      "trang_thai": "Tạm ngưng",
       "gia": [
         {
           "loai_xe": "Giường nằm",
@@ -2117,7 +2117,7 @@
       "diem_den": "Bến xe Vũng Tàu",
       "quang_duong_km": 1515,
       "thoi_gian_phut": 1680,
-      "trang_thai": "Đang hoạt động",
+      "trang_thai": "Tạm ngưng",
       "gia": [
         {
           "loai_xe": "Giường nằm",
@@ -2133,7 +2133,7 @@
       "diem_den": "Bến xe Vĩnh Niệm",
       "quang_duong_km": 1515,
       "thoi_gian_phut": 1680,
-      "trang_thai": "Đang hoạt động",
+      "trang_thai": "Tạm ngưng",
       "gia": [
         {
           "loai_xe": "Giường nằm",
