@@ -370,11 +370,11 @@ function SeatBookingContent() {
     setSeatWarning("");
     setFormError("");
     setPricingError("");
-    if (isSelected || selectedSeats.length < 5) setAppliedVoucher('');
 
     // Bỏ chọn. Khứ hồi: bỏ luôn ghế lượt về ở cùng vị trí.
     if(isSelected){
       const index=selectedSeats.indexOf(seat.code);
+      setAppliedVoucher('');
       setSelectedSeats(prev=>prev.filter(code=>code!==seat.code));
       if(leg==='outbound'&&returnTripId)setReturnSeats(prev=>prev.filter((_,position)=>position!==index));
       return;
@@ -392,6 +392,8 @@ function SeatBookingContent() {
         return;
       }
     }
+    // Ghế thực sự thay đổi thì mới bỏ mã giảm giá đang áp dụng.
+    setAppliedVoucher('');
     setSelectedSeats(prev=>[...prev,seat.code]);
   }
 

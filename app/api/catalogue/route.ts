@@ -2,11 +2,13 @@ import { db } from '@/server/db';
 import { errorResponse } from '@/server/http';
 import { routeSelect, vehicleSelect, tripSelect } from '@/server/state';
 import { surchargeAppliesSql } from '@/server/surcharges';
+import { ONLINE_SALES_CLOSE_MINUTES } from '@/lib/booking-cutoff';
 
 // The database is far from the app server, so every round trip costs ~0.3s.
 // One statement (one snapshot, one round trip) returns the whole catalogue.
 // Unpaid tickets are expired by the background worker every second (instrumentation.ts);
 // booking and payment routes still expire them before writing.
+const onSale = `>now()+interval '${ONLINE_SALES_CLOSE_MINUTES} minutes'`;
 const catalogueSql = `
 WITH routes AS (
   SELECT ${routeSelect} FROM public.tuyen_duong WHERE trang_thai='Đang hoạt động' ORDER BY ma_tuyen
@@ -17,7 +19,7 @@ WITH routes AS (
 ), fare_keys AS (
   SELECT DISTINCT c.ma_tuyen AS fk_route,vt.vt_type AS fk_type
   FROM public.chuyen_xe c JOIN vehicle_types vt ON vt.vt_vehicle=c.ma_xe
-  WHERE c.trang_thai='Đã lên lịch' AND c.gio_xuat_ben>now()
+  WHERE c.trang_thai='Đã lên lịch' AND c.gio_xuat_ben${onSale}
 ), fares AS MATERIALIZED (
   -- A fare depends only on (route, vehicle type): look it up once per pair, not once per trip.
   -- Prefer the trip's own route, else the same endpoints in either direction; then the cheapest.
@@ -36,7 +38,7 @@ WITH routes AS (
   FROM public.chuyen_xe
     JOIN vehicle_types ON vt_vehicle=chuyen_xe.ma_xe
     JOIN fares ON fare_route=chuyen_xe.ma_tuyen AND fare_type=vt_type AND fare_amount IS NOT NULL
-  WHERE chuyen_xe.trang_thai='Đã lên lịch' AND chuyen_xe.gio_xuat_ben>now()
+  WHERE chuyen_xe.trang_thai='Đã lên lịch' AND chuyen_xe.gio_xuat_ben${onSale}
     AND chuyen_xe.ma_tuyen IN(SELECT ma_tuyen FROM public.tuyen_duong WHERE trang_thai='Đang hoạt động')
 ), occupied AS (
   SELECT ma_chuyen AS trip,ma_ghe AS seat FROM public.ve WHERE trang_thai NOT IN ('Đã hủy','Đã đổi')

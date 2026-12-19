@@ -1,6 +1,8 @@
 // Only a single, fully matched receipt for an entirely canceled checkout is
 // eligible for self-service refunds. Partial, repeated or previously settled
 // transfers remain subject to reconciliation; never restore canceled seats.
+export const CANCELED_RECEIPT_NOTE = 'Tiền về sau khi có vé đã bị hủy.';
+export const DEPARTED_RECEIPT_NOTE = 'Tiền về sau giờ xuất bến hoặc khi chuyến không còn mở.';
 export function latePaymentSql(ticketId: string) {
   return `EXISTS (
     SELECT 1 FROM public.thanh_toan anchor
@@ -13,7 +15,7 @@ export function latePaymentSql(ticketId: string) {
     ) checkout
     CROSS JOIN LATERAL (
       SELECT count(*) AS count,sum(g.so_tien) AS amount,
-        bool_and(g.ket_qua='Cần đối soát' AND g.ghi_chu='Tiền về sau khi có vé đã bị hủy.') AS matched
+        bool_and(g.ket_qua='Cần đối soát' AND g.ghi_chu IN ('${CANCELED_RECEIPT_NOTE}','${DEPARTED_RECEIPT_NOTE}')) AS matched
       FROM public.giao_dich_thanh_toan g WHERE g.thanh_toan_id=ANY(checkout.ids)
     ) receipt
     WHERE anchor.ma_ve=${ticketId} AND anchor.so_tien>0 AND checkout.canceled
