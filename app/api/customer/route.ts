@@ -4,6 +4,7 @@ import { expireUnpaidTickets } from '@/server/payment-expiry';
 import { errorResponse,ApiError,text } from '@/server/http';
 import { routeSelect,vehicleSelect,tripSelect,ticketSelect } from '@/server/state';
 import { quote,mutateTicket } from '@/server/tickets';
+import { ONLINE_SALES_CLOSE_MINUTES } from '@/lib/booking-cutoff';
 export async function GET(request:Request) {
  try {const user=await requireUser(request);
  await expireUnpaidTickets();
@@ -17,7 +18,7 @@ export async function GET(request:Request) {
 }
 export async function POST(request:Request) {
  try {const user=await requireUser(request);const body=await request.json();
- if(body.action==='quote'){const c=await db.connect();try{return Response.json(await quote(c,text(body.trip,20),text(body.seat,10),String(body.voucher??'').trim()));}finally{c.release();}}
+ if(body.action==='quote'){const c=await db.connect();try{return Response.json(await quote(c,text(body.trip,20),text(body.seat,10),String(body.voucher??'').trim(),ONLINE_SALES_CLOSE_MINUTES));}finally{c.release();}}
  // Bookings go through /api/bookings, which always creates the payment record that expires unpaid seats.
  if(body.action!=='cancel')throw new ApiError('Thao tác không hợp lệ.');
  return Response.json(await mutateTicket(user,body,true));
