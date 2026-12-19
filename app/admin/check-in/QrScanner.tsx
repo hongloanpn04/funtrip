@@ -3,6 +3,16 @@
 import jsQR from 'jsqr';
 import { useEffect, useRef, useState } from 'react';
 
+// Khung camera: tỉ lệ 16:9, rộng tối đa 448px, bo góc, nền tối.
+const VIDEO_STYLE = {
+  aspectRatio: '16 / 9',
+  width: '100%',
+  maxWidth: 448,
+  borderRadius: 12,
+  backgroundColor: '#0f172b',
+  objectFit: 'contain',
+} as const;
+
 interface QrScannerProps {
   onScan: (value: string) => void; // gọi khi đọc được mã QR (nội dung đã bỏ khoảng trắng hai đầu)
 }
@@ -111,11 +121,11 @@ export default function QrScanner({ onScan }: QrScannerProps) {
   }, [onScan]);
 
   return (
-    <div className="mt-3">
+    <div style={{ marginTop: 12 }}>
       <video ref={videoRef} muted playsInline aria-label="Camera quét mã QR"
-        className="aspect-video w-full max-w-md rounded-xl bg-slate-900 object-contain" hidden={Boolean(error)} />
+        style={VIDEO_STYLE} hidden={Boolean(error)} />
       {error ? <p className="ft-notice is-error" role="alert">{error}</p>
-        : <p className="mt-2">Đưa mã QR của vé vào giữa khung camera.</p>}
+        : <p style={{ marginTop: 8 }}>Đưa mã QR của vé vào giữa khung camera.</p>}
     </div>
   );
 }

@@ -1,4 +1,4 @@
-@import "tailwindcss";
+@import "./reset.css";
 
 :root {
   --background: #ffffff;
@@ -28,12 +28,25 @@
   --ft-fs-lg: 18px;
   --ft-fs-xl: 24px;
   --ft-fs-2xl: 32px;
+
+  /* Font mặc định cho bộ CSS reset (reset.css). */
+  --default-font-family: var(--ft-body-font);
+  --default-mono-font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--ft-body-font);
+/* Khung trang: html cao hết màn hình, body xếp dọc để footer nằm cuối trang. */
+@layer base {
+  html {
+    height: 100%;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    min-height: 100%;
+    display: flex;
+    flex-direction: column;
+  }
 }
 
 body {
