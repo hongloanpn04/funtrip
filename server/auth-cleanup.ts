@@ -4,8 +4,6 @@ import { db } from './db';
 export async function cleanupAuthRecords() {
   await db.query('DELETE FROM public.phien_dang_nhap WHERE het_han<=clock_timestamp()');
   await db.query("DELETE FROM public.thu_dang_nhap WHERE thoi_diem<clock_timestamp()-interval '1 day'");
-  // Mã OTP đăng ký đã hết hạn quá 1 ngày thì xóa.
-  await db.query("DELETE FROM public.otp_dang_ky WHERE greatest(het_han,coalesce(token_het_han,het_han))<clock_timestamp()-interval '1 day'");
 }
 
 const worker = globalThis as unknown as { authCleanupTimer?: ReturnType<typeof setInterval> };
