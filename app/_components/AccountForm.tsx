@@ -1,5 +1,6 @@
 "use client";
 import BrandLogo from './BrandLogo';
+import OtpCountdown from './OtpCountdown';
 import Link from 'next/link';
 import {useRouter} from 'next/navigation';
 import {useState,useRef,type FormEvent,type ReactNode} from 'react';
@@ -119,6 +120,7 @@ export default function AccountForm({mode}:{mode:AccountMode}) {
  {registration&&<>
  <p>Nhập OTP đã gửi đến <strong>{registration.email}</strong> để xác nhận đăng ký. Mã có hiệu lực 2 phút.</p>
  <label>Mã OTP<input key={registration.challengeId} name="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" minLength={6} maxLength={6} placeholder="Nhập 6 chữ số" required autoFocus disabled={busy}/></label>
+ <OtpCountdown key={registration.expiresAt} expiresAt={registration.expiresAt}/>
  </>}
  <button className="account-button" disabled={busy}>{buttonText}</button>{message&&<p role={mode==='login'?'alert':'status'} style={mode==='login'?{color:'#dc2626'}:undefined}>{message}</p>}
  {registration&&<>

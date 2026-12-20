@@ -36,8 +36,10 @@ try {
   // Copy the real route and its dependencies, isolating Next's build/lock files from the running app.
   await mkdir(path.join(temp,'app/api/auth/[action]'),{recursive:true});
   await cp(path.join(process.cwd(),'app/api/auth/[action]/route.ts'),path.join(temp,'app/api/auth/[action]/route.ts'));
+  await mkdir(path.join(temp,'app/api/auth/recovery'),{recursive:true});
+  await cp(path.join(process.cwd(),'app/api/auth/recovery/route.ts'),path.join(temp,'app/api/auth/recovery/route.ts'));
   await mkdir(path.join(temp,'server'));await mkdir(path.join(temp,'lib'));
-  for(const file of ['registration.ts','auth.ts','db.ts','http.ts','login-name.ts','customer-contact.ts'])await cp(path.join(process.cwd(),'server',file),path.join(temp,'server',file));
+  for(const file of ['registration.ts','auth.ts','db.ts','http.ts','login-name.ts','customer-contact.ts','password-email.ts'])await cp(path.join(process.cwd(),'server',file),path.join(temp,'server',file));
   for(const file of ['customer-contact.ts','password-recovery.ts'])await cp(path.join(process.cwd(),'lib',file),path.join(temp,'lib',file));
   await writeFile(path.join(temp,'app/layout.tsx'),'export default function Layout({children}:{children:React.ReactNode}){return <html><body>{children}</body></html>}');
   await writeFile(path.join(temp,'app/page.tsx'),'export default function Page(){return <p>OTP test</p>}');
@@ -84,6 +86,23 @@ try {
   const race=input(), pending=await start(race);await db.query("INSERT INTO public.tai_khoan(ma_tai_khoan,ho_ten,so_dien_thoai,ten_dang_nhap,email) VALUES('conflict','Other','0999999999','conflict',$1)",[race.email]);await confirm(pending,await code(race.email),409);
   await resetLimits();const failed={...input(),email:'fail-provider@example.test'};await api(failed,502);assert.equal((await db.query('SELECT 1 FROM public.dang_ky_otp WHERE email=$1',[failed.email])).rowCount,0);
   await resetLimits();const limited=input();let challenge=await start(limited);for(let i=0;i<2;i++){challenge=await start({action:'resend',challengeId:challenge.challengeId});}await api({action:'resend',challengeId:challenge.challengeId},429);
+  // Both screens must count down to the server's real OTP expiry, including after resending.
+  for(const email of [a.email,a.email]){
+    const response=await fetch(base+'/api/auth/recovery',{method:'POST',headers:{'Content-Type':'application/json','x-forwarded-for':'otp-local-test'},body:JSON.stringify({action:'send',email})});
+    assert.equal(response.status,200);const result=await response.json();
+    const remaining=Date.parse(result.expiresAt)-Date.now();assert.ok(remaining>110000&&remaining<=120000);
+    if(email===a.email){
+      const expiry=(await db.query("SELECT het_han FROM public.phien_dang_nhap WHERE ma_tai_khoan=$1 AND token_hash LIKE 'reset:%'",[account.ma_tai_khoan])).rows[0].het_han;
+      assert.equal(result.expiresAt,new Date(expiry).toISOString(),'Recovery countdown must match the stored OTP expiry.');
+    }
+  }
+  const beforeUnknown=(await mails()).length;
+  const unknown=await fetch(base+'/api/auth/recovery',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'send',email:'unknown@example.test'})});
+  assert.equal(unknown.status,404);assert.match((await unknown.json()).message,/Email chưa được đăng ký/);
+  assert.equal((await mails()).length,beforeUnknown,'Unregistered recovery email must not send mail or continue as success.');
+  const recoveryCode=(await mails()).filter(mail=>mail.to[0].email===a.email).at(-1).textContent.match(/\b\d{8}\b/)[0];
+  const wrongEmailVerify=await fetch(base+'/api/auth/recovery',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'verify',email:b.email,code:recoveryCode})});
+  assert.equal(wrongEmailVerify.status,400,'A code sent to one email must not verify another account.');
   console.log('PASS: OTP required before account creation, correct email/password binding, customer-only role, session/login, wrong/expired/reused codes, concurrent confirmation, immediate resend, 2-minute expiry, invalidation/send limits, five-attempt lock, duplicate race and delivery failure. No real email sent.');
 } finally {
   if(server?.pid){if(process.platform==='win32')await new Promise(resolve=>spawn('taskkill',['/PID',String(server.pid),'/T','/F'],{windowsHide:true,stdio:'ignore'}).on('exit',resolve));else server.kill('SIGTERM');}

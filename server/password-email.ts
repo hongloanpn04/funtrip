@@ -54,21 +54,21 @@ async function sendCode(email: string, code: string) {
 export async function sendRecoveryCode(body: Record<string, unknown>, ip: string) {
   const email = normalizeEmail(body.email);
   if (!emailRecoveryConfigured()) throw new ApiError('Chức năng gửi email chưa được cấu hình. Vui lòng yêu cầu quản trị viên hỗ trợ.', 503);
-  // Counted for unknown emails too, so the limit neither reveals accounts nor allows mail flooding.
+  // Count failed lookups as well so repeatedly submitting unknown emails is rate limited.
   await recordAttempt(email, ip, 'send', { email: 3, ip: 10 });
   const client = await db.connect();
   try {
     await client.query('BEGIN');
     const account = (await client.query('SELECT ma_tai_khoan,mat_khau_hash FROM public.tai_khoan WHERE lower(email)=$1 AND NOT da_khoa FOR UPDATE', [email])).rows[0];
-    if (account?.mat_khau_hash) {
-      const code = String(randomInt(0, 100000000)).padStart(8, '0');
-      // These rows cannot authenticate as sessions: normal session hashes have no prefix.
-      await client.query("DELETE FROM public.phien_dang_nhap WHERE ma_tai_khoan=$1 AND (token_hash LIKE 'reset:%' OR token_hash LIKE 'reset-proof:%')", [account.ma_tai_khoan]);
-      await client.query("INSERT INTO public.phien_dang_nhap(token_hash,ma_tai_khoan,het_han) VALUES($1,$2,clock_timestamp()+$3::int*interval '1 minute')", [codeHash(email, code, account.mat_khau_hash), account.ma_tai_khoan, PASSWORD_CODE_MINUTES]);
-      await sendCode(email, code);
-    }
+    if (!account?.mat_khau_hash) throw new ApiError('Email chưa được đăng ký hoặc tài khoản đã bị khóa. Vui lòng kiểm tra lại email.', 404);
+    const code = String(randomInt(0, 100000000)).padStart(8, '0');
+    // These rows cannot authenticate as sessions: normal session hashes have no prefix.
+    await client.query("DELETE FROM public.phien_dang_nhap WHERE ma_tai_khoan=$1 AND (token_hash LIKE 'reset:%' OR token_hash LIKE 'reset-proof:%')", [account.ma_tai_khoan]);
+    const saved = (await client.query("INSERT INTO public.phien_dang_nhap(token_hash,ma_tai_khoan,het_han) VALUES($1,$2,clock_timestamp()+$3::int*interval '1 minute') RETURNING het_han", [codeHash(email, code, account.mat_khau_hash), account.ma_tai_khoan, PASSWORD_CODE_MINUTES])).rows[0];
+    const expiresAt = new Date(saved.het_han).toISOString();
+    await sendCode(email, code);
     await client.query('COMMIT');
-    return { message: `Nếu email đã đăng ký và tài khoản đang hoạt động, mã xác nhận sẽ được gửi đến email đó. Mã có hiệu lực ${PASSWORD_CODE_MINUTES} phút.` };
+    return { expiresAt, message: `Đã gửi mã xác nhận đến email đã đăng ký. Mã có hiệu lực ${PASSWORD_CODE_MINUTES} phút.` };
   } catch (error) { await client.query('ROLLBACK'); throw error; }
   finally { client.release(); }
 }

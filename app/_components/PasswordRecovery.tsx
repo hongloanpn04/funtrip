@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import BrandLogo from './BrandLogo';
+import OtpCountdown from './OtpCountdown';
 import styles from './PasswordRecovery.module.css';
 
 // Các bước: nhập email -> nhập mã trong email -> đặt mật khẩu mới.
@@ -42,6 +43,7 @@ export default function PasswordRecovery() {
   const [email, setEmail] = useState('');
   const [step, setStep] = useState<Step>('email');
   const [resetToken, setResetToken] = useState(''); // mã server trả về sau khi xác nhận đúng mã email
+  const [codeExpiresAt, setCodeExpiresAt] = useState('');
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -116,6 +118,7 @@ export default function PasswordRecovery() {
       }
       if (action === 'send') {
         setResetToken('');
+        setCodeExpiresAt(result.expiresAt);
         setStep('code');
       } else if (action === 'verify') {
         setResetToken(result.resetToken);
@@ -170,6 +173,7 @@ export default function PasswordRecovery() {
       <form ref={formRef} key={step} onSubmit={event => void submit(event)}>
         {step === 'email' && <label>Email<input type="email" autoComplete="email" maxLength={200} required value={email} disabled={busy} placeholder="Nhập email đã đăng ký" onChange={event => { setEmail(event.target.value); setError(''); setMessage(''); }}/></label>}
         {step === 'code' && <label>Mã xác nhận<input className={styles.code} name="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{8}" minLength={8} maxLength={8} required disabled={busy} placeholder="Nhập mã 8 chữ số" onChange={clearError}/></label>}
+        {step === 'code' && codeExpiresAt && <OtpCountdown key={codeExpiresAt} expiresAt={codeExpiresAt}/>}
         {step === 'password' && <><label>Mật khẩu mới<input name="password" type="password" autoComplete="new-password" minLength={8} maxLength={128} required disabled={busy} onChange={clearError}/></label><label>Nhập lại mật khẩu mới<input name="confirmation" type="password" autoComplete="new-password" minLength={8} maxLength={128} required disabled={busy} onChange={clearError}/></label></>}
         {error && <p role="alert" className={styles.error}>{error}</p>}
         <button className="account-button" disabled={busy || configured === undefined}>{buttonText}</button>
