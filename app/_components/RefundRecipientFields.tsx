@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import BankSelect from './BankSelect';
 
-export default function RefundRecipientFields({ disabled = false, className }: { disabled?: boolean; className?: string }) {
+export default function RefundRecipientFields({ disabled = false, className, onValidityChange }: { disabled?: boolean; className?: string; onValidityChange?: (valid: boolean) => void }) {
   const [bankBin, setBankBin] = useState(''), [accountNumber, setAccountNumber] = useState('');
   const [available, setAvailable] = useState<boolean>();
   const [manualName, setManualName] = useState('');
@@ -11,6 +11,11 @@ export default function RefundRecipientFields({ disabled = false, className }: {
   const input = useRef<HTMLInputElement>(null);
   const automatic = available !== false;
   const verified = result?.bankBin === bankBin && result?.accountNumber === accountNumber ? result.accountName : '';
+  const valid = automatic ? !!verified : !!bankBin && !!accountNumber && !!manualName.trim();
+
+  useEffect(() => {
+    onValidityChange?.(valid);
+  }, [valid, onValidityChange]);
 
   useEffect(() => {
     input.current?.setCustomValidity(automatic && !verified ? 'Vui lòng chờ tra cứu đúng tên chủ tài khoản trước khi tiếp tục.' : '');
@@ -34,7 +39,7 @@ export default function RefundRecipientFields({ disabled = false, className }: {
     return () => { window.clearTimeout(timer);controller.abort(); };
   }, [bankBin, accountNumber, available]);
 
-  function clearResult() { setResult(undefined);setManualName('');setMessage(''); }
+  function clearResult() { setResult(undefined);setManualName('');setMessage('');onValidityChange?.(false); }
   return <>
     <BankSelect className={className} disabled={disabled} onAvailabilityChange={setAvailable} onChange={bin => { clearResult();setBankBin(bin); }}/>
     <label className={className}><span>Số tài khoản nhận</span><input ref={input} name="accountNumber" value={accountNumber} onChange={event => { clearResult();setAccountNumber(event.target.value.trim()); }} autoComplete="off" inputMode={automatic ? 'numeric' : 'text'} minLength={automatic ? 6 : 1} maxLength={19} pattern={automatic ? '[0-9]{6,19}' : '[A-Za-z0-9]{1,19}'} required disabled={disabled}/></label>

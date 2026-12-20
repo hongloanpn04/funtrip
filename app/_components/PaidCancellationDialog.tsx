@@ -42,6 +42,7 @@ export default function PaidCancellationDialog({ticket,onClose,onSaved,lateRefun
   const pending=useRef(false); // đang gửi, chặn bấm 2 lần
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState('');
+  const [recipientValid,setRecipientValid]=useState(false);
   // A paid cancellation is previewed by the server: amount paid, fee tier and refund (or why it is blocked).
   const [preview,setPreview]=useState<Preview>();
   const [previewError,setPreviewError]=useState('');
@@ -84,7 +85,7 @@ export default function PaidCancellationDialog({ticket,onClose,onSaved,lateRefun
   // Gửi yêu cầu hủy vé / hoàn tiền.
   async function submit(event:FormEvent<HTMLFormElement>){
     event.preventDefault();
-    if(pending.current)return;
+    if(pending.current||blocked||(refundable&&!recipientValid))return;
     const body=Object.fromEntries(new FormData(event.currentTarget));
     pending.current=true;
     setBusy(true);
@@ -142,11 +143,11 @@ export default function PaidCancellationDialog({ticket,onClose,onSaved,lateRefun
     {refundable&&<p>Nhập tài khoản nhận tiền để quản trị viên chuyển hoàn:</p>}
     <form onSubmit={submit}>
       <fieldset disabled={busy||blocked}>
-        {refundable&&<><RefundRecipientFields/></>}
+        {refundable&&<><RefundRecipientFields onValidityChange={setRecipientValid}/></>}
         <label>{lateRefund?'Lý do hoàn tiền':'Lý do hủy vé'}<textarea name="reason" maxLength={1000} required rows={2} readOnly={lateRefund} defaultValue={lateRefund?'Chuyển tiền sau khi hủy thanh toán':''}/></label>
       </fieldset>
       {error&&<p role="alert" className={styles.error}>{error}</p>}
-      <div className={styles.actions}><button type="button" disabled={busy} onClick={onClose}>Đóng</button><button type="submit" disabled={busy||blocked}>{submitText}</button></div>
+      <div className={styles.actions}><button type="button" disabled={busy} onClick={onClose}>Đóng</button><button type="submit" disabled={busy||blocked||(refundable&&!recipientValid)}>{submitText}</button></div>
     </form>
   </dialog>;
 }
