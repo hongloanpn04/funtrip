@@ -422,6 +422,10 @@ export default function OrdersPage() {
             exchangePolicy = exchangeEligibility(policyTicket,now);
             cancelPolicy = cancellationEligibility(policyTicket,now);
           }
+          const cancelAllowed = ticket.status==='Chờ thanh toán' ? !!notDeparted : !!cancelPolicy?.allowed;
+          const cancelReason = cancelAllowed ? null : ticket.status==='Chờ thanh toán'
+            ? 'Chuyến đã khởi hành, hoàn thành hoặc bị hủy.'
+            : cancelPolicy?.reason ?? 'Không tìm thấy thông tin chuyến xe để kiểm tra điều kiện hủy.';
 
           // Vé chờ thanh toán: đổi được nếu chưa có giao dịch đổi vé đang chờ; vé đã thanh toán: theo quy tắc đổi vé.
           let changeAllowed = !!exchangePolicy?.allowed;
@@ -458,9 +462,13 @@ export default function OrdersPage() {
               {paymentButton}
               {ticket.status === 'Chờ thanh toán' && <button onClick={() => openModal('Xác nhận thanh toán', ticket)}>Xác nhận thanh toán</button>}
               {notDeparted&&!ticket.refundStatus && ['Đã thanh toán', 'Chờ thanh toán'].includes(ticket.status) && <button disabled={busy||!changeAllowed} style={!changeAllowed?{opacity:.45,cursor:'default'}:undefined} onClick={() => startChange(ticket)}>Đổi chuyến / ghế</button>}
-              {notDeparted&&ticket.status === 'Chờ thanh toán' && <button className="danger" onClick={() => openModal('Hủy vé', ticket)}>Hủy vé</button>}
-              {notDeparted&&ticket.status==='Đã thanh toán'&&!ticket.refundStatus&&<button className="danger" disabled={busy||!cancelPolicy?.allowed} title={cancelPolicy?.reason??undefined} style={!cancelPolicy?.allowed?{opacity:.45,cursor:'default'}:undefined} onClick={()=>setCancelPaidTicket(ticket)}>Hủy vé</button>}
-              {notDeparted&&ticket.status==='Đã thanh toán'&&!ticket.refundStatus&&reasons.map(reason=><small key={reason} className="ft-secondary">{reason}</small>)}
+              <button type="button" className="danger" disabled={busy||!cancelAllowed} title={cancelReason??undefined} aria-describedby={cancelReason?'cancel-reason-'+ticket.id:undefined} style={!cancelAllowed?{opacity:.45,cursor:'default'}:undefined} onClick={()=>{
+                if(!cancelAllowed)return;
+                if(ticket.status==='Chờ thanh toán')openModal('Hủy vé',ticket);
+                else setCancelPaidTicket(ticket);
+              }}>Hủy vé</button>
+              {cancelReason&&<small id={'cancel-reason-'+ticket.id} className="ft-secondary">{cancelReason}</small>}
+              {notDeparted&&ticket.status==='Đã thanh toán'&&!ticket.refundStatus&&reasons.filter(reason=>reason!==cancelReason).map(reason=><small key={reason} className="ft-secondary">{reason}</small>)}
               {(ticket.status === 'Đã thanh toán' || ticket.refundStatus) && <button className="danger" onClick={() => setRefundTicket(ticket)}>{ticket.refundStatus ? 'Xem hoàn tiền' : 'Hoàn tiền'}</button>}
             </div></td>
           </tr>;
