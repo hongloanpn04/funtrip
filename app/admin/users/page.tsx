@@ -34,18 +34,7 @@ export default function UsersPage() {
     }
   }
 
-  // Đếm quản trị viên đang hoạt động (không bị khóa).
-  let activeAdminCount = 0;
-  for (const item of users) {
-    if (item.role === adminRole && !item.locked) {
-      activeAdminCount += 1;
-    }
-  }
-
-  // Quản trị viên đang hoạt động duy nhất: không được khóa hay hạ vai trò.
-  function isLastActiveAdmin(user: Account) {
-    return user.role === adminRole && !user.locked && activeAdminCount === 1;
-  }
+  const viewingAdmin = editing?.account?.role === adminRole;
 
   // Sửa tài khoản hiện dạng hộp thoại; thêm tài khoản hiện dạng form trong trang.
   const Editor = editing?.account ? Modal : InlineForm;
@@ -72,11 +61,12 @@ export default function UsersPage() {
     if (!editing) {
       return;
     }
+    if(viewingAdmin)return;
     const fields = new FormData(event.currentTarget);
     const name = String(fields.get('name')).trim();
     const phone = String(fields.get('phone')).trim();
     // Loại tài khoản chỉ chọn lúc tạo mới; sửa tài khoản thì giữ nguyên vai trò cũ.
-    const accountRole = editing.account?.role ?? roles.find((item) => item === fields.get('role'));
+    const accountRole = customerRole;
 
     // Số điện thoại: 10 số, bắt đầu bằng 0.
     if (!/^0\d{9}$/.test(phone)) {
@@ -112,7 +102,7 @@ export default function UsersPage() {
 
   // Xác nhận khóa hoặc mở khóa tài khoản đang chọn.
   async function toggleLock() {
-    if (!selected) {
+    if (!selected || selected.role===adminRole) {
       return;
     }
     try {
@@ -131,24 +121,21 @@ export default function UsersPage() {
   }
 
   return <>
-    <Heading title="Quản lý tài khoản" description="Tra cứu, cập nhật thông tin và khóa hoặc kích hoạt tài khoản.">
+    <Heading title="Quản lý tài khoản" description="Tra cứu tài khoản; cập nhật thông tin và khóa hoặc kích hoạt khách hàng.">
       <button type="button" className="ft-primary-button" aria-expanded={Boolean(editing && !editing.account)} onClick={openAddForm}>+ Thêm tài khoản</button>
     </Heading>
     {editing && <Editor title={editing.account ? 'Thông tin tài khoản' : 'Thêm tài khoản'} onClose={closeEditor}>
       <form onSubmit={submitAccount}>
         <div className="ft-form-grid">
-          <label className="ft-form-field"><span>Họ và tên</span><input name="name" required defaultValue={editing.account?.name} /></label>
-          <label className="ft-form-field"><span>Số điện thoại</span><input name="phone" type="tel" inputMode="numeric" autoComplete="tel" required minLength={10} maxLength={10} pattern="0[0-9]{9}" title="Số điện thoại phải gồm 10 chữ số và bắt đầu bằng 0" defaultValue={editing.account?.phone} /></label>
-          <label className="ft-form-field"><span>Email</span><input name="email" type="email" required maxLength={200} defaultValue={editing.account?.email ?? ''} /></label>
+          <label className="ft-form-field"><span>Họ và tên</span><input name="name" readOnly={viewingAdmin} required defaultValue={editing.account?.name} /></label>
+          <label className="ft-form-field"><span>Số điện thoại</span><input name="phone" readOnly={viewingAdmin} type="tel" inputMode="numeric" autoComplete="tel" required minLength={10} maxLength={10} pattern="0[0-9]{9}" title="Số điện thoại phải gồm 10 chữ số và bắt đầu bằng 0" defaultValue={editing.account?.phone} /></label>
+          <label className="ft-form-field"><span>Email</span><input name="email" readOnly={viewingAdmin} type="email" required maxLength={200} defaultValue={editing.account?.email ?? ''} /></label>
           {!editing.account&&<label className="ft-form-field"><span>Mật khẩu</span><input name="password" type="password" autoComplete="new-password" minLength={8} maxLength={128} required /></label>}
-          {!editing.account && <label className="ft-form-field"><span>Loại tài khoản</span><select name="role" required defaultValue={customerRole}>
-            {roles.map(item => <option key={item}>{item}</option>)}
-          </select></label>}
         </div>
         {formError && <p className="ft-notice is-error" role="alert">{formError}</p>}
         <div className="ft-modal-actions">
-          <button type="button" className="ft-outline-button" onClick={closeEditor}>Hủy</button>
-          <button disabled={busy} type="submit" className="ft-primary-button">{editing.account ? 'Lưu thay đổi' : 'Thêm tài khoản'}</button>
+          <button type="button" className="ft-outline-button" onClick={closeEditor}>{viewingAdmin?'Đóng':'Hủy'}</button>
+          {!viewingAdmin&&<button disabled={busy} type="submit" className="ft-primary-button">{editing.account ? 'Lưu thay đổi' : 'Thêm tài khoản'}</button>}
         </div>
       </form>
     </Editor>}
@@ -162,14 +149,10 @@ export default function UsersPage() {
       <Table paginate headers={['Số điện thoại', 'Họ tên', 'Vai trò', 'Trạng thái', 'Thao tác']} empty={!rows.length}>
         {rows.map((user) => <tr key={user.id}><td className="ft-id">{user.phone}</td><td>{user.name}</td><td>{user.role}</td>
           <td><Status value={user.locked ? 'Đã khóa' : 'Đang hoạt động'} /></td>
-          <td>{isLastActiveAdmin(user) ? (
-            <small className="ft-secondary">Quản trị viên đang hoạt động cuối cùng</small>
-          ) : (
-            <div className="ft-row-actions">
+          <td><div className="ft-row-actions">
               <button onClick={() => openEditForm(user)}>Thông tin tài khoản</button>
-              <button className={user.locked ? '' : 'danger'} onClick={() => setSelected(user)}>{user.locked ? 'Kích hoạt lại' : 'Khóa tài khoản'}</button>
-            </div>
-          )}</td></tr>)}
+              {user.role!==adminRole&&<button className={user.locked ? '' : 'danger'} onClick={() => setSelected(user)}>{user.locked ? 'Kích hoạt lại' : 'Khóa tài khoản'}</button>}
+            </div></td></tr>)}
       </Table>
     </section>
     {selected && <Modal title={selected.locked ? 'Kích hoạt lại tài khoản' : 'Khóa tài khoản'} onClose={() => setSelected(undefined)}>

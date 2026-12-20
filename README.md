@@ -4,6 +4,10 @@
 
 ## Cấu trúc source
 
+Phạm vi: một nhà xe quản lý tập trung, có bốn tài khoản quản trị viên ngang quyền dùng chung dữ liệu; không phân quyền theo cơ sở/chi nhánh. Trang quản lý tài khoản chỉ tạo, cập nhật và khóa/mở khách hàng. Thông tin quản trị viên chỉ được xem, không được tạo thêm, sửa hoặc khóa/mở trên website; API cũng chặn các thao tác này. Khi có sự cố, người có quyền database xử lý trạng thái `tai_khoan.da_khoa` và thu hồi phiên trong `phien_dang_nhap` ngoài website.
+
+`npm run db:provision-admins` chỉ hoạt động khi có biến môi trường riêng `FUNTRIP_ADMIN_SETUP` (mảng JSON gồm `name`, `phone`, `email`, `passwordHash`). Công cụ thêm admin còn thiếu cho đủ bốn tài khoản, không đổi thông tin hay mật khẩu admin đã có, không chuyển khách hàng thành admin và không tạo dư khi chạy lại. `npm start` thực hiện bước này sau migration; không cấu hình biến thì bỏ qua. Không lưu mật khẩu hoặc giá trị cấu hình riêng này vào Git.
+
 | Đường dẫn | Nội dung |
 | --- | --- |
 | app/(main)/ | Trang chủ khách hàng, lịch trình, chọn ghế, thanh toán và lịch sử đặt vé |

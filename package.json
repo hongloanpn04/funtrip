@@ -5,10 +5,11 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "start": "npm run db:migrate && next start",
+    "start": "npm run db:migrate && npm run db:provision-admins && next start",
     "lint": "eslint",
     "db:setup": "node scripts/setup-database.mjs",
     "db:migrate": "node scripts/migrate-database.mjs",
+    "db:provision-admins": "node scripts/provision-admins.mjs",
     "db:reset-admin": "node scripts/reset-admin-password.mjs",
     "db:all-routes": "node scripts/seed-all-routes.mjs",
     "db:export-routes": "node scripts/export-route-data.mjs",

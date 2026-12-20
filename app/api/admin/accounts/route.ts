@@ -5,6 +5,7 @@ import { ApiError,text } from '@/server/http';
 import { assertAccountPhone, lockContactPhone, syncAccountPhone } from '@/server/customer-contact';
 async function write(request:Request) {
  const v=await request.json(),editing=request.method==='PUT';const name=text(v.name),phone=typeof v.phone==='string'?v.phone.trim():'',locked=v.locked===true;
+ if(!editing&&v.role!==undefined&&v.role!=='Khách hàng')throw new ApiError('Không được tạo thêm quản trị viên trên website.',403);
  if(!/^0[0-9]{9}$/.test(phone))throw new ApiError('Số điện thoại phải gồm 10 chữ số và bắt đầu bằng 0.');
  const username=phone;
  // Omitted email on a partial update (e.g. lock/unlock) preserves the existing address.
@@ -18,14 +19,13 @@ async function write(request:Request) {
  try{await c.query('BEGIN');await lockContactPhone(c,phone);await c.query('LOCK TABLE public.tai_khoan IN SHARE ROW EXCLUSIVE MODE');
  const old=editing?(await c.query('SELECT * FROM public.tai_khoan WHERE ma_tai_khoan=$1',[id])).rows[0]:null;
  if(editing&&!old)throw new ApiError('Tài khoản không còn tồn tại.',404);
- // An administrator may choose the role at creation; it cannot be reassigned later.
- const role=editing?old.vai_tro:(v.role??'Khách hàng');
+ if(old?.vai_tro==='Quản trị viên')throw new ApiError('Không được sửa, khóa hoặc kích hoạt tài khoản quản trị viên trên website.',403);
+ const role='Khách hàng';
  if(!['Quản trị viên','Khách hàng'].includes(role))throw new ApiError('Loại tài khoản không hợp lệ.');
  // Accept an unchanged role from older clients, but reject any attempted reassignment.
  if(editing&&v.role!==undefined&&v.role!==role)throw new ApiError('Chức năng thay đổi vai trò tài khoản không được hỗ trợ.',403);
  if(editing&&typeof v.originalPhone==='string'&&v.originalPhone!==old.so_dien_thoai)throw new ApiError('Số điện thoại của khách vừa thay đổi. Vui lòng tải lại trang trước khi lưu.',409);
  await assertAccountPhone(c,phone,name,id);
- if(old?.vai_tro==='Quản trị viên'&&!old.da_khoa&&old.mat_khau_hash&&locked){const n=await c.query("SELECT count(*)::int AS n FROM public.tai_khoan WHERE vai_tro='Quản trị viên' AND NOT da_khoa AND mat_khau_hash IS NOT NULL");if(n.rows[0].n<=1)throw new ApiError('Phải giữ ít nhất một quản trị viên đang hoạt động.',409);}
  if(editing)await c.query('UPDATE public.tai_khoan SET ho_ten=$2,so_dien_thoai=$3,da_khoa=$4,ten_dang_nhap=$5,email=coalesce($6,email),mat_khau_hash=coalesce($7,mat_khau_hash) WHERE ma_tai_khoan=$1',[id,name,phone,locked,username,email,password]);
  else await c.query('INSERT INTO public.tai_khoan(ma_tai_khoan,ho_ten,so_dien_thoai,vai_tro,da_khoa,ten_dang_nhap,email,mat_khau_hash) VALUES($1,$2,$3,$4,$5,$6,$7,$8)',[id,name,phone,role,locked,username,email,password]);
  if(editing)await syncAccountPhone(c,id,{name:old.ho_ten,phone:old.so_dien_thoai},phone);
