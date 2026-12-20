@@ -431,7 +431,7 @@ export default function OrdersPage() {
           const cancelReason = cancelAllowed ? null : ticket.status==='Chờ thanh toán'
             ? 'Chuyến đã khởi hành, hoàn thành hoặc bị hủy.'
             : cancelPolicy?.reason ?? 'Không tìm thấy thông tin chuyến xe để kiểm tra điều kiện hủy.';
-          const showCancelReason = ticket.status!=='Đã hủy'&&!!cancelReason&&!(trip&&journeyTime(trip.depart)<=now);
+          const showCancelReason = !['Đã hủy','Đã đổi'].includes(ticket.status)&&!!cancelReason&&!(trip&&journeyTime(trip.depart)<=now);
 
           // Vé chờ thanh toán: đổi được nếu chưa có giao dịch đổi vé đang chờ; vé đã thanh toán: theo quy tắc đổi vé.
           let changeAllowed = !!exchangePolicy?.allowed;
