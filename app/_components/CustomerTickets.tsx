@@ -50,8 +50,7 @@ function refundKindText(kind?:string|null){
 }
 
 // Chữ mô tả tình trạng chuyển tiền hoàn.
-function refundStatusText(status:string){
-  if(status==='Đã hoàn tiền')return 'Đã hoàn tiền qua ngân hàng.';
+function refundStatusText(){
   return 'Giao dịch hoàn tiền đang được kiểm tra, đối soát.';
 }
 
@@ -220,7 +219,7 @@ function TicketCard({ticket,allTickets,returnTicket,serverNow,onChanged}:TicketC
     </div>;
   })}
   {ticket.refundStatus&&ticket.refundAmount!=null&&<p className={styles.booked}>{refundKindText(ticket.refundKind)}: {money(ticket.refundAmount)}</p>}
-  {ticket.refundStatus && ticket.refundStatus!=='Chờ chuyển tiền' && <p className={styles.booked}>{refundStatusText(ticket.refundStatus)}</p>}
+  {ticket.refundStatus && ticket.refundStatus!=='Chờ chuyển tiền' && ticket.refundStatus!=='Đã hoàn tiền' && <p className={styles.booked}>{refundStatusText()}</p>}
   {returnTicket?.refundStatus&&<p className={styles.booked}>Hoàn tiền lượt về: {returnTicket.refundStatus==='Chờ chuyển tiền'?'Đang chờ chuyển tiền':returnTicket.refundStatus}</p>}
   <div className={`${styles.bottom} ${paid?styles.paidBottom:""}`}><div><span className={styles.passenger}>{ticket.name}</span><strong className={styles.price}>{money(ticket.price+(returnTicket?.price??0))}</strong></div>
    {paymentSection}
