@@ -111,7 +111,7 @@ export default function AccountForm({mode}:{mode:AccountMode}) {
  {mode==='reset'&&<p>Gửi yêu cầu để quản trị viên hỗ trợ đặt lại mật khẩu.</p>}
  <form method="post" onSubmit={submit}>
  <fieldset disabled={busy||!!registration} hidden={!!registration} style={{border:0,padding:0,margin:0,minWidth:0,display:registration?'none':'grid',gap:16}}>
- {mode==='login'&&<label>Tên đăng nhập, email hoặc số điện thoại<input name="username" autoComplete="username" maxLength={50} required/></label>}
+ {mode==='login'&&<label>Số điện thoại<input name="username" type="tel" inputMode="tel" autoComplete="username" maxLength={50} required/></label>}
  {mode==='register'&&<><label>Họ và tên<input name="name" autoComplete="name" required/></label><label>Số điện thoại<input name="phone" type="tel" pattern="0[0-9]{9}" autoComplete="tel" required/></label></>}
  {mode!=='login'&&<label>Email<input name="email" type="email" autoComplete="email" required/></label>}
  {passwordField}
