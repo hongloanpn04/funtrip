@@ -7,7 +7,6 @@ export default function RefundRecipientFields({ disabled = false, className, onV
   const [available, setAvailable] = useState<boolean>();
   const [manualName, setManualName] = useState('');
   const [result, setResult] = useState<{bankBin:string;accountNumber:string;accountName:string}>();
-  const [message, setMessage] = useState('');
   const input = useRef<HTMLInputElement>(null);
   const automatic = available !== false;
   const verified = result?.bankBin === bankBin && result?.accountNumber === accountNumber ? result.accountName : '';
@@ -25,28 +24,27 @@ export default function RefundRecipientFields({ disabled = false, className, onV
     if (!available || !bankBin || !/^\d{6,19}$/.test(accountNumber)) return;
     const controller = new AbortController();
     const timer = window.setTimeout(async () => {
-      setMessage('Đang tra cứu tên chủ tài khoản…');
       try {
         const response = await fetch('/api/bank-account/lookup', { method: 'POST', signal: controller.signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ bankBin, accountNumber }) });
         const data = await response.json();
         if (!response.ok) throw Error(data.message ?? 'Không tra được tên chủ tài khoản.');
         if (controller.signal.aborted) return;
-        setResult(data);setMessage('');
+        setResult(data);
       } catch {
-        if (!controller.signal.aborted) setMessage('');
+        return;
       }
     }, 600);
     return () => { window.clearTimeout(timer);controller.abort(); };
   }, [bankBin, accountNumber, available]);
 
-  function clearResult() { setResult(undefined);setManualName('');setMessage('');onValidityChange?.(false); }
+  function clearResult() { setResult(undefined);setManualName('');onValidityChange?.(false); }
   return <>
     <BankSelect className={className} disabled={disabled} onAvailabilityChange={setAvailable} onChange={bin => { clearResult();setBankBin(bin); }}/>
     <label className={className}><span>Số tài khoản nhận</span><input ref={input} name="accountNumber" value={accountNumber} onChange={event => { clearResult();setAccountNumber(event.target.value.trim()); }} autoComplete="off" inputMode={automatic ? 'numeric' : 'text'} minLength={automatic ? 6 : 1} maxLength={19} pattern={automatic ? '[0-9]{6,19}' : '[A-Za-z0-9]{1,19}'} required disabled={disabled}/></label>
     <label className={className}><span>Tên chủ tài khoản nhận</span><input name="accountName" value={automatic ? verified : manualName} onChange={event => setManualName(event.target.value)} readOnly={automatic} placeholder={automatic ? undefined : 'Nhập đúng tên chủ tài khoản'} autoComplete="off" maxLength={80} required disabled={disabled}/></label>
     <div style={{gridColumn:'1 / -1'}}>
       {available === false ? <p role="status">Chưa bật tra cứu tự động. Vui lòng nhập tên chủ tài khoản và kiểm tra lại trước khi gửi.</p> : <>
-        {(message || available === undefined) && <p role="status" aria-live="polite">{message || 'Đang kiểm tra dịch vụ tra cứu…'}</p>}
+        {available === undefined && <p role="status" aria-live="polite">Đang kiểm tra dịch vụ tra cứu…</p>}
       </>}
     </div>
   </>;
