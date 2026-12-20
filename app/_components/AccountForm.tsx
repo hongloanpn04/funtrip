@@ -41,7 +41,7 @@ export default function AccountForm({mode}:{mode:AccountMode}) {
     try{
       const response=await fetch('/api/auth/register',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'resend',challengeId:registration.challengeId})});
       const result=await response.json();if(!response.ok)throw new Error(result.message);
-      setRegistration(result);setResendAt(Date.now()+result.resendAfterSeconds*1000);setMessage(result.message);
+      setRegistration(result);setResendAt(Date.now()+result.resendAfterSeconds*1000);
     }catch(error){setMessage(error instanceof Error?error.message:'Không thể kết nối máy chủ.');}
     finally{pending.current=false;setBusy(false);}
   }
@@ -65,7 +65,7 @@ export default function AccountForm({mode}:{mode:AccountMode}) {
       const result=await response.json();
       if(!response.ok)throw new Error(result.message);
       if(mode==='register'&&response.status===202){
-        setRegistration(result);setResendAt(Date.now()+result.resendAfterSeconds*1000);setMessage(result.message);
+        setRegistration(result);setResendAt(Date.now()+result.resendAfterSeconds*1000);
       }else if(mode==='reset'){
         setMessage(result.message);
       }else{
