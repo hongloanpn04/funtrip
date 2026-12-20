@@ -3,6 +3,7 @@ import { hashPassword, verifyPassword, createSession, logout, currentUser, check
 import { ApiError, errorResponse, text } from '@/server/http';
 import { createHash } from 'node:crypto';
 import { requestRegistration, confirmRegistration, RegistrationPhoneUsed } from '@/server/registration';
+import { recoveryIdentity, recoveryIdentityMismatch } from '@/server/recovery-identity';
 export async function GET() {try{const user=await currentUser();return Response.json({user});}catch(e){return errorResponse(e);}}
 export async function POST(request:Request, context:{params:Promise<{action:string}>}) {
  try {
@@ -40,9 +41,11 @@ export async function POST(request:Request, context:{params:Promise<{action:stri
   return Response.json(await requestRegistration(body,ip),{status:202});
  }
  if(action==='reset') {
-  const email=text(body.email).toLowerCase();
-  await db.query('INSERT INTO public.yeu_cau_mat_khau(ma_tai_khoan) SELECT ma_tai_khoan FROM public.tai_khoan a WHERE lower(email)=$1 AND NOT EXISTS(SELECT 1 FROM public.yeu_cau_mat_khau q WHERE q.ma_tai_khoan=a.ma_tai_khoan AND NOT q.da_xu_ly)',[email]);
-  return Response.json({message:'Nếu email đã đăng ký, yêu cầu đã được gửi đến quản trị viên để hỗ trợ đặt lại mật khẩu.'});
+  const {email,phone}=recoveryIdentity(body);
+  const account=(await db.query('SELECT ma_tai_khoan FROM public.tai_khoan WHERE lower(email)=$1 AND so_dien_thoai=$2 AND NOT da_khoa',[email,phone])).rows[0];
+  if(!account)throw new ApiError(recoveryIdentityMismatch,404);
+  await db.query('INSERT INTO public.yeu_cau_mat_khau(ma_tai_khoan) SELECT $1::text WHERE NOT EXISTS(SELECT 1 FROM public.yeu_cau_mat_khau q WHERE q.ma_tai_khoan=$1::text AND NOT q.da_xu_ly)',[account.ma_tai_khoan]);
+  return Response.json({message:'Đã gửi yêu cầu hỗ trợ đặt lại mật khẩu.'});
  }
  if(action==='password') {
   const user=await requireUser(request);const row=(await db.query('SELECT mat_khau_hash FROM public.tai_khoan WHERE ma_tai_khoan=$1',[user.id])).rows[0];

@@ -28,7 +28,7 @@ Phạm vi: một nhà xe quản lý tập trung, có bốn tài khoản quản t
 3. Làm theo [hướng dẫn database](database/README.md). Không chạy lại dữ liệu mẫu nếu đang sử dụng dữ liệu thật.
 4. Chạy npm run dev và mở đúng cổng Local hiển thị trong terminal.
 
-Dữ liệu khách hàng và admin dùng chung PostgreSQL. Mật khẩu lưu dạng băm, phiên đăng nhập dùng cookie HttpOnly. Quên mật khẩu có thể gửi mã xác nhận qua Brevo khi đã cấu hình `BREVO_API_KEY` và `BREVO_SENDER_EMAIL`; không cần mật khẩu ứng dụng Gmail. Khi chưa cấu hình, giữ cách gửi yêu cầu cho admin hỗ trợ. Xem hướng dẫn trong `database/README.md`.
+Dữ liệu khách hàng và admin dùng chung PostgreSQL. Mật khẩu lưu dạng băm, phiên đăng nhập dùng cookie HttpOnly. Khi quên mật khẩu, cả khách hàng và admin phải nhập số điện thoại và email khớp cùng một tài khoản đang hoạt động. Hệ thống kiểm tra cặp thông tin ở bước gửi OTP, xác nhận OTP và lưu mật khẩu mới. Mã được gửi qua Brevo khi đã cấu hình `BREVO_API_KEY` và `BREVO_SENDER_EMAIL`; không cần mật khẩu ứng dụng Gmail. Khi chưa cấu hình, yêu cầu hỗ trợ cũng phải khớp số điện thoại và email. Xem hướng dẫn trong `database/README.md`.
 
 ## Vé và thanh toán
 
