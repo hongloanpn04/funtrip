@@ -38,20 +38,27 @@ try{
   const adminToken=await session('ADMIN1'),customerToken=await session('CUSTOMER');
   const read=async id=>(await db.query('SELECT * FROM public.tai_khoan WHERE ma_tai_khoan=$1',[id])).rows[0];
   async function call(method,body,status){const response=await api[method](new Request('http://localhost/api/admin/accounts',{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}));const data=await response.json();assert.equal(response.status,status,JSON.stringify(data));return data;}
-  const draft={name:'Khách mới',phone:'0900000004',username:'newcustomer',password:'AccountTest123!'};
+  const draft={name:'Khách mới',phone:'0900000004',username:'newcustomer',email:'newcustomer@example.test',password:'AccountTest123!'};
   await call('POST',draft,401);
   activeToken=customerToken;await call('POST',draft,403);await call('POST',{...draft,role:'Quản trị viên'},403);
   activeToken=adminToken;
+  for(const email of [undefined,null,'','   ','invalid-email'])await call('POST',{...draft,email},400);
   await call('POST',{...draft,role:'Không hợp lệ'},400);
   assert.equal((await db.query("SELECT count(*)::int AS n FROM public.tai_khoan WHERE so_dien_thoai='0900000004'")).rows[0].n,0);
   const createdAccount=await call('POST',draft,201);assert.equal((await read(createdAccount.id)).vai_tro,'Khách hàng');
-  const newAdmin=await call('POST',{...draft,name:'Quản trị mới',phone:'0900000005',username:'newadmin',role:'Quản trị viên'},201);
+  const newAdmin=await call('POST',{...draft,name:'Quản trị mới',phone:'0900000005',username:'newadmin',email:'newadmin@example.test',role:'Quản trị viên'},201);
   assert.equal((await read(newAdmin.id)).vai_tro,'Quản trị viên');
   await call('PUT',{id:newAdmin.id,name:'Quản trị mới',phone:'0900000005',username:'newadmin',locked:true},200);
+  assert.equal((await read(newAdmin.id)).email,'newadmin@example.test','Locking without an email field must preserve the address.');
   const edit={id:'CUSTOMER',name:'Khách đã cập nhật',phone:'0900000003',username:'customer',locked:false};
   await call('PUT',{...edit,role:'Quản trị viên'},403);assert.equal((await read('CUSTOMER')).vai_tro,'Khách hàng');
   assert.equal((await read('CUSTOMER')).ho_ten,'Khách hàng','Rejected role changes are atomic.');
   await call('PUT',edit,200);assert.equal((await read('CUSTOMER')).ho_ten,edit.name);assert.equal((await read('CUSTOMER')).vai_tro,'Khách hàng');
+  await call('PUT',{...edit,email:'customer@example.test'},200);
+  for(const email of [null,'','   ','invalid-email'])await call('PUT',{...edit,email},400);
+  assert.equal((await read('CUSTOMER')).email,'customer@example.test','Blank or invalid updates must not erase the recovery email.');
+  await call('PUT',{...edit,email:'NEWCUSTOMER@example.test'},409);
+  assert.equal((await read('CUSTOMER')).email,'customer@example.test','Duplicate email rejection must be atomic.');
   await call('PUT',{...edit,role:'Khách hàng'},200); // Older clients may submit the unchanged role.
   await call('PUT',{...edit,locked:true},200);assert.equal((await read('CUSTOMER')).da_khoa,true);
   assert.equal((await db.query("SELECT count(*)::int AS n FROM public.phien_dang_nhap WHERE ma_tai_khoan='CUSTOMER'")).rows[0].n,0);
@@ -65,7 +72,7 @@ try{
   await call('PUT',{...adminEdit,locked:true},200);
   await call('PUT',{id:'ADMIN1',name:'Quản trị viên',phone:'0900000001',username:'admin1',locked:true},409);
   assert.equal((await read('ADMIN1')).da_khoa,false);
-  console.log('PASS: account API authentication, role chosen only at creation (customer default), immutable existing roles, profile edits, lock/unlock, password reset, session revocation and last-admin protection.');
+  console.log('PASS: required valid email on creation, blank-email edits blocked, duplicate email rejected, omitted email preserved, account API authentication, immutable existing roles, profile edits, lock/unlock, password reset, session revocation and last-admin protection.');
 }finally{
   if(db)await db.end();
   if(created)await control.query(`DROP DATABASE ${name} WITH (FORCE)`);

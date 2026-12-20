@@ -120,7 +120,7 @@ export default function UsersPage() {
       return;
     }
     try {
-      await saveAccount({ ...selected, locked: !selected.locked });
+      await saveAccount({ ...selected, email:selected.email||undefined, locked: !selected.locked });
     } catch(e) {
       setNotice((e as Error).message);
       setSelected(undefined);
@@ -144,7 +144,7 @@ export default function UsersPage() {
           <label className="ft-form-field"><span>Họ và tên</span><input name="name" required defaultValue={editing.account?.name} /></label>
           <label className="ft-form-field"><span>Số điện thoại</span><input name="phone" type="tel" required pattern="0[0-9]{9}" defaultValue={editing.account?.phone} /></label>
           <label className="ft-form-field"><span>Tên đăng nhập</span><input name="username" required maxLength={50} defaultValue={editing.account?.username ?? editing.account?.phone ?? ''} /></label>
-          <label className="ft-form-field"><span>Email</span><input name="email" type="email" defaultValue={editing.account?.email ?? ''} /></label>
+          <label className="ft-form-field"><span>Email</span><input name="email" type="email" required maxLength={200} defaultValue={editing.account?.email ?? ''} /></label>
           <label className="ft-form-field"><span>{editing.account ? 'Mật khẩu mới (để trống nếu giữ nguyên)' : 'Mật khẩu'}</span><input name="password" type="password" autoComplete="new-password" minLength={8} maxLength={128} required={!editing.account} /></label>
           {!editing.account && <label className="ft-form-field"><span>Loại tài khoản</span><select name="role" required defaultValue={customerRole}>
             {roles.map(item => <option key={item}>{item}</option>)}
