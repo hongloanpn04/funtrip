@@ -133,7 +133,7 @@ export default function UsersPage() {
     <Heading title="Quản lý tài khoản" description="Tra cứu, cập nhật thông tin và khóa hoặc kích hoạt tài khoản.">
       <button type="button" className="ft-primary-button" aria-expanded={Boolean(editing && !editing.account)} onClick={openAddForm}>+ Thêm tài khoản</button>
     </Heading>
-    {editing && <Editor title={editing.account ? 'Sửa tài khoản' : 'Thêm tài khoản'} onClose={closeEditor}>
+    {editing && <Editor title={editing.account ? 'Thông tin tài khoản' : 'Thêm tài khoản'} onClose={closeEditor}>
       <form onSubmit={submitAccount}>
         <div className="ft-form-grid">
           <label className="ft-form-field"><span>Họ và tên</span><input name="name" required defaultValue={editing.account?.name} /></label>
@@ -165,7 +165,7 @@ export default function UsersPage() {
             <small className="ft-secondary">Quản trị viên đang hoạt động cuối cùng</small>
           ) : (
             <div className="ft-row-actions">
-              <button onClick={() => openEditForm(user)}>Sửa tài khoản</button>
+              <button onClick={() => openEditForm(user)}>Thông tin tài khoản</button>
               <button className={user.locked ? '' : 'danger'} onClick={() => setSelected(user)}>{user.locked ? 'Kích hoạt lại' : 'Khóa tài khoản'}</button>
             </div>
           )}</td></tr>)}
