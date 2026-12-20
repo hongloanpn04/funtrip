@@ -3,7 +3,7 @@ import {useCallback,useEffect,useRef,useState,type FormEvent,type SyntheticEvent
 import {journeyTime,vietnamDateAt} from '@/lib/round-trip';
 import {todayInVietnam} from '@/lib/dates';
 import {filterExchangeTrips,exchangeRouteKey} from '@/lib/exchange-search';
-import BankSelect from './BankSelect';
+import RefundRecipientFields from './RefundRecipientFields';
 import SearchSuggestions from './SearchSuggestions';
 import {CHANGE_LOCK_HOURS,type ExchangeSettlement} from '@/lib/ticket-change-policy';
 import AvailableDatePicker from './AvailableDatePicker';
@@ -317,9 +317,7 @@ export default function CustomerExchangeDialog({ticketId,onClose,onSaved}:Custom
         {currentQuote&&<ExchangeBreakdown settlement={currentQuote.settlement} hoursLeft={currentQuote.hoursLeft}/>}
         {currentQuote?.settlement.kind==='refund'&&<>
           <p className={changeStyles.note}>Nhập tài khoản nhận hoàn {vnd(-currentQuote.settlement.difference)}:</p>
-          <BankSelect/>
-          <label>Số tài khoản nhận<input name="accountNumber" autoComplete="off" maxLength={19} pattern="[A-Za-z0-9]{1,19}" required/></label>
-          <label>Tên chủ tài khoản nhận<input name="accountName" maxLength={80} required autoComplete="off"/></label>
+          <RefundRecipientFields/>
         </>}
         {currentQuote?.settlement.kind==='pay'&&<p className={changeStyles.note}>Sau khi xác nhận, ghế mới được giữ 10 phút để bạn chuyển khoản phần chênh lệch. Vé hiện tại chỉ chuyển sang &quot;Đã đổi&quot; khi đã nhận đủ tiền.</p>}
       </fieldset>

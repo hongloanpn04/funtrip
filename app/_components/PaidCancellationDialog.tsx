@@ -1,6 +1,6 @@
 'use client';
 import {useEffect,useRef,useState,type FormEvent,type SyntheticEvent} from 'react';
-import BankSelect from './BankSelect';
+import RefundRecipientFields from './RefundRecipientFields';
 import {CHANGE_LOCK_HOURS,type CancellationSettlement} from '@/lib/ticket-change-policy';
 import {CancellationBreakdown} from './TicketChangeBreakdown';
 import styles from './PaidCancellationDialog.module.css';
@@ -142,9 +142,7 @@ export default function PaidCancellationDialog({ticket,onClose,onSaved,lateRefun
     {refundable&&<p>Nhập tài khoản nhận tiền để quản trị viên chuyển hoàn:</p>}
     <form onSubmit={submit}>
       <fieldset disabled={busy||blocked}>
-        {refundable&&<><BankSelect/>
-        <label>Số tài khoản nhận<input name="accountNumber" autoComplete="off" maxLength={19} pattern="[A-Za-z0-9]{1,19}" required/></label>
-        <label>Tên chủ tài khoản nhận<input name="accountName" maxLength={80} required autoComplete="off"/></label></>}
+        {refundable&&<><RefundRecipientFields/></>}
         <label>{lateRefund?'Lý do hoàn tiền':'Lý do hủy vé'}<textarea name="reason" maxLength={1000} required rows={2} readOnly={lateRefund} defaultValue={lateRefund?'Chuyển tiền sau khi hủy thanh toán':''}/></label>
       </fieldset>
       {error&&<p role="alert" className={styles.error}>{error}</p>}

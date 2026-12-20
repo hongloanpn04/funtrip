@@ -9,6 +9,7 @@ import { cancellationEligibility, cancellationSettlement } from '@/lib/ticket-ch
 import { latePaymentSql } from './late-payment';
 import type { PoolClient } from 'pg';
 import { boardingPasses, type PassLeg } from '@/lib/boarding-pass';
+import { bankDirectory, bankLookupConfigured, lookupBankAccount } from './bank-lookup';
 
 const selectRefund = `r.id,r.ma_ve AS "ticketId",r.ma_hoan AS reference,r.so_tien::float8 AS amount,
  r.ngan_hang_nhan AS "bankBin",r.ten_ngan_hang AS "bankName",r.so_tai_khoan_nhan AS "accountNumber",r.ten_nguoi_nhan AS "accountName",
@@ -29,16 +30,18 @@ export async function readRefund(ticketId: string) {
 
 type RefundOptions={ownerId?:string;cancelPaid?:boolean;latePayment?:boolean;expectedRefund?:number};
 // The customer's receiving account, validated before any refund (cancellation or exchange difference) is recorded.
-export function refundAccount(body: Record<string, unknown>) {
-  const bankBin = text(body.bankBin, 6), bank = refundBanks.find(item => item.bin === bankBin);
+export async function refundAccount(body: Record<string, unknown>, actor: string) {
+  const bankBin = text(body.bankBin, 6), bank = refundBanks.find(item => item.bin === bankBin) ?? (await bankDirectory()).find(item => item.bin === bankBin);
   if (!bank) throw new ApiError('Vui lòng chọn ngân hàng nhận hoàn tiền hợp lệ.');
-  const accountNumber = text(body.accountNumber, 19), accountName = text(body.accountName, 80);
+  const accountNumber = text(body.accountNumber, 19);
+  // When lookup is enabled, the server uses the provider's name, never a client-supplied replacement.
+  const accountName = bankLookupConfigured() ? (await lookupBankAccount({ bankBin, accountNumber }, actor)).accountName : text(body.accountName, 80);
   if (!/^[A-Za-z0-9]{1,19}$/.test(accountNumber)) throw new ApiError('Số tài khoản nhận chỉ gồm chữ và số, tối đa 19 ký tự.');
   const config = paymentConfig();
   if (bankIdentity(config.bank) === bank.bin && accountNumber.toLowerCase() === config.account.toLowerCase()) throw new ApiError('Tài khoản nhận hoàn phải là tài khoản của khách, khác tài khoản thu tiền.');
   return { bank, accountNumber, accountName, config };
 }
-export type RefundAccount = ReturnType<typeof refundAccount>;
+export type RefundAccount = Awaited<ReturnType<typeof refundAccount>>;
 type RefundRecord = { ticketId: string; amount: number; kind: 'Hoàn toàn bộ' | 'Hủy vé' | 'Hoàn chênh lệch đổi vé'; paid: number; feePercent: number; fee: number; cancelled: boolean; reason: string };
 // Inserts one bank refund request (QR transfer still to be made by an administrator) with its settlement history.
 export async function insertRefund(client: PoolClient, actor: string, account: RefundAccount, record: RefundRecord) {
@@ -53,7 +56,7 @@ export async function insertRefund(client: PoolClient, actor: string, account: R
 
 async function createRefundWithClient(actor: string, body: Record<string, unknown>, options: RefundOptions, client:PoolClient) {
   const ticketId = text(body.ticketId, 30), reason = text(body.reason, 1000);
-  const account = refundAccount(body), { bank, accountNumber, accountName } = account;
+  const account = await refundAccount(body, actor), { bank, accountNumber, accountName } = account;
   let reused = false;
   await client.query('LOCK TABLE public.ve IN SHARE ROW EXCLUSIVE MODE');
   const ticket = (await client.query(`SELECT v.*,c.gio_xuat_ben AS departure,c.trang_thai AS trip_status,clock_timestamp() AS server_now,

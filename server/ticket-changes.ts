@@ -155,7 +155,7 @@ export async function confirmExchange(user: User, id: string, body: Record<strin
     const { ticket, fare, settlement } = await prepareExchange(c, user, id, trip, seat, true);
     if (settlement.difference !== expected) throw new ApiError('Số tiền chênh lệch đã thay đổi. Vui lòng xem lại bảng kê trước khi xác nhận.', 409);
     // Validate payment / refund accounts before writing anything.
-    const refund = settlement.kind === 'refund' ? refundAccount(body) : null;
+    const refund = settlement.kind === 'refund' ? await refundAccount(body, user.id) : null;
     const collect = settlement.kind === 'pay' ? paymentConfig() : null;
     const newId = await nextTicketId(c), exchangeId = randomUUID(), reference = 'DV' + String(randomInt(100000000000, 1000000000000));
     const note = [contactEmailNote(ticket.ghi_chu), `Đổi từ vé ${ticket.ma_ve} (${ticket.ma_chuyen} · ghế ${ticket.ma_ghe})`].filter(Boolean).join('\n');

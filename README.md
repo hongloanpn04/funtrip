@@ -2,6 +2,8 @@
 
 Ứng dụng Next.js và PostgreSQL gồm giao diện khách hàng, quản trị viên và thanh toán ngân hàng qua SePay.
 
+Tra tên chủ tài khoản nhận hoàn: xem [hướng dẫn cấu hình API ngân hàng](database/BANK_LOOKUP.md). Danh sách ngân hàng tải qua API VietQR; tên chủ tài khoản chỉ tự tra khi đã cấu hình khóa Casso/VietQR riêng. Khi chưa có khóa, giữ cách nhập tên thủ công và hiển thị thông báo rõ ràng.
+
 ## Cấu trúc source
 
 Phạm vi: một nhà xe quản lý tập trung, có bốn tài khoản quản trị viên ngang quyền dùng chung dữ liệu; không phân quyền theo cơ sở/chi nhánh. Trang quản lý tài khoản chỉ xem thông tin, thêm khách hàng và khóa/mở khách hàng. Mỗi người tự sửa họ tên, số điện thoại và email của mình tại Thông tin cá nhân; danh sách quản trị tự tải lại mỗi 30 giây, khi quay lại cửa sổ và sau khi cập nhật hồ sơ trong cùng trang. API xác định chủ tài khoản từ phiên đăng nhập, không cho sửa thông tin người khác, tạo thêm admin hoặc khóa/mở admin trên website. Khi có sự cố, người có quyền database xử lý trạng thái `tai_khoan.da_khoa` và thu hồi phiên trong `phien_dang_nhap` ngoài website.
