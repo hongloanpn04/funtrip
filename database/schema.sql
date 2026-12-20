@@ -147,6 +147,19 @@ CREATE TABLE IF NOT EXISTS public.yeu_cau_mat_khau (
  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, ma_tai_khoan varchar(50) NOT NULL REFERENCES public.tai_khoan(ma_tai_khoan), thoi_diem timestamptz NOT NULL DEFAULT now(), da_xu_ly boolean NOT NULL DEFAULT false
 );
 CREATE TABLE IF NOT EXISTS public.thu_dang_nhap (ip text NOT NULL, thoi_diem timestamptz NOT NULL DEFAULT now());
+-- Pending registrations are not accounts and cannot log in before email verification.
+CREATE TABLE IF NOT EXISTS public.dang_ky_otp (
+ id uuid PRIMARY KEY,
+ username text NOT NULL,
+ name text NOT NULL,
+ phone text NOT NULL,
+ email text NOT NULL UNIQUE,
+ password_hash text NOT NULL,
+ code_hash text NOT NULL,
+ expires_at timestamptz NOT NULL,
+ sent_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+ attempts integer NOT NULL DEFAULT 0 CHECK (attempts BETWEEN 0 AND 5)
+);
 
 ALTER TABLE public.ma_giam_gia ADD COLUMN IF NOT EXISTS don_toi_thieu bigint NOT NULL DEFAULT 0 CHECK(don_toi_thieu>=0);
 

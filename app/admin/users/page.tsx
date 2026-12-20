@@ -162,7 +162,7 @@ export default function UsersPage() {
       <h2>Danh sách tài khoản</h2>
       <div className="ft-controls">
         <label className="ft-form-field"><span>Họ tên hoặc số điện thoại</span><input type="search" value={query} onChange={(event) => setQuery(event.target.value)} /></label>
-        <label className="ft-form-field"><span>Vai trò</span><select value={role} onChange={(event) => setRole(event.target.value)}><option value="">Tất cả vai trò</option>{roles.map((item) => <option key={item}>{item}</option>)}</select></label>
+        <label className="ft-form-field"><span>Lọc theo vai trò</span><select value={role} onChange={(event) => setRole(event.target.value)}><option value="">Tất cả vai trò</option>{roles.map((item) => <option key={item}>{item}</option>)}</select></label>
       </div>
       {notice && <p className="ft-notice" role="status">{notice}</p>}
       <Table paginate headers={['Số điện thoại', 'Họ tên', 'Vai trò', 'Trạng thái', 'Thao tác']} empty={!rows.length}>

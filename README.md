@@ -53,3 +53,9 @@ Trên Render, đặt DATABASE_URL bằng Internal Database URL của database Po
 Chạy schema/setup database online bằng npm run db:setup sau khi đã đặt biến môi trường. Nếu database chưa có admin, đặt BOOTSTRAP_ADMIN_PASSWORD trước bước setup. Chỉ dùng dữ liệu mẫu khi chủ động chọn; không tự chạy seed trên database đang dùng. Build Command: npm ci && npm run build -- --webpack. Start Command: npm run start. Khai báo thêm cấu hình SePay và cập nhật URL webhook về tên miền Render khi dùng thanh toán thật.
 
 `npm run start` chạy `db:migrate` trước khi khởi động Next.js để database có đủ bảng/cột của bản code đang triển khai. Bước này chỉ áp dụng `database/schema.sql`, hỗ trợ cả `DATABASE_URL` và cấu hình `PG*`, không nạp dữ liệu mẫu và không tạo hay đặt lại tài khoản. Có thể chạy riêng bằng `npm run db:migrate`; nếu cập nhật schema thất bại, ứng dụng dừng khởi động và ghi lỗi để xử lý. Kiểm tra việc bảo toàn dữ liệu trên database local tạm bằng `npm run test:schema-migration`.
+
+## Đăng ký bằng OTP email
+
+Khách nhập đầy đủ thông tin đăng ký, nhận OTP qua Brevo, rồi nhập 6 chữ số để xác nhận. Chỉ sau khi xác nhận đúng, hệ thống mới tạo tài khoản khách hàng và đăng nhập. OTP dùng một lần, có hiệu lực 5 phút, tối đa 5 lần nhập sai; gửi lại sau 60 giây (tối đa 3 lần gửi/email trong 15 phút). Mã mới thay thế mã cũ. Thông tin chờ xác nhận được lưu ở bảng `dang_ky_otp`, tách khỏi tài khoản; mật khẩu và OTP không lưu dạng rõ.
+
+Cấu hình `BREVO_API_KEY`, `BREVO_SENDER_EMAIL` (người gửi đã xác minh) và tùy chọn `BREVO_SENDER_NAME`. Chạy `npm run db:migrate` trước khi thử trên localhost; Render tự chạy migration qua `npm start`. Nếu chưa cấu hình/gửi email thất bại, hệ thống không tạo tài khoản. Kiểm thử độc lập bằng `npm run test:registration-otp` (database tạm trên PostgreSQL local, không gửi email thật).

@@ -2,7 +2,7 @@
 import BrandLogo from './BrandLogo';
 import Link from 'next/link';
 import {useRouter} from 'next/navigation';
-import {useState,useRef,type FormEvent,type ReactNode} from 'react';
+import {useState,useRef,useEffect,type FormEvent,type ReactNode} from 'react';
 
 // Ba kiểu form tài khoản.
 type AccountMode = 'login' | 'register' | 'reset';
@@ -25,6 +25,26 @@ export default function AccountForm({mode}:{mode:AccountMode}) {
   const [message,setMessage]=useState('');
   const [busy,setBusy]=useState(false);
   const pending=useRef(false); // đang gửi, chặn bấm 2 lần
+  const [registration,setRegistration]=useState<{challengeId:string;email:string;expiresAt:string}|null>(null);
+  const [resendAt,setResendAt]=useState(0);
+  const [resendSeconds,setResendSeconds]=useState(0);
+  useEffect(()=>{
+    if(!registration)return;
+    const update=()=>setResendSeconds(Math.max(0,Math.ceil((resendAt-Date.now())/1000)));
+    update();const timer=setInterval(update,1000);
+    return ()=>clearInterval(timer);
+  },[registration,resendAt]);
+
+  async function resend(){
+    if(!registration||pending.current)return;
+    pending.current=true;setBusy(true);setMessage('');
+    try{
+      const response=await fetch('/api/auth/register',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'resend',challengeId:registration.challengeId})});
+      const result=await response.json();if(!response.ok)throw new Error(result.message);
+      setRegistration(result);setResendAt(Date.now()+result.resendAfterSeconds*1000);setMessage(result.message);
+    }catch(error){setMessage(error instanceof Error?error.message:'Không thể kết nối máy chủ.');}
+    finally{pending.current=false;setBusy(false);}
+  }
 
   // Gửi form lên /api/auth/<mode>. Thành công: quên mật khẩu thì hiện thông báo; đăng nhập/đăng ký thì chuyển trang.
   async function submit(event:FormEvent<HTMLFormElement>){
@@ -32,7 +52,7 @@ export default function AccountForm({mode}:{mode:AccountMode}) {
     if(pending.current)return;
     const form=new FormData(event.currentTarget);
     const body=Object.fromEntries(form);
-    if(mode==='register'&&body.password!==body.confirmation){
+    if(mode==='register'&&!registration&&body.password!==body.confirmation){
       setMessage('Mật khẩu nhập lại chưa khớp.');
       return;
     }
@@ -40,10 +60,13 @@ export default function AccountForm({mode}:{mode:AccountMode}) {
     setBusy(true);
     setMessage('');
     try{
-      const response=await fetch('/api/auth/'+(mode==='reset'?'reset':mode),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+      const payload=mode==='register'&&registration?{action:'confirm',challengeId:registration.challengeId,code:body.code}:body;
+      const response=await fetch('/api/auth/'+(mode==='reset'?'reset':mode),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
       const result=await response.json();
       if(!response.ok)throw new Error(result.message);
-      if(mode==='reset'){
+      if(mode==='register'&&response.status===202){
+        setRegistration(result);setResendAt(Date.now()+result.resendAfterSeconds*1000);setMessage(result.message);
+      }else if(mode==='reset'){
         setMessage(result.message);
       }else{
         // Về trang được yêu cầu (?next=), không có thì quản trị viên vào /admin, khách hàng về trang chủ.
@@ -87,16 +110,28 @@ export default function AccountForm({mode}:{mode:AccountMode}) {
     buttonText='Đang xử lý...';
   }else if(mode==='reset'){
     buttonText='Gửi yêu cầu';
+  }else if(mode==='register'){
+    buttonText=registration?'Xác nhận và tạo tài khoản':'Gửi mã OTP';
   }
 
   return <main className="account-screen"><section className="account-card"><Link className="account-brand" href="/" aria-label="Funtrip — Trang chủ"><BrandLogo/></Link><h1>{titles[mode]}</h1>
  {mode==='reset'&&<p>Gửi yêu cầu để quản trị viên hỗ trợ đặt lại mật khẩu.</p>}
  <form method="post" onSubmit={submit}>
+ <fieldset disabled={busy||!!registration} hidden={!!registration} style={{border:0,padding:0,margin:0,minWidth:0,display:registration?'none':'grid',gap:16}}>
  {mode!=='reset'&&<label>{mode==='login'?'Tên đăng nhập, email hoặc số điện thoại':'Tên đăng nhập'}<input name="username" autoComplete="username" maxLength={50} required/></label>}
  {mode==='register'&&<><label>Họ và tên<input name="name" autoComplete="name" required/></label><label>Số điện thoại<input name="phone" type="tel" pattern="0[0-9]{9}" autoComplete="tel" required/></label></>}
  {mode!=='login'&&<label>Email<input name="email" type="email" autoComplete="email" required/></label>}
  {passwordField}
  {mode==='register'&&<label>Nhập lại mật khẩu<input name="confirmation" type="password" autoComplete="new-password" minLength={8} maxLength={128} required/></label>}
+ </fieldset>
+ {registration&&<>
+ <p>Nhập OTP đã gửi đến <strong>{registration.email}</strong> để xác nhận đăng ký. Mã có hiệu lực 5 phút.</p>
+ <label>Mã OTP<input key={registration.challengeId} name="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" minLength={6} maxLength={6} placeholder="Nhập 6 chữ số" required autoFocus disabled={busy}/></label>
+ </>}
  <button className="account-button" disabled={busy}>{buttonText}</button>{message&&<p role={mode==='login'?'alert':'status'} style={mode==='login'?{color:'#dc2626'}:undefined}>{message}</p>}
+ {registration&&<>
+ <button type="button" disabled={busy||resendSeconds>0} onClick={resend}>{resendSeconds>0?`Gửi lại OTP sau ${resendSeconds}s`:'Gửi lại OTP'}</button>
+ <button type="button" disabled={busy} onClick={()=>{setRegistration(null);setMessage('');}}>Chỉnh sửa thông tin đăng ký</button>
+ </>}
  </form><nav aria-label="Tài khoản">{mode==='login'?<><Link href="/forgot-password">Quên mật khẩu?</Link><Link href="/register">Đăng ký</Link></>:<Link href="/login">Quay lại đăng nhập</Link>}</nav></section></main>;
 }

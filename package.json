@@ -14,6 +14,7 @@
     "db:export-routes": "node scripts/export-route-data.mjs",
     "test:database": "node scripts/test-database.mjs",
     "test:schema-migration": "node scripts/test-schema-migration.mjs",
+    "test:registration-otp": "node scripts/test-registration-otp.mjs",
     "test:unified": "node scripts/test-unified.mjs",
     "test:payment-groups": "node scripts/test-payment-groups.mjs",
     "test:ticket-email": "node scripts/test-ticket-email.mjs",
