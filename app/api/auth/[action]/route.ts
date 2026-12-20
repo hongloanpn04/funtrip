@@ -21,8 +21,12 @@ export async function POST(request:Request, context:{params:Promise<{action:stri
   const result=await db.query(`SELECT * FROM public.tai_khoan WHERE lower(ten_dang_nhap)=lower($1) OR lower(email)=lower($1) OR so_dien_thoai=$1
     ORDER BY (lower(ten_dang_nhap)=lower($1)) IS TRUE DESC,(lower(email)=lower($1)) IS TRUE DESC,ma_tai_khoan`,[username]);
   let user:Record<string,string>|undefined;
+  const locked=result.rows.some(row=>row.da_khoa);
   for(const row of result.rows){if(!row.da_khoa&&row.mat_khau_hash&&await verifyPassword(password,row.mat_khau_hash)){user=row;break;}}
-  if(!user) {await db.query('INSERT INTO public.thu_dang_nhap(ip) VALUES($1),($2)',[ip,account]);throw new ApiError('Thông tin đăng nhập không đúng hoặc tài khoản đã bị khóa.',401);}
+  if(!user) {
+   await db.query('INSERT INTO public.thu_dang_nhap(ip) VALUES($1),($2)',[ip,account]);
+   throw new ApiError(locked?'Tài khoản đã bị khóa. Vui lòng liên hệ quản trị viên.':'Tên đăng nhập hoặc mật khẩu không đúng.',locked?403:401);
+  }
   // Only this login name's counter is reset; a success on another account must not clear an attacker's IP count.
   await db.query('DELETE FROM public.thu_dang_nhap WHERE ip=$1',[account]);
   await createSession(user.ma_tai_khoan); return Response.json({role:user.vai_tro});

@@ -73,6 +73,14 @@ try {
   assert.equal(duplicate.data.code,'PHONE_REGISTERED');assert.match(duplicate.data.message,/quay lại đăng nhập/);
   assert.equal((await mails()).length,mailCount,'An existing phone is rejected before sending any OTP.');
   const login=await fetch(base+'/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:a.phone,password:a.password})});assert.equal(login.status,200);
+  async function tryLogin(username,password){return fetch(base+'/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username,password})});}
+  for(const [username,password] of [[a.phone,'WrongPassword123!'],['0999999988',a.password]]){
+    const rejected=await tryLogin(username,password);assert.equal(rejected.status,401);assert.equal((await rejected.json()).message,'Tên đăng nhập hoặc mật khẩu không đúng.');assert.equal(rejected.headers.get('set-cookie'),null);
+  }
+  await db.query('UPDATE public.tai_khoan SET da_khoa=true WHERE ma_tai_khoan=$1',[account.ma_tai_khoan]);
+  const lockedLogin=await tryLogin(a.phone,a.password);assert.equal(lockedLogin.status,403);assert.match((await lockedLogin.json()).message,/Tài khoản đã bị khóa/);assert.equal(lockedLogin.headers.get('set-cookie'),null);
+  await db.query('UPDATE public.tai_khoan SET da_khoa=false WHERE ma_tai_khoan=$1',[account.ma_tai_khoan]);
+  assert.equal((await tryLogin(a.phone,a.password)).status,200,'Unlocked accounts can sign in again.');
   await start({...input(),email:a.email}).then(()=>assert.fail('Duplicate accepted'),error=>assert.match(error.message,/409/));
   const b=input(), old=await start({...b,username:'ignored-custom-name'}), oldCode=await code(b.email);
   await resetLimits();
