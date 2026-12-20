@@ -1,0 +1,10 @@
+.control{position:relative;min-width:0;width:100%}
+.control>input{width:100%;min-width:0;box-sizing:border-box}
+.suggestions{position:absolute;z-index:40;top:calc(100% + 4px);left:0;min-width:100%;width:max-content;max-width:min(460px,calc(100vw - 48px));max-height:240px;overflow-y:auto;overscroll-behavior:contain;list-style:none;margin:0;padding:5px;background:#fff;border:1px solid #bdcfee;border-radius:10px;box-shadow:0 10px 24px #102c5924}
+.suggestions>li{list-style:none;margin:0;padding:0}
+.suggestions .option{display:flex;flex-direction:column;align-items:flex-start;gap:3px;width:100%;min-height:44px;padding:10px 12px;border:0;border-radius:6px;background:#fff;color:#102c59;text-align:left;white-space:normal;font:inherit;cursor:pointer}
+.option strong{font-size:14px;font-weight:700;overflow-wrap:anywhere}
+.option small{font-size:12px;font-weight:400;color:#526683;overflow-wrap:anywhere}
+.suggestions .active,.suggestions .option:hover{background:#eef4ff}
+.suggestions .empty{padding:12px;font-size:13px;line-height:1.5;color:#526683}
+@media(max-width:480px){.suggestions{width:100%;max-width:100%;max-height:210px}}

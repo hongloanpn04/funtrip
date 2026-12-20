@@ -4,6 +4,7 @@ import {journeyTime,vietnamDateAt} from '@/lib/round-trip';
 import {todayInVietnam} from '@/lib/dates';
 import {filterExchangeTrips,exchangeRouteKey} from '@/lib/exchange-search';
 import BankSelect from './BankSelect';
+import SearchSuggestions from './SearchSuggestions';
 import {CHANGE_LOCK_HOURS,type ExchangeSettlement} from '@/lib/ticket-change-policy';
 import AvailableDatePicker from './AvailableDatePicker';
 import {ExchangeBreakdown,vnd} from './TicketChangeBreakdown';
@@ -301,7 +302,11 @@ export default function CustomerExchangeDialog({ticketId,onClose,onSaved}:Custom
       <p className={styles.summary}>{options.ticket.from} → {options.ticket.to}<br/>Vé hiện tại: {options.ticket.trip} · {dateTime(options.ticket.departure)} · Ghế {options.ticket.seat} · {options.ticket.type}<br/>Đã thanh toán: <strong>{vnd(options.ticket.price)}</strong> · Phí đổi hiện tại: <strong>{options.eligibility.feePercent?options.eligibility.feePercent+'%':'Miễn phí'}</strong></p>
       {options.roundTrip&&<p>Vé khứ hồi: chuyến mới phải ngược tuyến với lượt còn lại, cùng loại ghế; lượt về phải khởi hành sau khi lượt đi đến nơi.</p>}
       <fieldset disabled={busy||loading}>
-        <label>Tìm chuyến xe<input type="search" value={search} placeholder="Mã chuyến, điểm đi, điểm đến, loại xe, biển số…" onChange={event=>changeSearch(event.target.value)}/></label>
+        <div style={{display:'grid',gap:7}}><label htmlFor="exchange-trip-search">Tìm chuyến xe</label><SearchSuggestions id="exchange-trip-search" type="search" value={search} placeholder="Mã chuyến, điểm đi, điểm đến, loại xe, biển số…" onChange={changeSearch} options={filterExchangeTrips(options?.trips??[],search).slice(0,30).map(trip=>({value:trip.id,label:trip.id+' · '+trip.from+' → '+trip.to,description:dateTime(trip.departure)+' · '+trip.type+' · '+trip.plate}))} onSelect={option=>{
+          const trip=options?.trips.find(item=>item.id===option.value);
+          if(!trip)return;
+          setSearch(trip.id);setRoute(exchangeRouteKey(trip));setDay(tripDay(trip));setTripId(trip.id);setSeat('');setQuote(undefined);
+        }}/></div>
         <p role="status">Tìm thấy {matchingTrips.length} chuyến phù hợp.</p>
         <label>Tuyến mới<select value={route} required onChange={event=>selectRoute(event.target.value)}><option value="">Chọn tuyến xe</option>{routeSamples.map(trip=><option key={exchangeRouteKey(trip)} value={exchangeRouteKey(trip)}>{trip.from} → {trip.to}</option>)}</select></label>
         <div><span className={styles.dateLabel}>Ngày đi mới</span><AvailableDatePicker label="Ngày đi mới" value={day} availableDates={days} minDate={todayInVietnam()} disabled={busy||loading} inline onChange={changeDay}/></div>

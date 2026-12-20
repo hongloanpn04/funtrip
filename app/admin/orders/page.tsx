@@ -17,6 +17,8 @@ import {ExchangePaymentDialog} from '@/app/_components/ExchangePayment';
 import {journeyTime} from '@/lib/round-trip';
 import {sameExchangeJourney} from '@/lib/exchange-policy';
 import {ticketStatusLabel} from '@/lib/ticket-status';
+import SearchSuggestions from '@/app/_components/SearchSuggestions';
+import {matchesSearch} from '@/lib/search-suggestions';
 
 // Định dạng ngày đặt vé dạng 'YYYY-MM-DD' theo giờ Việt Nam (dùng khi xuất vé thủ công).
 const bookingCalendar = new Intl.DateTimeFormat('sv-SE', {
@@ -100,8 +102,7 @@ export default function OrdersPage() {
 
   // Vé khớp tất cả bộ lọc: từ khóa (mã vé/SĐT/mã chuyến), trạng thái, ngày đi, tuyến, chỉ yêu cầu hoàn tiền.
   function matchesFilters(ticket: Ticket) {
-    const keyword = query.trim().toUpperCase();
-    const keywordMatch = [ticket.id, ticket.phone, ticket.trip].some((value) => value.includes(keyword));
+    const keywordMatch = matchesSearch([ticket.id,ticket.name,ticket.phone,ticket.trip].join(' '),query);
     if (!keywordMatch) {
       return false;
     }
@@ -405,7 +406,7 @@ export default function OrdersPage() {
     <section className="ft-data-panel">
       <div className="ft-controls">
         <label><input type="checkbox" checked={onlyCancellationRequests} onChange={event=>setOnlyCancellationRequests(event.target.checked)}/> Chỉ hiện yêu cầu hoàn tiền từ vé đã hủy</label>
-        <label className="ft-form-field"><span>Mã vé, SĐT hoặc mã chuyến</span><input type="search" value={query} onChange={(event) => setQuery(event.target.value)} /></label>
+        <div className="ft-form-field"><label htmlFor="order-search"><span>Mã vé, họ tên, SĐT hoặc mã chuyến</span></label><SearchSuggestions id="order-search" type="search" value={query} onChange={setQuery} options={rows.slice(0,30).map(ticket=>({value:ticket.id,label:ticket.id+' · '+ticket.name,description:ticket.phone+' · '+ticket.trip}))}/></div>
         <label className="ft-form-field"><span>Tuyến xe</span><select value={route} onChange={(event) => setRoute(event.target.value)}><option value="">Tất cả tuyến</option>{operations.routes.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
         <label className="ft-form-field"><span>Ngày đi</span><input type="date" value={day} onChange={(event) => setDay(event.target.value)} /></label>
         <label className="ft-form-field"><span>Trạng thái</span><select value={status} onChange={(event) => setStatus(event.target.value)}><option value="">Tất cả trạng thái</option>{statuses.map((item) => <option key={item}>{item}</option>)}</select></label>

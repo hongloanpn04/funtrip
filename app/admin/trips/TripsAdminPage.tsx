@@ -10,6 +10,8 @@ import { useAdmin } from '../_lib/store';
 import CityCombobox from '../_components/CityCombobox';
 import DateTime24 from '../_components/DateTime24';
 import { duplicateRouteMessage, routeDirectionKey } from '@/lib/fare-routes';
+import SearchSuggestions from '@/app/_components/SearchSuggestions';
+import { matchesSearch } from '@/lib/search-suggestions';
 
 /* ---------- Kiểu dữ liệu ---------- */
 
@@ -379,7 +381,7 @@ export default function TripsAdminPage({ activeTab }: { activeTab: TabKey }) {
   } else {
     filteredRows = [];
     for (const row of rows) {
-      if (config.columns.some((c) => cellText(row, c).toLocaleLowerCase("vi").includes(kw))) {
+      if (matchesSearch(config.columns.map(c=>cellText(row,c)).join(' '),search)) {
         filteredRows.push(row);
       }
     }
@@ -674,7 +676,7 @@ export default function TripsAdminPage({ activeTab }: { activeTab: TabKey }) {
           <div className="ft-panel-head">
             <h2>Danh sách {label.toLocaleLowerCase("vi")}</h2>
             <div className="ft-panel-actions">
-              <label className="ft-search"><span>⌕</span><input value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Tìm kiếm thông tin" placeholder="Tìm kiếm thông tin..." /></label>
+              <div className="ft-search"><span>⌕</span><SearchSuggestions value={search} onChange={setSearch} aria-label="Tìm kiếm thông tin" placeholder="Tìm kiếm thông tin..." options={filteredRows.slice(0,30).map(row=>({value:row.id,label:row.id,description:config.columns.filter(c=>c.key!=='id').map(c=>cellText(row,c)).join(' · ')}))}/></div>
               <button className="ft-outline-button" onClick={() => setSearch("")}>Làm mới bộ lọc</button>
             </div>
           </div>

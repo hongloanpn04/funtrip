@@ -5,6 +5,8 @@ import { Heading, InlineForm, Modal, Status, Table } from '../_components/ui';
 
 import { adminRole, customerRole, roles, type Account } from '../_lib/settings';
 import { useAdmin } from '../_lib/store';
+import SearchSuggestions from '@/app/_components/SearchSuggestions';
+import { matchesSearch } from '@/lib/search-suggestions';
 
 // Form thêm/sửa tài khoản đang mở. Không có account = đang thêm mới.
 interface EditingState {
@@ -23,11 +25,10 @@ export default function UsersPage() {
   const [formError, setFormError] = useState('');
 
   // Lọc theo vai trò và theo họ tên/số điện thoại (không phân biệt hoa thường).
-  const keyword = query.trim().toLocaleLowerCase('vi');
   const rows: Account[] = [];
   for (const user of users) {
     const roleMatch = !role || user.role === role;
-    const textMatch = `${user.name} ${user.phone}`.toLocaleLowerCase('vi').includes(keyword);
+    const textMatch = matchesSearch(`${user.name} ${user.phone}`,query);
     if (roleMatch && textMatch) {
       rows.push(user);
     }
@@ -154,7 +155,7 @@ export default function UsersPage() {
     <section className="ft-data-panel">
       <h2>Danh sách tài khoản</h2>
       <div className="ft-controls">
-        <label className="ft-form-field"><span>Họ tên hoặc số điện thoại</span><input type="search" value={query} onChange={(event) => setQuery(event.target.value)} /></label>
+        <div className="ft-form-field"><label htmlFor="account-search"><span>Họ tên hoặc số điện thoại</span></label><SearchSuggestions id="account-search" type="search" value={query} onChange={setQuery} options={rows.slice(0,30).map(user=>({value:user.phone,label:user.name,description:user.phone}))}/></div>
         <label className="ft-form-field"><span>Lọc theo vai trò</span><select value={role} onChange={(event) => setRole(event.target.value)}><option value="">Tất cả vai trò</option>{roles.map((item) => <option key={item}>{item}</option>)}</select></label>
       </div>
       {notice && <p className="ft-notice" role="status">{notice}</p>}
