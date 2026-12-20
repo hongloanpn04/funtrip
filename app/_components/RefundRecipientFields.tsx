@@ -31,7 +31,7 @@ export default function RefundRecipientFields({ disabled = false, className, onV
         const data = await response.json();
         if (!response.ok) throw Error(data.message ?? 'Không tra được tên chủ tài khoản.');
         if (controller.signal.aborted) return;
-        setResult(data);setMessage('Đã tra cứu tên chủ tài khoản. Vui lòng kiểm tra trước khi xác nhận.');
+        setResult(data);setMessage('');
       } catch {
         if (!controller.signal.aborted) setMessage('');
       }
