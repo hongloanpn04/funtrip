@@ -176,7 +176,7 @@ export default function PasswordRecovery({ admin = false }: { admin?: boolean })
       </>}
       <form ref={formRef} key={step} onSubmit={event => void submit(event)}>
         {step === 'email' && <>
-          {loginIdentifier && <p className={styles.description}>Tài khoản cần khôi phục: <strong>{loginIdentifier}</strong>. Nhập email đã lưu trong thông tin tài khoản này.</p>}
+          {loginIdentifier && <p className={styles.description}>Tài khoản cần khôi phục: <strong>{loginIdentifier}</strong>. Nhập email đã lưu trong hệ thống.</p>}
           {!admin && !loginIdentifier && configured !== undefined && <p className={styles.description}>Vui lòng quay lại màn hình đăng nhập và nhập tài khoản cần khôi phục trước khi nhận OTP.</p>}
           <label>Email đã đăng ký trong hệ thống<input type="email" autoComplete="email" maxLength={200} required value={email} disabled={busy} placeholder="Nhập email đã đăng ký trong hệ thống" onChange={event => { setEmail(event.target.value); setError(''); setMessage(''); }}/></label>
         </>}
