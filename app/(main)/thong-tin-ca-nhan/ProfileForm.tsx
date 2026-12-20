@@ -5,8 +5,8 @@ import { useRouter } from 'next/navigation';
 import type { User } from '@/server/auth';
 import styles from './profile.module.css';
 
-// Form sửa thông tin cá nhân (họ tên, số điện thoại, email) của khách hàng.
-export default function ProfileForm({ user }: { user: User }) {
+// Form sửa thông tin của chính tài khoản đang đăng nhập.
+export default function ProfileForm({ user, admin = false }: { user: User; admin?: boolean }) {
   const router = useRouter();
   const pending = useRef(false); // đang lưu, chặn bấm 2 lần
   const [name, setName] = useState(user.name);
@@ -30,13 +30,13 @@ export default function ProfileForm({ user }: { user: User }) {
     setBusy(true);
     clearMessage();
     try {
-      const response = await fetch('/api/customer/profile', {
+      const response = await fetch(admin ? '/api/admin/profile' : '/api/customer/profile', {
         method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, phone, email }),
       });
       const data = await response.json();
       // Hết phiên đăng nhập: về trang đăng nhập rồi quay lại đây.
       if (response.status === 401) {
-        router.replace('/login?next=/thong-tin-ca-nhan');
+        router.replace(admin ? '/login?next=/admin/profile' : '/login?next=/thong-tin-ca-nhan');
         return;
       }
       if (!response.ok) throw Error(data.message ?? 'Không thể lưu thông tin.');
@@ -54,10 +54,11 @@ export default function ProfileForm({ user }: { user: User }) {
     }
   }
 
-  return <main className={styles.main}>
+  const Container = admin ? 'div' : 'main';
+  return <Container className={styles.main}>
     <section className={styles.card} aria-labelledby="profile-title">
       <h1 id="profile-title">Thông tin cá nhân</h1>
-      <p className={styles.description}>Vui lòng điền đầy đủ họ tên, số điện thoại và email để đặt vé.</p>
+      <p className={styles.description}>{admin ? 'Cập nhật họ tên, số điện thoại và email của bạn.' : 'Vui lòng điền đầy đủ họ tên, số điện thoại và email để đặt vé.'}</p>
       <form onSubmit={submit} className={styles.form}>
         <fieldset disabled={busy} className={styles.fields}>
           <label>Họ và tên<input name="name" autoComplete="name" value={name} maxLength={200} required onChange={e => { setName(e.target.value); clearMessage(); }} /></label>
@@ -66,8 +67,8 @@ export default function ProfileForm({ user }: { user: User }) {
         </fieldset>
         {error && <p role="alert" className={styles.error}>{error}</p>}
         {message && <p role="status" className={styles.success}>{message}</p>}
-        <div className={styles.actions}><Link href="/" prefetch={false}>Về trang chủ</Link><button type="submit" disabled={busy}>{busy ? 'Đang lưu…' : 'Lưu thông tin'}</button></div>
+        <div className={styles.actions}><Link href={admin ? '/admin' : '/'} prefetch={false}>{admin ? 'Về trang quản trị' : 'Về trang chủ'}</Link><button type="submit" disabled={busy}>{busy ? 'Đang lưu…' : 'Lưu thông tin'}</button></div>
       </form>
     </section>
-  </main>;
+  </Container>;
 }

@@ -130,11 +130,13 @@ export function AdminProvider({ children }: { children: ReactNode }) {
     load();
     const timer = window.setInterval(load, 30000);
     window.addEventListener('focus', load);
+    window.addEventListener('funtrip:profile-updated', load);
 
     return () => {
       stopped = true;
       clearInterval(timer);
       window.removeEventListener('focus', load);
+      window.removeEventListener('funtrip:profile-updated', load);
     };
   }, [refresh]);
 

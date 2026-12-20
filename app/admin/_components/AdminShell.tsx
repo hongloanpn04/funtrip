@@ -134,13 +134,14 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
               <span className="ft-profile-caret" aria-hidden="true">▴</span>
             </summary>
             <div className="ft-profile-actions">
+              <Link prefetch={false} href="/admin/profile" className="ft-nav-link">Thông tin cá nhân</Link>
               <Link prefetch={false} href="/account" className="ft-nav-link">Đổi mật khẩu</Link><LogoutButton />
             </div>
           </details>
         </aside>
         <main className="ft-admin-main">
           <header className="ft-topbar">
-            <div className="ft-breadcrumb">Quản trị <span>/</span> {current?.title}{tripSection && <> <span>/</span> <strong>{tripSection.label}</strong></>}</div>
+            <div className="ft-breadcrumb">Quản trị <span>/</span> {pathname === '/admin/profile' ? 'Thông tin cá nhân' : current?.title}{tripSection && <> <span>/</span> <strong>{tripSection.label}</strong></>}</div>
           </header>
           {children}
         </main>

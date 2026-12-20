@@ -2,36 +2,44 @@ import { adminHandler,hashPassword } from '@/server/auth';
 import { db } from '@/server/db';
 import { randomUUID } from 'node:crypto';
 import { ApiError,text } from '@/server/http';
-import { assertAccountPhone, lockContactPhone, syncAccountPhone } from '@/server/customer-contact';
-async function write(request:Request) {
- const v=await request.json(),editing=request.method==='PUT';const name=text(v.name),phone=typeof v.phone==='string'?v.phone.trim():'',locked=v.locked===true;
- if(!editing&&v.role!==undefined&&v.role!=='Khách hàng')throw new ApiError('Không được tạo thêm quản trị viên trên website.',403);
+import { assertAccountPhone, lockContactPhone } from '@/server/customer-contact';
+async function createAccount(request: Request) {
+ const v=await request.json();
+ if(!v||typeof v!=='object'||Array.isArray(v))throw new ApiError('Dữ liệu nhập không hợp lệ.');
+ const name=text(v.name),phone=typeof v.phone==='string'?v.phone.trim():'';
+ if(v.role!==undefined&&v.role!=='Khách hàng')throw new ApiError('Không được tạo thêm quản trị viên trên website.',403);
  if(!/^0[0-9]{9}$/.test(phone))throw new ApiError('Số điện thoại phải gồm 10 chữ số và bắt đầu bằng 0.');
- const username=phone;
- // Omitted email on a partial update (e.g. lock/unlock) preserves the existing address.
- // A submitted blank address must never erase the customer's recovery email.
- const emailOmitted=editing&&v.email===undefined;
- if(!emailOmitted&&(typeof v.email!=='string'||!v.email.trim()))throw new ApiError('Vui lòng nhập email. Không được để trống email tài khoản.');
- const email=emailOmitted?null:text(v.email).toLowerCase();
- if(email&&!/^\S+@\S+\.\S+$/.test(email))throw new ApiError('Email không hợp lệ.');
- const password=v.password?await hashPassword(v.password):null;if(!editing&&!password)throw new ApiError('Vui lòng đặt mật khẩu cho tài khoản mới.');
- const id=editing?text(v.id,50):'TK-'+randomUUID(),c=await db.connect();
- try{await c.query('BEGIN');await lockContactPhone(c,phone);await c.query('LOCK TABLE public.tai_khoan IN SHARE ROW EXCLUSIVE MODE');
- const old=editing?(await c.query('SELECT * FROM public.tai_khoan WHERE ma_tai_khoan=$1',[id])).rows[0]:null;
- if(editing&&!old)throw new ApiError('Tài khoản không còn tồn tại.',404);
- if(old?.vai_tro==='Quản trị viên')throw new ApiError('Không được sửa, khóa hoặc kích hoạt tài khoản quản trị viên trên website.',403);
- const role='Khách hàng';
- if(!['Quản trị viên','Khách hàng'].includes(role))throw new ApiError('Loại tài khoản không hợp lệ.');
- // Accept an unchanged role from older clients, but reject any attempted reassignment.
- if(editing&&v.role!==undefined&&v.role!==role)throw new ApiError('Chức năng thay đổi vai trò tài khoản không được hỗ trợ.',403);
- if(editing&&typeof v.originalPhone==='string'&&v.originalPhone!==old.so_dien_thoai)throw new ApiError('Số điện thoại của khách vừa thay đổi. Vui lòng tải lại trang trước khi lưu.',409);
- await assertAccountPhone(c,phone,name,id);
- if(editing)await c.query('UPDATE public.tai_khoan SET ho_ten=$2,so_dien_thoai=$3,da_khoa=$4,ten_dang_nhap=$5,email=coalesce($6,email),mat_khau_hash=coalesce($7,mat_khau_hash) WHERE ma_tai_khoan=$1',[id,name,phone,locked,username,email,password]);
- else await c.query('INSERT INTO public.tai_khoan(ma_tai_khoan,ho_ten,so_dien_thoai,vai_tro,da_khoa,ten_dang_nhap,email,mat_khau_hash) VALUES($1,$2,$3,$4,$5,$6,$7,$8)',[id,name,phone,role,locked,username,email,password]);
- if(editing)await syncAccountPhone(c,id,{name:old.ho_ten,phone:old.so_dien_thoai},phone);
- if(editing&&(password||locked))await c.query('DELETE FROM public.phien_dang_nhap WHERE ma_tai_khoan=$1',[id]);
- if(password)await c.query('UPDATE public.yeu_cau_mat_khau SET da_xu_ly=true WHERE ma_tai_khoan=$1',[id]);
- await c.query('COMMIT');return Response.json({id},{status:editing?200:201});
- }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
+ const email=text(v.email).toLowerCase();
+ if(!/^\S+@\S+\.\S+$/.test(email))throw new ApiError('Email không hợp lệ.');
+ if(!v.password)throw new ApiError('Vui lòng đặt mật khẩu cho tài khoản mới.');
+ const password=await hashPassword(v.password),id='TK-'+randomUUID(),c=await db.connect();
+ try {
+  await c.query('BEGIN');
+  await lockContactPhone(c,phone);
+  await c.query('LOCK TABLE public.tai_khoan IN SHARE ROW EXCLUSIVE MODE');
+  await assertAccountPhone(c,phone,name,id);
+  await c.query("INSERT INTO public.tai_khoan(ma_tai_khoan,ho_ten,so_dien_thoai,vai_tro,da_khoa,ten_dang_nhap,email,mat_khau_hash) VALUES($1,$2,$3::text,'Khách hàng',false,$3::text,$4,$5)",[id,name,phone,email,password]);
+  await c.query('COMMIT');
+  return Response.json({id},{status:201});
+ }catch(error){await c.query('ROLLBACK');throw error;}finally{c.release();}
 }
-export const POST=adminHandler(write);export const PUT=adminHandler(write);
+// The account list only changes customer lock status. Profile fields belong to the account owner.
+async function updateStatus(request: Request) {
+ const body=await request.json();
+ if(!body||typeof body!=='object'||Array.isArray(body))throw new ApiError('Dữ liệu nhập không hợp lệ.');
+ if(Object.keys(body).some(key=>!['id','locked'].includes(key)))throw new ApiError('Thông tin tài khoản chỉ được xem. Chủ tài khoản tự cập nhật tại Thông tin cá nhân.',403);
+ const id=text(body.id,50);
+ if(typeof body.locked!=='boolean')throw new ApiError('Trạng thái tài khoản không hợp lệ.');
+ const c=await db.connect();
+ try {
+  await c.query('BEGIN');
+  const old=(await c.query('SELECT vai_tro FROM public.tai_khoan WHERE ma_tai_khoan=$1 FOR UPDATE',[id])).rows[0];
+  if(!old)throw new ApiError('Tài khoản không còn tồn tại.',404);
+  if(old.vai_tro!=='Khách hàng')throw new ApiError('Không được khóa hoặc kích hoạt tài khoản quản trị viên trên website.',403);
+  await c.query('UPDATE public.tai_khoan SET da_khoa=$2 WHERE ma_tai_khoan=$1',[id,body.locked]);
+  if(body.locked)await c.query('DELETE FROM public.phien_dang_nhap WHERE ma_tai_khoan=$1',[id]);
+  await c.query('COMMIT');
+  return Response.json({id});
+ }catch(error){await c.query('ROLLBACK');throw error;}finally{c.release();}
+}
+export const POST=adminHandler(createAccount);export const PUT=adminHandler(updateStatus);

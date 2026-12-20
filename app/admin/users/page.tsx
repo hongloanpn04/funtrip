@@ -8,12 +8,12 @@ import { useAdmin } from '../_lib/store';
 import SearchSuggestions from '@/app/_components/SearchSuggestions';
 import { matchesSearch } from '@/lib/search-suggestions';
 
-// Form thêm/sửa tài khoản đang mở. Không có account = đang thêm mới.
+// Tài khoản đang xem. Không có account = đang thêm mới.
 interface EditingState {
   account?: Account;
 }
 
-// Trang quản lý tài khoản: tìm kiếm, thêm/sửa thông tin và khóa/mở khóa.
+// Trang quản lý tài khoản: tra cứu thông tin, thêm khách hàng và khóa/mở khóa.
 export default function UsersPage() {
   const { accounts: users, saveAccount, busy } = useAdmin();
 
@@ -34,7 +34,7 @@ export default function UsersPage() {
     }
   }
 
-  const viewingAdmin = editing?.account?.role === adminRole;
+  const detailAccount = users.find(user => user.id === editing?.account?.id) ?? editing?.account;
 
   // Sửa tài khoản hiện dạng hộp thoại; thêm tài khoản hiện dạng form trong trang.
   const Editor = editing?.account ? Modal : InlineForm;
@@ -61,7 +61,7 @@ export default function UsersPage() {
     if (!editing) {
       return;
     }
-    if(viewingAdmin)return;
+    if(editing.account)return;
     const fields = new FormData(event.currentTarget);
     const name = String(fields.get('name')).trim();
     const phone = String(fields.get('phone')).trim();
@@ -81,11 +81,9 @@ export default function UsersPage() {
       setFormError('Số điện thoại này đã có tài khoản.');
       return;
     }
-    const account = editing.account;
     try {
-      // Chỉ gửi vai trò khi tạo tài khoản mới (không cho đổi vai trò về sau).
-      await saveAccount({ id: account?.id, originalPhone: account?.phone, name, phone, ...(!account ? { role: accountRole } : {}), locked: account?.locked ?? false,
-        email: String(fields.get('email')??'').trim(), ...(!account ? {password: String(fields.get('password')??'')} : {}) });
+      await saveAccount({ name, phone, role: accountRole, locked: false,
+        email: String(fields.get('email')??'').trim(), password: String(fields.get('password')??'') });
     } catch(e) {
       setFormError((e as Error).message);
       return;
@@ -93,11 +91,7 @@ export default function UsersPage() {
     setQuery('');
     setRole('');
     setEditing(undefined);
-    if (account) {
-      setNotice('Đã cập nhật tài khoản.');
-    } else {
-      setNotice('Đã thêm tài khoản khách hàng.');
-    }
+    setNotice('Đã thêm tài khoản khách hàng.');
   }
 
   // Xác nhận khóa hoặc mở khóa tài khoản đang chọn.
@@ -106,7 +100,7 @@ export default function UsersPage() {
       return;
     }
     try {
-      await saveAccount({ ...selected, email:selected.email||undefined, locked: !selected.locked });
+      await saveAccount({ id: selected.id, locked: !selected.locked });
     } catch(e) {
       setNotice((e as Error).message);
       setSelected(undefined);
@@ -121,23 +115,31 @@ export default function UsersPage() {
   }
 
   return <>
-    <Heading title="Quản lý tài khoản" description="Tra cứu tài khoản; cập nhật thông tin và khóa hoặc kích hoạt khách hàng.">
+    <Heading title="Quản lý tài khoản" description="Tra cứu thông tin, thêm tài khoản khách hàng và khóa hoặc kích hoạt khách hàng.">
       <button type="button" className="ft-primary-button" aria-expanded={Boolean(editing && !editing.account)} onClick={openAddForm}>+ Thêm tài khoản khách hàng</button>
     </Heading>
     {editing && <Editor title={editing.account ? 'Thông tin tài khoản' : 'Thêm tài khoản khách hàng'} onClose={closeEditor}>
+      {detailAccount ? <>
+        <div className="ft-form-grid">
+          <div className="ft-form-field"><span>Họ và tên</span><div className="ft-account-value">{detailAccount.name}</div></div>
+          <div className="ft-form-field"><span>Số điện thoại</span><div className="ft-account-value">{detailAccount.phone}</div></div>
+          <div className="ft-form-field"><span>Email</span><div className="ft-account-value">{detailAccount.email || 'Chưa có email'}</div></div>
+        </div>
+        <div className="ft-modal-actions"><button type="button" className="ft-outline-button" onClick={closeEditor}>Đóng</button></div>
+      </> :
       <form onSubmit={submitAccount}>
         <div className="ft-form-grid">
-          <label className="ft-form-field"><span>Họ và tên</span><input name="name" readOnly={viewingAdmin} required defaultValue={editing.account?.name} /></label>
-          <label className="ft-form-field"><span>Số điện thoại</span><input name="phone" readOnly={viewingAdmin} type="tel" inputMode="numeric" autoComplete="tel" required minLength={10} maxLength={10} pattern="0[0-9]{9}" title="Số điện thoại phải gồm 10 chữ số và bắt đầu bằng 0" defaultValue={editing.account?.phone} /></label>
-          <label className="ft-form-field"><span>Email</span><input name="email" readOnly={viewingAdmin} type="email" required maxLength={200} defaultValue={editing.account?.email ?? ''} /></label>
+          <label className="ft-form-field"><span>Họ và tên</span><input name="name" required /></label>
+          <label className="ft-form-field"><span>Số điện thoại</span><input name="phone" type="tel" inputMode="numeric" autoComplete="tel" required minLength={10} maxLength={10} pattern="0[0-9]{9}" title="Số điện thoại phải gồm 10 chữ số và bắt đầu bằng 0" /></label>
+          <label className="ft-form-field"><span>Email</span><input name="email" type="email" required maxLength={200} /></label>
           {!editing.account&&<label className="ft-form-field"><span>Mật khẩu</span><input name="password" type="password" autoComplete="new-password" minLength={8} maxLength={128} required /></label>}
         </div>
         {formError && <p className="ft-notice is-error" role="alert">{formError}</p>}
         <div className="ft-modal-actions">
-          <button type="button" className="ft-outline-button" onClick={closeEditor}>{viewingAdmin?'Đóng':'Hủy'}</button>
-          {!viewingAdmin&&<button disabled={busy} type="submit" className="ft-primary-button">{editing.account ? 'Lưu thay đổi' : 'Thêm tài khoản khách hàng'}</button>}
+          <button type="button" className="ft-outline-button" onClick={closeEditor}>Hủy</button>
+          <button disabled={busy} type="submit" className="ft-primary-button">Thêm</button>
         </div>
-      </form>
+      </form>}
     </Editor>}
     <section className="ft-data-panel">
       <h2>Danh sách tài khoản</h2>

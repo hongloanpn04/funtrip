@@ -211,6 +211,7 @@
 .ft-form-field { display: flex; flex-direction: column; gap: 6px; }
 .ft-form-field span { font-size: 12px; font-weight: 700; color: var(--ft-ink); }
 .ft-form-field b { color: #dc2626; }
+.ft-account-value { padding: 12px 14px; border: 1px solid var(--ft-border); border-radius: 8px; background: #f8fafc; overflow-wrap: anywhere; }
 .ft-form-field input { padding: 9px 12px; border: 1px solid var(--ft-border); border-radius: 8px; font: inherit; font-size: 13px; outline: 0; }
 .ft-modal-actions { display: flex; justify-content: flex-end; gap: 10px; }
 .ft-inline-form { scroll-margin-top: 16px; border-color: #a9c5fc; }
