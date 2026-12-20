@@ -51,7 +51,6 @@ function refundKindText(kind?:string|null){
 
 // Chữ mô tả tình trạng chuyển tiền hoàn.
 function refundStatusText(status:string){
-  if(status==='Chờ chuyển tiền')return 'Đang chờ hoàn tiền qua ngân hàng.';
   if(status==='Đã hoàn tiền')return 'Đã hoàn tiền qua ngân hàng.';
   return 'Giao dịch hoàn tiền đang được kiểm tra, đối soát.';
 }
@@ -221,7 +220,7 @@ function TicketCard({ticket,allTickets,returnTicket,serverNow,onChanged}:TicketC
     </div>;
   })}
   {ticket.refundStatus&&ticket.refundAmount!=null&&<p className={styles.booked}>{refundKindText(ticket.refundKind)}: {money(ticket.refundAmount)}</p>}
-  {ticket.refundStatus && <p className={styles.booked}>{refundStatusText(ticket.refundStatus)}</p>}
+  {ticket.refundStatus && ticket.refundStatus!=='Chờ chuyển tiền' && <p className={styles.booked}>{refundStatusText(ticket.refundStatus)}</p>}
   {returnTicket?.refundStatus&&<p className={styles.booked}>Hoàn tiền lượt về: {returnTicket.refundStatus==='Chờ chuyển tiền'?'Đang chờ chuyển tiền':returnTicket.refundStatus}</p>}
   <div className={`${styles.bottom} ${paid?styles.paidBottom:""}`}><div><span className={styles.passenger}>{ticket.name}</span><strong className={styles.price}>{money(ticket.price+(returnTicket?.price??0))}</strong></div>
    {paymentSection}
@@ -257,8 +256,6 @@ function TicketCard({ticket,allTickets,returnTicket,serverNow,onChanged}:TicketC
       <button type="button" className={styles.exchange} disabled={!exchange.allowed||canceling} title={exchange.reason??undefined} onClick={()=>setExchangeTicket(item)}>{exchangeText}</button>
       <button type="button" className={styles.cancel} disabled={!cancel.allowed||canceling} title={cancel.reason??undefined} onClick={()=>setCancelTicket(item)}>{cancelText}</button>
     </div>
-    {exchange.allowed&&<p className={styles.booked}>Đổi vé lúc này: {exchange.feePercent?`phí ${exchange.feePercent}% số tiền đã trả`:'miễn phí'} + chênh lệch giá.</p>}
-    {cancel.allowed&&cancel.settlement&&<p className={styles.booked}>Hủy lúc này: miễn phí, hoàn {money(cancel.settlement.refund)}.</p>}
     {reasons.map(reason=><p key={reason} className={styles.expired} role="note">{reason}</p>)}</div>;
   })}
   </div>
