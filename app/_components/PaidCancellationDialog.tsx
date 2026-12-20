@@ -139,8 +139,7 @@ export default function PaidCancellationDialog({ticket,onClose,onSaved,lateRefun
     {previewError&&<p role="alert" className={changeStyles.reason}>{previewError}</p>}
     {preview&&!preview.eligibility.allowed&&<p role="alert" className={changeStyles.reason}>{preview.eligibility.reason}</p>}
     {preview?.settlement&&<CancellationBreakdown settlement={preview.settlement} hoursLeft={preview.eligibility.hoursLeft}/>}
-    {lateRefund?<><p>Đã nhận tiền sau khi hủy thanh toán. Vé vẫn bị hủy và ghế đã được trả.</p><p>Số điện thoại liên hệ: {ticket.phone||'Theo tài khoản khách hàng'}</p></>:<p>{ticket.price===0?`Chỉ hủy khi còn ít nhất ${CHANGE_LOCK_HOURS} tiếng trước giờ khởi hành. Xác nhận hủy sẽ trả ghế ngay, không phát sinh hoàn tiền.`:`Miễn phí hủy khi còn ít nhất ${CHANGE_LOCK_HOURS} tiếng trước giờ khởi hành, hoàn toàn bộ số tiền đã thực trả sau giảm giá. Còn dưới ${CHANGE_LOCK_HOURS} tiếng không hủy trực tuyến. Xác nhận hủy sẽ trả ghế ngay và gửi yêu cầu hoàn tiền đến quản trị viên.`}</p>}
-    {refundable&&<p>Nhập tài khoản nhận tiền để quản trị viên chuyển hoàn:</p>}
+    {lateRefund?<><p>Đã nhận tiền sau khi hủy thanh toán. Vé vẫn bị hủy và ghế đã được trả.</p><p>Số điện thoại liên hệ: {ticket.phone||'Theo tài khoản khách hàng'}</p></>:<p>{ticket.price===0?`Chỉ hủy khi còn ít nhất ${CHANGE_LOCK_HOURS} tiếng trước giờ khởi hành. Xác nhận hủy sẽ trả ghế ngay, không phát sinh hoàn tiền.`:`Miễn phí hủy khi còn ít nhất ${CHANGE_LOCK_HOURS} tiếng trước giờ khởi hành, hoàn toàn bộ số tiền đã thực trả sau giảm giá.`}</p>}
     <form onSubmit={submit}>
       <fieldset disabled={busy||blocked}>
         {refundable&&<><RefundRecipientFields onValidityChange={setRecipientValid}/></>}
