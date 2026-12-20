@@ -96,7 +96,7 @@ export default function UsersPage() {
     if (account) {
       setNotice('Đã cập nhật tài khoản.');
     } else {
-      setNotice('Đã thêm tài khoản.');
+      setNotice('Đã thêm tài khoản khách hàng.');
     }
   }
 
@@ -122,9 +122,9 @@ export default function UsersPage() {
 
   return <>
     <Heading title="Quản lý tài khoản" description="Tra cứu tài khoản; cập nhật thông tin và khóa hoặc kích hoạt khách hàng.">
-      <button type="button" className="ft-primary-button" aria-expanded={Boolean(editing && !editing.account)} onClick={openAddForm}>+ Thêm tài khoản</button>
+      <button type="button" className="ft-primary-button" aria-expanded={Boolean(editing && !editing.account)} onClick={openAddForm}>+ Thêm tài khoản khách hàng</button>
     </Heading>
-    {editing && <Editor title={editing.account ? 'Thông tin tài khoản' : 'Thêm tài khoản'} onClose={closeEditor}>
+    {editing && <Editor title={editing.account ? 'Thông tin tài khoản' : 'Thêm tài khoản khách hàng'} onClose={closeEditor}>
       <form onSubmit={submitAccount}>
         <div className="ft-form-grid">
           <label className="ft-form-field"><span>Họ và tên</span><input name="name" readOnly={viewingAdmin} required defaultValue={editing.account?.name} /></label>
@@ -135,7 +135,7 @@ export default function UsersPage() {
         {formError && <p className="ft-notice is-error" role="alert">{formError}</p>}
         <div className="ft-modal-actions">
           <button type="button" className="ft-outline-button" onClick={closeEditor}>{viewingAdmin?'Đóng':'Hủy'}</button>
-          {!viewingAdmin&&<button disabled={busy} type="submit" className="ft-primary-button">{editing.account ? 'Lưu thay đổi' : 'Thêm tài khoản'}</button>}
+          {!viewingAdmin&&<button disabled={busy} type="submit" className="ft-primary-button">{editing.account ? 'Lưu thay đổi' : 'Thêm tài khoản khách hàng'}</button>}
         </div>
       </form>
     </Editor>}
