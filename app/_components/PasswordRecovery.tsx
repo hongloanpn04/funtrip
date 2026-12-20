@@ -169,7 +169,7 @@ export default function PasswordRecovery({ admin = false }: { admin?: boolean })
 
   return <main className={'account-screen ' + styles.screen}><section className={'account-card ' + styles.card}>
     <Link className={'account-brand ' + styles.brand} href="/" aria-label="Funtrip — Trang chủ"><BrandLogo/></Link>
-    <h1>{step === 'email' && admin ? 'Quên mật khẩu quản trị viên' : titles[step]}</h1>
+    <h1>{titles[step]}</h1>
       {step === 'code' && <>
         <p className={styles.description}>Nhập mã gồm 8 chữ số trong email để tiếp tục.</p>
         <div className={styles.email}><span>{email}</span><button type="button" disabled={busy} onClick={changeEmail}>Đổi email</button></div>
