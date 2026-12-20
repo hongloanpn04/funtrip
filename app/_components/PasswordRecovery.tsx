@@ -178,7 +178,7 @@ export default function PasswordRecovery({ admin = false }: { admin?: boolean })
         {step === 'email' && <>
           {loginIdentifier && <p className={styles.description}>Tài khoản cần khôi phục: <strong>{loginIdentifier}</strong>. Nhập email đã lưu trong hệ thống.</p>}
           {!admin && !loginIdentifier && configured !== undefined && <p className={styles.description}>Vui lòng quay lại màn hình đăng nhập và nhập tài khoản cần khôi phục trước khi nhận OTP.</p>}
-          <label>Email đã đăng ký trong hệ thống<input type="email" autoComplete="email" maxLength={200} required value={email} disabled={busy} placeholder="Nhập email đã đăng ký trong hệ thống" onChange={event => { setEmail(event.target.value); setError(''); setMessage(''); }}/></label>
+          <label><input aria-label="Email đã đăng ký trong hệ thống" type="email" autoComplete="email" maxLength={200} required value={email} disabled={busy} placeholder="Nhập email đã đăng ký trong hệ thống" onChange={event => { setEmail(event.target.value); setError(''); setMessage(''); }}/></label>
         </>}
         {step === 'code' && <label>Mã xác nhận<input className={styles.code} name="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{8}" minLength={8} maxLength={8} required disabled={busy} placeholder="Nhập mã 8 chữ số" onChange={clearError}/></label>}
         {step === 'code' && codeExpiresAt && <OtpCountdown key={codeExpiresAt} expiresAt={codeExpiresAt}/>}
