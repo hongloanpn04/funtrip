@@ -21,7 +21,7 @@ interface ExchangeBreakdownProps {
 export function CancellationBreakdown({settlement}:CancellationBreakdownProps){
   return <dl className={styles.breakdown} aria-label="Bảng kê hủy vé">
     <dt>Tiền vé đã thanh toán</dt><dd>{vnd(settlement.paid)}</dd>
-    <dt>Phí hủy</dt><dd>{settlement.fee?vnd(settlement.fee):'Miễn phí'}</dd>
+    <dt>Phí hủy</dt><dd>{vnd(settlement.fee)}</dd>
     <dt className={styles.total}>Số tiền được hoàn lại</dt><dd className={`${styles.total} ${styles.refund}`}>{vnd(settlement.refund)}</dd>
   </dl>;
 }
