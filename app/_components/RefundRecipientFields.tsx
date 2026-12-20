@@ -7,7 +7,7 @@ export default function RefundRecipientFields({ disabled = false, className }: {
   const [available, setAvailable] = useState<boolean>();
   const [manualName, setManualName] = useState('');
   const [result, setResult] = useState<{bankBin:string;accountNumber:string;accountName:string}>();
-  const [message, setMessage] = useState(''), [retry, setRetry] = useState(0);
+  const [message, setMessage] = useState('');
   const input = useRef<HTMLInputElement>(null);
   const automatic = available !== false;
   const verified = result?.bankBin === bankBin && result?.accountNumber === accountNumber ? result.accountName : '';
@@ -27,12 +27,12 @@ export default function RefundRecipientFields({ disabled = false, className }: {
         if (!response.ok) throw Error(data.message ?? 'Không tra được tên chủ tài khoản.');
         if (controller.signal.aborted) return;
         setResult(data);setMessage('Đã tra cứu tên chủ tài khoản. Vui lòng kiểm tra trước khi xác nhận.');
-      } catch (error) {
-        if (!controller.signal.aborted) setMessage(error instanceof Error ? error.message : 'Chưa tra được tên chủ tài khoản.');
+      } catch {
+        if (!controller.signal.aborted) setMessage('');
       }
     }, 600);
     return () => { window.clearTimeout(timer);controller.abort(); };
-  }, [bankBin, accountNumber, available, retry]);
+  }, [bankBin, accountNumber, available]);
 
   function clearResult() { setResult(undefined);setManualName('');setMessage(''); }
   return <>
@@ -42,7 +42,6 @@ export default function RefundRecipientFields({ disabled = false, className }: {
     <div style={{gridColumn:'1 / -1'}}>
       {available === false ? <p role="status">Chưa bật tra cứu tự động. Vui lòng nhập tên chủ tài khoản và kiểm tra lại trước khi gửi.</p> : <>
         {(message || available === undefined) && <p role="status" aria-live="polite">{message || 'Đang kiểm tra dịch vụ tra cứu…'}</p>}
-        {message && !verified && <button type="button" disabled={disabled} onClick={() => { setMessage('');setRetry(value => value + 1); }}>Tra cứu lại</button>}
       </>}
     </div>
   </>;
