@@ -3,7 +3,8 @@ import BrandLogo from './BrandLogo';
 import OtpCountdown from './OtpCountdown';
 import Link from 'next/link';
 import {useRouter} from 'next/navigation';
-import {useState,useRef,type FormEvent,type ReactNode} from 'react';
+import {useState,useRef,type FormEvent,type ReactNode,type MouseEvent} from 'react';
+import tabs from './LoginTabs.module.css';
 
 // Ba kiểu form tài khoản.
 type AccountMode = 'login' | 'register' | 'reset';
@@ -20,7 +21,9 @@ function safeNextPath(next: string | null) {
 }
 
 // Form đăng nhập / đăng ký / gửi yêu cầu quên mật khẩu.
-export default function AccountForm({mode}:{mode:AccountMode}) {
+export default function AccountForm({mode,initialAudience='customer'}:{mode:AccountMode;initialAudience?:'customer'|'admin'}) {
+  const [audience,setAudience]=useState(initialAudience);
+  const adminLogin=mode==='login'&&audience==='admin';
   const [showPassword,setShowPassword]=useState(false);
   const router=useRouter();
   const [message,setMessage]=useState('');
@@ -28,6 +31,13 @@ export default function AccountForm({mode}:{mode:AccountMode}) {
   const pending=useRef(false); // đang gửi, chặn bấm 2 lần
   const formRef=useRef<HTMLFormElement>(null);
   const [registration,setRegistration]=useState<{challengeId:string;email:string;expiresAt:string}|null>(null);
+
+  function prepareRecovery(event:MouseEvent<HTMLAnchorElement>){
+    const input=formRef.current?.querySelector<HTMLInputElement>('input[name="username"]');
+    const login=input?.value.trim()??'';
+    if(!login){event.preventDefault();setMessage(adminLogin?'Vui lòng nhập tên đăng nhập được cấp trước khi chọn Quên mật khẩu.':'Vui lòng nhập số điện thoại hoặc email trước khi chọn Quên mật khẩu.');input?.focus();return;}
+    window.sessionStorage.setItem('funtrip:recovery-login:'+audience,login);
+  }
 
   async function resend(){
     if(!registration||pending.current)return;
@@ -55,7 +65,7 @@ export default function AccountForm({mode}:{mode:AccountMode}) {
     setMessage('');
     try{
       const payload=mode==='register'&&registration?{action:'confirm',challengeId:registration.challengeId,code:body.code}:body;
-      const response=await fetch('/api/auth/'+(mode==='reset'?'reset':mode),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+      const response=await fetch('/api/auth/'+(adminLogin?'admin-login':mode==='reset'?'reset':mode),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
       const result=await response.json();
       if(!response.ok)throw new Error(result.message);
       if(mode==='register'&&response.status===202){
@@ -64,8 +74,10 @@ export default function AccountForm({mode}:{mode:AccountMode}) {
         setMessage(result.message);
       }else{
         window.sessionStorage.removeItem('funtrip:recovery-login');
+        window.sessionStorage.removeItem('funtrip:recovery-login:'+audience);
         // Về trang được yêu cầu (?next=), không có thì quản trị viên vào /admin, khách hàng về trang chủ.
         let target=safeNextPath(new URLSearchParams(window.location.search).get('next'));
+        if(target&&result.role!=='Quản trị viên'&&(target==='/admin'||target.startsWith('/admin/')))target=null;
         if(!target){
           target=result.role==='Quản trị viên'?'/admin':'/';
         }
@@ -110,10 +122,12 @@ export default function AccountForm({mode}:{mode:AccountMode}) {
   }
 
   return <main className="account-screen"><section className="account-card"><Link className="account-brand" href="/" aria-label="Funtrip — Trang chủ"><BrandLogo/></Link><h1>{titles[mode]}</h1>
+ {mode==='login'&&<div className={tabs.tabs} role="tablist" aria-label="Loại tài khoản đăng nhập">{(['customer','admin'] as const).map(item=><button id={'login-tab-'+item} key={item} type="button" role="tab" className={tabs.tab} aria-selected={audience===item} aria-controls="login-panel" tabIndex={audience===item?0:-1} disabled={busy} onClick={()=>{setAudience(item);setMessage('');setShowPassword(false);}} onKeyDown={event=>{if(['ArrowLeft','ArrowRight','Home','End'].includes(event.key)){event.preventDefault();const next=event.key==='Home'?'customer':event.key==='End'?'admin':item==='customer'?'admin':'customer';setAudience(next);setMessage('');setShowPassword(false);document.getElementById('login-tab-'+next)?.focus();}}}>{item==='customer'?'Khách hàng':'Quản trị viên'}</button>)}</div>}
+ {adminLogin&&<p>Đăng nhập bằng tên đăng nhập và mật khẩu được cấp.</p>}
  {mode==='reset'&&<p>Gửi yêu cầu để quản trị viên hỗ trợ đặt lại mật khẩu.</p>}
- <form ref={formRef} method="post" onSubmit={submit}>
- <fieldset disabled={busy||!!registration} hidden={!!registration} style={{border:0,padding:0,margin:0,minWidth:0,display:registration?'none':'grid',gap:16}}>
- {mode==='login'&&<label>Số điện thoại hoặc email<input name="username" type="text" autoComplete="username" maxLength={200} placeholder="Nhập số điện thoại hoặc email" required/></label>}
+ <form ref={formRef} method="post" onSubmit={submit} id={mode==='login'?'login-panel':undefined} role={mode==='login'?'tabpanel':undefined} aria-labelledby={mode==='login'?'login-tab-'+audience:undefined}>
+ <fieldset key={mode==='login'?audience:mode} disabled={busy||!!registration} hidden={!!registration} style={{border:0,padding:0,margin:0,minWidth:0,display:registration?'none':'grid',gap:16}}>
+ {mode==='login'&&<label>{adminLogin?'Tên đăng nhập':'Số điện thoại hoặc email'}<input name="username" type="text" autoComplete="username" maxLength={200} placeholder={adminLogin?'Nhập tên đăng nhập được cấp':'Nhập số điện thoại hoặc email'} required/></label>}
  {mode==='register'&&<><label>Họ và tên<input name="name" autoComplete="name" required/></label><label>Số điện thoại<input name="phone" type="tel" pattern="0[0-9]{9}" autoComplete="tel" required/></label></>}
  {mode!=='login'&&<label>Email<input name="email" type="email" autoComplete="email" required/></label>}
  {passwordField}
@@ -129,5 +143,5 @@ export default function AccountForm({mode}:{mode:AccountMode}) {
  <button type="button" disabled={busy} onClick={resend}>Gửi mã mới</button>
  <button type="button" disabled={busy} onClick={()=>{setRegistration(null);setMessage('');}}>Chỉnh sửa thông tin đăng ký</button>
  </>}
- </form><nav aria-label="Tài khoản">{mode==='login'?<><Link href="/forgot-password" onClick={()=>{const login=String(new FormData(formRef.current!).get('username')??'').trim();if(login)window.sessionStorage.setItem('funtrip:recovery-login',login);else window.sessionStorage.removeItem('funtrip:recovery-login');}}>Quên mật khẩu?</Link><Link href="/register">Đăng ký</Link></>:<Link href="/login">Quay lại đăng nhập</Link>}</nav></section></main>;
+ </form><nav aria-label="Tài khoản">{mode==='login'?<><Link href={adminLogin?'/forgot-password?tab=admin':'/forgot-password'} onClick={prepareRecovery}>Quên mật khẩu?</Link>{!adminLogin&&<Link href="/register">Đăng ký</Link>}</>:<Link href="/login">Quay lại đăng nhập</Link>}</nav></section></main>;
 }

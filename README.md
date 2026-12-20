@@ -8,6 +8,8 @@ Tra tên chủ tài khoản nhận hoàn: xem [hướng dẫn cấu hình API ng
 
 Phạm vi: một nhà xe quản lý tập trung, có bốn tài khoản quản trị viên ngang quyền dùng chung dữ liệu; không phân quyền theo cơ sở/chi nhánh. Trang quản lý tài khoản chỉ xem thông tin, thêm khách hàng và khóa/mở khách hàng. Mỗi người tự sửa họ tên, số điện thoại và email của mình tại Thông tin cá nhân; danh sách quản trị tự tải lại mỗi 30 giây, khi quay lại cửa sổ và sau khi cập nhật hồ sơ trong cùng trang. API xác định chủ tài khoản từ phiên đăng nhập, không cho sửa thông tin người khác, tạo thêm admin hoặc khóa/mở admin trên website. Khi có sự cố, người có quyền database xử lý trạng thái `tai_khoan.da_khoa` và thu hồi phiên trong `phien_dang_nhap` ngoài website.
 
+Trang `/login` có hai tab, mặc định Khách hàng (số điện thoại hoặc email); tab Quản trị viên dùng tên đăng nhập và mật khẩu được cấp, không có đăng ký. `/login?tab=admin` mở sẵn tab admin. Máy chủ kiểm tra vai trò riêng cho hai cổng. Tên đăng nhập admin giữ cố định khi sửa số điện thoại liên hệ. Admin chỉ dùng OTP quên mật khẩu sau khi bổ sung email thật trong Thông tin cá nhân; nếu chưa có email, cần khôi phục bằng công cụ quản lý ngoài website.
+
 `npm run db:provision-admins` chỉ hoạt động khi có biến môi trường riêng `FUNTRIP_ADMIN_SETUP` (mảng JSON gồm `name`, `phone`, `email`, `passwordHash`). Công cụ thêm admin còn thiếu cho đủ bốn tài khoản, không đổi thông tin hay mật khẩu admin đã có, không chuyển khách hàng thành admin và không tạo dư khi chạy lại. `npm start` thực hiện bước này sau migration; không cấu hình biến thì bỏ qua. Không lưu mật khẩu hoặc giá trị cấu hình riêng này vào Git.
 
 | Đường dẫn | Nội dung |
@@ -30,7 +32,7 @@ Phạm vi: một nhà xe quản lý tập trung, có bốn tài khoản quản t
 3. Làm theo [hướng dẫn database](database/README.md). Không chạy lại dữ liệu mẫu nếu đang sử dụng dữ liệu thật.
 4. Chạy npm run dev và mở đúng cổng Local hiển thị trong terminal.
 
-Dữ liệu khách hàng và admin dùng chung PostgreSQL. Mật khẩu lưu dạng băm, phiên đăng nhập dùng cookie HttpOnly. Khi quên mật khẩu, cả khách hàng và admin chỉ nhập email đã đăng ký của tài khoản đang hoạt động. Nếu đi từ màn hình đăng nhập, hệ thống lấy số điện thoại/email vừa nhập và đối chiếu với email khôi phục ở máy chủ. OTP và phiên đặt lại mật khẩu chỉ dùng cho tài khoản có email đó, không thể dùng để đổi mật khẩu tài khoản khác. Mã được gửi qua Brevo khi đã cấu hình `BREVO_API_KEY` và `BREVO_SENDER_EMAIL`; không cần mật khẩu ứng dụng Gmail. Khi chưa cấu hình, yêu cầu hỗ trợ cũng tra cứu bằng email đã đăng ký. Xem hướng dẫn trong `database/README.md`.
+Dữ liệu khách hàng và admin dùng chung PostgreSQL. Mật khẩu lưu dạng băm, phiên đăng nhập dùng cookie HttpOnly. Khi quên mật khẩu, cả khách hàng và admin chỉ nhập email đã đăng ký của tài khoản đang hoạt động. Khách hàng phải nhập tài khoản ở màn hình đăng nhập trước; máy chủ đối chiếu số điện thoại/email vừa nhập với email khôi phục, không gửi OTP khi thiếu thông tin đối chiếu hoặc không khớp. Admin được đối chiếu theo tên đăng nhập được cấp. OTP và phiên đặt lại mật khẩu chỉ dùng cho tài khoản có email đó, không thể dùng để đổi mật khẩu tài khoản khác. Mã được gửi qua Brevo khi đã cấu hình `BREVO_API_KEY` và `BREVO_SENDER_EMAIL`; không cần mật khẩu ứng dụng Gmail. Khi chưa cấu hình, yêu cầu hỗ trợ cũng tra cứu bằng email đã đăng ký. Xem hướng dẫn trong `database/README.md`.
 
 ## Vé và thanh toán
 

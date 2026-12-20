@@ -36,7 +36,7 @@ export default function ProfileForm({ user, admin = false }: { user: User; admin
       const data = await response.json();
       // Hết phiên đăng nhập: về trang đăng nhập rồi quay lại đây.
       if (response.status === 401) {
-        router.replace(admin ? '/login?next=/admin/profile' : '/login?next=/thong-tin-ca-nhan');
+        router.replace(admin ? '/login?tab=admin&next=/admin/profile' : '/login?next=/thong-tin-ca-nhan');
         return;
       }
       if (!response.ok) throw Error(data.message ?? 'Không thể lưu thông tin.');
@@ -58,6 +58,7 @@ export default function ProfileForm({ user, admin = false }: { user: User; admin
   return <Container className={styles.main}>
     <section className={styles.card} aria-labelledby="profile-title">
       <h1 id="profile-title">Thông tin cá nhân</h1>
+      {admin && <p>Tên đăng nhập được cấp: <strong>{user.username || 'Chưa có tên đăng nhập'}</strong></p>}
       <p className={styles.description}>{admin ? 'Cập nhật họ tên, số điện thoại và email của bạn.' : 'Vui lòng điền đầy đủ họ tên, số điện thoại và email để đặt vé.'}</p>
       <form onSubmit={submit} className={styles.form}>
         <fieldset disabled={busy} className={styles.fields}>

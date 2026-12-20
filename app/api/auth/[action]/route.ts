@@ -3,24 +3,24 @@ import { hashPassword, verifyPassword, createSession, logout, currentUser, check
 import { ApiError, errorResponse, text } from '@/server/http';
 import { createHash } from 'node:crypto';
 import { requestRegistration, confirmRegistration, RegistrationPhoneUsed } from '@/server/registration';
-import { recoveryIdentity, recoveryIdentityError } from '@/server/recovery-identity';
+import { recoveryIdentity, recoveryIdentityError, recoveryAccountWhere } from '@/server/recovery-identity';
 export async function GET() {try{const user=await currentUser();return Response.json({user});}catch(e){return errorResponse(e);}}
 export async function POST(request:Request, context:{params:Promise<{action:string}>}) {
  try {
  checkOrigin(request);const {action}=await context.params;
  if(action==='logout'){await logout();return Response.json({message:'Đã đăng xuất.'});}
  const body=await request.json();
- if(action==='login') {
+ if(action==='login'||action==='admin-login') {
+  const adminLogin=action==='admin-login',role=adminLogin?'Quản trị viên':'Khách hàng';
   const username=text(body.username); const password=typeof body.password==='string'?body.password:'';
   // The forwarded IP can be spoofed, so failed attempts are also counted per login name, which cannot.
   const ip='login:ip:'+(request.headers.get('x-forwarded-for')?.split(',')[0].trim()||'local');
   const account='login:user:'+createHash('sha256').update(username.toLowerCase()).digest('hex');
   const attempts=await db.query("SELECT ip,count(*)::int AS n FROM public.thu_dang_nhap WHERE ip=ANY($1::text[]) AND thoi_diem>now()-interval '15 minutes' GROUP BY ip",[[ip,account]]);
   if(attempts.rows.some(row=>row.n>=(row.ip===ip?30:10)))throw new ApiError('Thử đăng nhập quá nhiều lần. Vui lòng đợi 15 phút.',429);
-  // A login name may equal another account's phone or email: prefer the exact username, then email, then phone,
-  // and accept whichever matching account the password actually belongs to.
-  const result=await db.query(`SELECT * FROM public.tai_khoan WHERE lower(ten_dang_nhap)=lower($1) OR lower(email)=lower($1) OR so_dien_thoai=$1
-    ORDER BY (lower(ten_dang_nhap)=lower($1)) IS TRUE DESC,(lower(email)=lower($1)) IS TRUE DESC,ma_tai_khoan`,[username]);
+  // Each tab has a server-enforced role. Admins use their assigned username; customers use phone/email.
+  const result=await db.query(`SELECT * FROM public.tai_khoan WHERE vai_tro=$2 AND (${adminLogin?'lower(ten_dang_nhap)=lower($1)':'lower(email)=lower($1) OR so_dien_thoai=$1'})
+    ORDER BY ma_tai_khoan`,[username,role]);
   let user:Record<string,string>|undefined;
   const locked=result.rows.some(row=>row.da_khoa);
   for(const row of result.rows){if(!row.da_khoa&&row.mat_khau_hash&&await verifyPassword(password,row.mat_khau_hash)){user=row;break;}}
@@ -41,9 +41,9 @@ export async function POST(request:Request, context:{params:Promise<{action:stri
   return Response.json(await requestRegistration(body,ip),{status:202});
  }
  if(action==='reset') {
-  const {email,loginIdentifier}=recoveryIdentity(body);
-  const account=(await db.query('SELECT ma_tai_khoan FROM public.tai_khoan WHERE lower(email)=$1 AND ($2::text IS NULL OR so_dien_thoai=$2 OR lower(email)=$2) AND NOT da_khoa',[email,loginIdentifier])).rows[0];
-  if(!account)throw await recoveryIdentityError(db,loginIdentifier);
+  const {email,loginIdentifier,role}=recoveryIdentity(body);
+  const account=(await db.query('SELECT ma_tai_khoan FROM public.tai_khoan WHERE '+recoveryAccountWhere,[email,loginIdentifier,role])).rows[0];
+  if(!account)throw recoveryIdentityError(role);
   await db.query('INSERT INTO public.yeu_cau_mat_khau(ma_tai_khoan) SELECT $1::text WHERE NOT EXISTS(SELECT 1 FROM public.yeu_cau_mat_khau q WHERE q.ma_tai_khoan=$1::text AND NOT q.da_xu_ly)',[account.ma_tai_khoan]);
   return Response.json({message:'Đã gửi yêu cầu hỗ trợ đặt lại mật khẩu.'});
  }

@@ -11,7 +11,7 @@ interface SessionGateProps {
 export default async function SessionGate({children,admin=false}:SessionGateProps) {
   const user=await currentUser();
   if(!user){
-    redirect('/login');
+    redirect(admin?'/login?tab=admin':'/login');
   }
   if(admin&&user.role!=='Quản trị viên'){
     redirect('/customer');

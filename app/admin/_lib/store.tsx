@@ -99,7 +99,7 @@ export function AdminProvider({ children }: { children: ReactNode }) {
   const refresh = useCallback(async () => {
     const response = await fetch('/api/admin/state', { cache: 'no-store' });
     if (response.status === 401) {
-      router.replace('/login');
+      router.replace('/login?tab=admin');
       throw new Error('Vui lòng đăng nhập.');
     }
     const result = await response.json();

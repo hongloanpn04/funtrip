@@ -1,0 +1,5 @@
+.tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 5px; border: 1px solid #d6e1f3; border-radius: 12px; background: #f1f5fc; }
+.tab { min-height: 44px; padding: 10px 12px; border: 0; border-radius: 8px; font: inherit; font-weight: 700; color: #526986; background: transparent; cursor: pointer; }
+.tab[aria-selected="true"] { background: #2054b8; color: #fff; box-shadow: 0 2px 5px #14376d20; }
+.tab:focus-visible { outline: 3px solid #173f88; outline-offset: 2px; }
+.tab:disabled { opacity: .65; cursor: wait; }

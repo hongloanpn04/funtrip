@@ -20,7 +20,7 @@ export async function PUT(request: Request) {
       await assertAccountPhone(client, phone, name, user.id);
       // Always identify the owner from the session; never accept a target ID, role or password from the form.
       const { rows } = await client.query(
-        `UPDATE public.tai_khoan SET ho_ten=$2,so_dien_thoai=$3::text,email=$4,ten_dang_nhap=$3::text
+        `UPDATE public.tai_khoan SET ho_ten=$2,so_dien_thoai=$3,email=$4
          WHERE ma_tai_khoan=$1 AND vai_tro='Quản trị viên' AND NOT da_khoa
          RETURNING ma_tai_khoan AS id,ho_ten AS name,so_dien_thoai AS phone,email,ten_dang_nhap AS username,vai_tro AS role`,
         [user.id, name, phone, email],

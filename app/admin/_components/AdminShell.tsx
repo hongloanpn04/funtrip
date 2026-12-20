@@ -48,7 +48,7 @@ function LogoutButton() {
       if (!response.ok) {
         throw new Error('Không thể đăng xuất.');
       }
-      router.replace('/login');
+      router.replace('/login?tab=admin');
       router.refresh();
     } catch (e) {
       setError((e as Error).message);

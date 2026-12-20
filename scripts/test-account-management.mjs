@@ -109,7 +109,7 @@ try{
   assert.deepEqual(await read('ADMIN2'),peerBefore,'Editing a profile must never modify a peer administrator.');
   const selfAfter=await read('ADMIN1');
   assert.equal(selfAfter.vai_tro,'Quản trị viên');assert.equal(selfAfter.da_khoa,false);assert.equal(selfAfter.mat_khau_hash,selfBefore.mat_khau_hash);
-  assert.equal(selfAfter.ten_dang_nhap,ownProfile.phone);assert.equal(selfAfter.email,ownProfile.email);
+  assert.equal(selfAfter.ten_dang_nhap,selfBefore.ten_dang_nhap,'Assigned administrator login is independent of contact phone');assert.equal(selfAfter.email,ownProfile.email);
   assert.equal((await auth.currentUser()).name,ownProfile.name,'Existing session resolves the updated identity.');
   await profile({...ownProfile,email:'SELF-ADMIN@EXAMPLE.TEST'},200);
   const customerProfile=load('app/api/customer/profile/route.ts');

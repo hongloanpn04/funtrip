@@ -5,7 +5,7 @@ import ProfileForm from '@/app/(main)/thong-tin-ca-nhan/ProfileForm';
 
 async function ProfileContent() {
   const user = await currentUser();
-  if (!user) redirect('/login');
+  if (!user) redirect('/login?tab=admin');
   if (user.role !== 'Quản trị viên') redirect('/thong-tin-ca-nhan');
   return <ProfileForm user={user} admin />;
 }

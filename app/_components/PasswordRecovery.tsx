@@ -36,7 +36,8 @@ function actionFor(configured: boolean | undefined, hasEvent: boolean, step: Ste
 }
 
 // Trang khôi phục mật khẩu qua mã gửi email.
-export default function PasswordRecovery() {
+export default function PasswordRecovery({ admin = false }: { admin?: boolean }) {
+  const audience = admin ? 'admin' : 'customer';
   const router = useRouter();
   const [configured, setConfigured] = useState<boolean>(); // server đã cấu hình gửi email chưa (undefined = đang tải)
   const [configurationAttempt, setConfigurationAttempt] = useState(0);
@@ -57,13 +58,13 @@ export default function PasswordRecovery() {
     fetch('/api/auth/recovery', { cache: 'no-store', signal: controller.signal }).then(async response => {
       if (!response.ok) throw Error('Không thể tải chức năng khôi phục mật khẩu.');
       const data = await response.json();
-      setLoginIdentifier(window.sessionStorage.getItem('funtrip:recovery-login') ?? '');
+      setLoginIdentifier(window.sessionStorage.getItem('funtrip:recovery-login:' + audience) ?? '');
       setConfigured(data.configured);
     }).catch(e => {
       if (!controller.signal.aborted) setError(e instanceof Error ? e.message : 'Không thể kết nối máy chủ.');
     });
     return () => controller.abort();
-  }, [configurationAttempt]);
+  }, [configurationAttempt, audience]);
 
   // Sang bước mới thì đưa con trỏ vào ô nhập đầu tiên.
   useEffect(() => {
@@ -103,7 +104,7 @@ export default function PasswordRecovery() {
     if (action === 'manual') {
       url = '/api/auth/reset';
     }
-    let body: object = { ...fields, email, action, ...(loginIdentifier ? { loginIdentifier } : {}) };
+    let body: object = { ...fields, email, action, audience, ...(loginIdentifier ? { loginIdentifier } : {}) };
     if (action === 'confirm') {
       body = { ...body, resetToken };
     }
@@ -126,9 +127,9 @@ export default function PasswordRecovery() {
         setResetToken(result.resetToken);
         setStep('password');
       } else if (action === 'confirm') {
-        window.sessionStorage.removeItem('funtrip:recovery-login');
+        window.sessionStorage.removeItem('funtrip:recovery-login:' + audience);
         setResetToken('');
-        router.replace('/login');
+        router.replace(admin ? '/login?tab=admin' : '/login');
         redirected = true;
       } else {
         setMessage(result.message);
@@ -168,7 +169,8 @@ export default function PasswordRecovery() {
 
   return <main className={'account-screen ' + styles.screen}><section className={'account-card ' + styles.card}>
     <Link className={'account-brand ' + styles.brand} href="/" aria-label="Funtrip — Trang chủ"><BrandLogo/></Link>
-    <h1>{titles[step]}</h1>
+    <h1>{step === 'email' && admin ? 'Quên mật khẩu quản trị viên' : titles[step]}</h1>
+      {step === 'email' && admin && <p className={styles.description}>Chỉ nhận OTP nếu tài khoản đã được cập nhật email. Nếu chưa có email, cần khôi phục tài khoản bằng công cụ quản lý hệ thống ngoài website.</p>}
       {step === 'code' && <>
         <p className={styles.description}>Nhập mã gồm 8 chữ số trong email để tiếp tục.</p>
         <div className={styles.email}><span>{email}</span><button type="button" disabled={busy} onClick={changeEmail}>Đổi email</button></div>
@@ -176,6 +178,7 @@ export default function PasswordRecovery() {
       <form ref={formRef} key={step} onSubmit={event => void submit(event)}>
         {step === 'email' && <>
           {loginIdentifier && <p className={styles.description}>Tài khoản cần khôi phục: <strong>{loginIdentifier}</strong>. Nhập email đã lưu trong thông tin tài khoản này.</p>}
+          {!admin && !loginIdentifier && configured !== undefined && <p className={styles.description}>Vui lòng quay lại màn hình đăng nhập và nhập tài khoản cần khôi phục trước khi nhận OTP.</p>}
           <label>Email<input type="email" autoComplete="email" maxLength={200} required value={email} disabled={busy} placeholder="Nhập email của tài khoản" onChange={event => { setEmail(event.target.value); setError(''); setMessage(''); }}/></label>
         </>}
         {step === 'code' && <label>Mã xác nhận<input className={styles.code} name="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{8}" minLength={8} maxLength={8} required disabled={busy} placeholder="Nhập mã 8 chữ số" onChange={clearError}/></label>}
@@ -187,6 +190,6 @@ export default function PasswordRecovery() {
       {configured === undefined && error && <button type="button" className={styles.textButton} onClick={reloadConfiguration}>Tải lại</button>}
       {step !== 'email' && configured && <div className={styles.actions}><button type="button" disabled={busy} onClick={() => void submit()}>Gửi mã mới</button></div>}
     {message && <p role="status" className={styles.success}>{message}</p>}
-    <nav aria-label="Tài khoản"><Link href="/">Quay lại trang chủ</Link></nav>
+    <nav aria-label="Tài khoản"><Link href={admin ? '/login?tab=admin' : '/login'}>Quay lại đăng nhập</Link></nav>
   </section></main>;
 }
