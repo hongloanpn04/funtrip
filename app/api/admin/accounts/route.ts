@@ -2,12 +2,11 @@ import { adminHandler,hashPassword } from '@/server/auth';
 import { db } from '@/server/db';
 import { randomUUID } from 'node:crypto';
 import { ApiError,text } from '@/server/http';
-import { assertLoginName } from '@/server/login-name';
 import { assertAccountPhone, lockContactPhone, syncAccountPhone } from '@/server/customer-contact';
 async function write(request:Request) {
- const v=await request.json(),editing=request.method==='PUT';const name=text(v.name),phone=text(v.phone,10),locked=v.locked===true;
- if(!/^0[0-9]{9}$/.test(phone))throw new ApiError('Số điện thoại không hợp lệ.');
- const username=text(v.username||phone,50);
+ const v=await request.json(),editing=request.method==='PUT';const name=text(v.name),phone=typeof v.phone==='string'?v.phone.trim():'',locked=v.locked===true;
+ if(!/^0[0-9]{9}$/.test(phone))throw new ApiError('Số điện thoại phải gồm 10 chữ số và bắt đầu bằng 0.');
+ const username=phone;
  // Omitted email on a partial update (e.g. lock/unlock) preserves the existing address.
  // A submitted blank address must never erase the customer's recovery email.
  const emailOmitted=editing&&v.email===undefined;
@@ -24,8 +23,6 @@ async function write(request:Request) {
  if(!['Quản trị viên','Khách hàng'].includes(role))throw new ApiError('Loại tài khoản không hợp lệ.');
  // Accept an unchanged role from older clients, but reject any attempted reassignment.
  if(editing&&v.role!==undefined&&v.role!==role)throw new ApiError('Chức năng thay đổi vai trò tài khoản không được hỗ trợ.',403);
- // Existing usernames are kept as they are; only a new or changed one must be unambiguous.
- if(!editing||String(old.ten_dang_nhap??'').toLowerCase()!==username.toLowerCase())assertLoginName(username,phone);
  if(editing&&typeof v.originalPhone==='string'&&v.originalPhone!==old.so_dien_thoai)throw new ApiError('Số điện thoại của khách vừa thay đổi. Vui lòng tải lại trang trước khi lưu.',409);
  await assertAccountPhone(c,phone,name,id);
  if(old?.vai_tro==='Quản trị viên'&&!old.da_khoa&&old.mat_khau_hash&&locked){const n=await c.query("SELECT count(*)::int AS n FROM public.tai_khoan WHERE vai_tro='Quản trị viên' AND NOT da_khoa AND mat_khau_hash IS NOT NULL");if(n.rows[0].n<=1)throw new ApiError('Phải giữ ít nhất một quản trị viên đang hoạt động.',409);}

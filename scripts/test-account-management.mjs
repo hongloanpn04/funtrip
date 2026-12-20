@@ -42,10 +42,17 @@ try{
   await call('POST',draft,401);
   activeToken=customerToken;await call('POST',draft,403);await call('POST',{...draft,role:'Quản trị viên'},403);
   activeToken=adminToken;
+  for(const phone of [undefined,null,'','090000001','09000000001','1900000004','09abcdef01','090 000004'])await call('POST',{...draft,phone},400);
   for(const email of [undefined,null,'','   ','invalid-email'])await call('POST',{...draft,email},400);
   await call('POST',{...draft,role:'Không hợp lệ'},400);
   assert.equal((await db.query("SELECT count(*)::int AS n FROM public.tai_khoan WHERE so_dien_thoai='0900000004'")).rows[0].n,0);
   const createdAccount=await call('POST',draft,201);assert.equal((await read(createdAccount.id)).vai_tro,'Khách hàng');
+  assert.equal((await read(createdAccount.id)).ten_dang_nhap,draft.phone,'Server must derive username from phone, ignoring a custom username.');
+  await call('PUT',{id:createdAccount.id,name:draft.name,phone:'0900000006',email:draft.email,username:'ignored-name'},200);
+  assert.equal((await read(createdAccount.id)).ten_dang_nhap,'0900000006','Changing the phone must update the login name.');
+  await call('PUT',{id:createdAccount.id,name:draft.name,phone:draft.phone,email:draft.email},200);
+  for(const phone of ['090000001','09000000001','1900000004','09abcdef01'])await call('PUT',{id:createdAccount.id,name:draft.name,phone,email:draft.email},400);
+  assert.equal((await read(createdAccount.id)).so_dien_thoai,draft.phone,'Invalid phone edits must leave account data unchanged.');
   const newAdmin=await call('POST',{...draft,name:'Quản trị mới',phone:'0900000005',username:'newadmin',email:'newadmin@example.test',role:'Quản trị viên'},201);
   assert.equal((await read(newAdmin.id)).vai_tro,'Quản trị viên');
   await call('PUT',{id:newAdmin.id,name:'Quản trị mới',phone:'0900000005',username:'newadmin',locked:true},200);
