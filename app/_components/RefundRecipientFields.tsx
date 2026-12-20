@@ -38,10 +38,10 @@ export default function RefundRecipientFields({ disabled = false, className }: {
   return <>
     <BankSelect className={className} disabled={disabled} onAvailabilityChange={setAvailable} onChange={bin => { clearResult();setBankBin(bin); }}/>
     <label className={className}><span>Số tài khoản nhận</span><input ref={input} name="accountNumber" value={accountNumber} onChange={event => { clearResult();setAccountNumber(event.target.value.trim()); }} autoComplete="off" inputMode={automatic ? 'numeric' : 'text'} minLength={automatic ? 6 : 1} maxLength={19} pattern={automatic ? '[0-9]{6,19}' : '[A-Za-z0-9]{1,19}'} required disabled={disabled}/></label>
-    <label className={className}><span>Tên chủ tài khoản nhận</span><input name="accountName" value={automatic ? verified : manualName} onChange={event => setManualName(event.target.value)} readOnly={automatic} placeholder={automatic ? 'Tự hiển thị sau khi tra cứu' : 'Nhập đúng tên chủ tài khoản'} autoComplete="off" maxLength={80} required disabled={disabled}/></label>
+    <label className={className}><span>Tên chủ tài khoản nhận</span><input name="accountName" value={automatic ? verified : manualName} onChange={event => setManualName(event.target.value)} readOnly={automatic} placeholder={automatic ? undefined : 'Nhập đúng tên chủ tài khoản'} autoComplete="off" maxLength={80} required disabled={disabled}/></label>
     <div style={{gridColumn:'1 / -1'}}>
       {available === false ? <p role="status">Chưa bật tra cứu tự động. Vui lòng nhập tên chủ tài khoản và kiểm tra lại trước khi gửi.</p> : <>
-        <p role="status" aria-live="polite">{message || (available === undefined ? 'Đang kiểm tra dịch vụ tra cứu…' : 'Chọn ngân hàng và nhập số tài khoản để tự tra tên chủ tài khoản.')}</p>
+        {(message || available === undefined) && <p role="status" aria-live="polite">{message || 'Đang kiểm tra dịch vụ tra cứu…'}</p>}
         {message && !verified && <button type="button" disabled={disabled} onClick={() => { setMessage('');setRetry(value => value + 1); }}>Tra cứu lại</button>}
       </>}
     </div>
