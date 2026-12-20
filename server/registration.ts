@@ -3,7 +3,6 @@ import type { PoolClient } from 'pg';
 import { db } from './db';
 import { hashPassword } from './auth';
 import { ApiError, text } from './http';
-import { assertLoginName } from './login-name';
 import { assertAccountPhone, lockContactPhone } from './customer-contact';
 
 const MINUTES = 5;
@@ -52,10 +51,10 @@ export async function requestRegistration(body: Record<string, unknown>, ip: str
   const resend = body.action === 'resend';
   const previous = resend ? (await db.query('SELECT * FROM public.dang_ky_otp WHERE id=$1', [challengeId(body.challengeId)])).rows[0] : null;
   if (resend && !previous) throw new ApiError('Phiên đăng ký đã kết thúc. Vui lòng nhập lại thông tin.', 410);
-  const username = previous?.username ?? text(body.username, 50), name = previous?.name ?? text(body.name);
+  const name = previous?.name ?? text(body.name);
   const phone = previous?.phone ?? text(body.phone, 10), email = previous?.email ?? text(body.email).toLowerCase();
+  const username = phone;
   if (!/^0[0-9]{9}$/.test(phone) || !/^\S+@\S+\.\S+$/.test(email)) throw new ApiError('Số điện thoại hoặc email không hợp lệ.');
-  assertLoginName(username, phone);
   if (!resend && body.password !== body.confirmation) throw new ApiError('Mật khẩu nhập lại chưa khớp.');
   const passwordHash = previous?.password_hash ?? await hashPassword(body.password as string);
   await limitSend(email, ip);
@@ -94,8 +93,8 @@ export async function confirmRegistration(body: Record<string, unknown>) {
     }
     const accountId = 'TK-' + randomUUID();
     await lockContactPhone(c, pending.phone);
-    await available(c, pending.username, pending.email, pending.phone, pending.name, accountId);
-    await c.query("INSERT INTO public.tai_khoan(ma_tai_khoan,ho_ten,so_dien_thoai,vai_tro,ten_dang_nhap,email,mat_khau_hash) VALUES($1,$2,$3,'Khách hàng',$4,$5,$6)", [accountId, pending.name, pending.phone, pending.username, pending.email, pending.password_hash]);
+    await available(c, pending.phone, pending.email, pending.phone, pending.name, accountId);
+    await c.query("INSERT INTO public.tai_khoan(ma_tai_khoan,ho_ten,so_dien_thoai,vai_tro,ten_dang_nhap,email,mat_khau_hash) VALUES($1,$2,$3,'Khách hàng',$4,$5,$6)", [accountId, pending.name, pending.phone, pending.phone, pending.email, pending.password_hash]);
     await c.query('DELETE FROM public.dang_ky_otp WHERE id=$1', [id]);
     await c.query('COMMIT');
     return accountId;

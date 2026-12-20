@@ -56,6 +56,6 @@ Chạy schema/setup database online bằng npm run db:setup sau khi đã đặt 
 
 ## Đăng ký bằng OTP email
 
-Khách nhập đầy đủ thông tin đăng ký, nhận OTP qua Brevo, rồi nhập 6 chữ số để xác nhận. Chỉ sau khi xác nhận đúng, hệ thống mới tạo tài khoản khách hàng và đăng nhập. OTP dùng một lần, có hiệu lực 5 phút, tối đa 5 lần nhập sai; gửi lại sau 60 giây (tối đa 3 lần gửi/email trong 15 phút). Mã mới thay thế mã cũ. Thông tin chờ xác nhận được lưu ở bảng `dang_ky_otp`, tách khỏi tài khoản; mật khẩu và OTP không lưu dạng rõ.
+Khách nhập họ tên, số điện thoại, email và mật khẩu, nhận OTP qua Brevo, rồi nhập 6 chữ số để xác nhận. Số điện thoại tự động được dùng làm tên đăng nhập; không cần nhập tên đăng nhập riêng. Chỉ sau khi xác nhận đúng, hệ thống mới tạo tài khoản khách hàng và đăng nhập. OTP dùng một lần, có hiệu lực 5 phút, tối đa 5 lần nhập sai; gửi lại sau 60 giây (tối đa 3 lần gửi/email trong 15 phút). Mã mới thay thế mã cũ. Thông tin chờ xác nhận được lưu ở bảng `dang_ky_otp`, tách khỏi tài khoản; mật khẩu và OTP không lưu dạng rõ.
 
 Cấu hình `BREVO_API_KEY`, `BREVO_SENDER_EMAIL` (người gửi đã xác minh) và tùy chọn `BREVO_SENDER_NAME`. Chạy `npm run db:migrate` trước khi thử trên localhost; Render tự chạy migration qua `npm start`. Nếu chưa cấu hình/gửi email thất bại, hệ thống không tạo tài khoản. Kiểm thử độc lập bằng `npm run test:registration-otp` (database tạm trên PostgreSQL local, không gửi email thật).

@@ -18,7 +18,7 @@ const capture = path.join(temp, 'mail.jsonl'), preload = path.join(temp, 'mail.c
 const base = 'http://localhost:' + (process.env.OTP_TEST_PORT ?? '3108');
 let server, db, created = false, logs = '';
 let counter = 0;
-const input = () => { const n = ++counter; return { username: 'otp-user-' + n, name: 'Khách thử OTP', phone: '090000' + String(n).padStart(4,'0'), email: 'otp-' + n + '@example.test', password: 'Registration123!', confirmation: 'Registration123!' }; };
+const input = () => { const n = ++counter; return { name: 'Khách thử OTP', phone: '090000' + String(n).padStart(4,'0'), email: 'otp-' + n + '@example.test', password: 'Registration123!', confirmation: 'Registration123!' }; };
 async function api(body, status = 200, headers = {}) {
   const response = await fetch(base + '/api/auth/register', { method: 'POST', headers: { 'Content-Type':'application/json', 'x-forwarded-for':'otp-local-test', ...headers }, body:JSON.stringify(body) });
   const data = await response.json();
@@ -58,7 +58,7 @@ try {
   const first=await start(a), firstCode=await code(a.email);
   assert.match(firstCode,/^\d{6}$/);assert.ok(!JSON.stringify(first).includes(firstCode));
   assert.equal((await db.query('SELECT count(*)::int n FROM public.tai_khoan')).rows[0].n,0,'Sending OTP must not create an account.');
-  await api({username:a.username,password:a.password,action:'confirm'},400);
+  await api({phone:a.phone,password:a.password,action:'confirm'},400);
   const stored=(await db.query('SELECT * FROM public.dang_ky_otp WHERE id=$1',[first.challengeId])).rows[0];
   assert.notEqual(stored.password_hash,a.password);assert.notEqual(stored.code_hash,firstCode);
   assert.ok(Date.parse(first.expiresAt)>Date.now()+290000);
@@ -66,13 +66,14 @@ try {
   const both=await Promise.all([confirm(first,firstCode,null,{role:'Quản trị viên',email:'forged@example.test'}),confirm(first,firstCode,null)]);
   assert.deepEqual(both.map(r=>r.status).sort(),[201,410]);assert.ok(both.find(r=>r.status===201).cookie?.includes('funtrip_session='));
   const account=(await db.query('SELECT * FROM public.tai_khoan')).rows[0];
-  assert.equal(account.email,a.email);assert.equal(account.vai_tro,'Khách hàng');
-  const login=await fetch(base+'/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:a.username,password:a.password})});assert.equal(login.status,200);
+  assert.equal(account.email,a.email);assert.equal(account.vai_tro,'Khách hàng');assert.equal(account.ten_dang_nhap,a.phone);
+  const login=await fetch(base+'/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:a.phone,password:a.password})});assert.equal(login.status,200);
   await start({...input(),email:a.email}).then(()=>assert.fail('Duplicate accepted'),error=>assert.match(error.message,/409/));
-  const b=input(), old=await start(b), oldCode=await code(b.email);
+  const b=input(), old=await start({...b,username:'ignored-custom-name'}), oldCode=await code(b.email);
   await api({action:'resend',challengeId:old.challengeId},429);await resetLimits();await coolDown();
   const replacement=await start({action:'resend',challengeId:old.challengeId});
   await confirm(old,oldCode,410);await confirm(replacement,await code(b.email));
+  assert.equal((await db.query('SELECT ten_dang_nhap FROM public.tai_khoan WHERE email=$1',[b.email])).rows[0].ten_dang_nhap,b.phone,'The server ignores a custom username and uses the verified registration phone.');
   const c=input(), expired=await start(c);await db.query("UPDATE public.dang_ky_otp SET expires_at=now()-interval '1 minute' WHERE id=$1",[expired.challengeId]);await confirm(expired,await code(c.email),410);
   const d=input(), locked=await start(d), right=await code(d.email), wrong=right==='000000'?'111111':'000000';
   for(let i=0;i<5;i++)await confirm(locked,wrong,400);await confirm(locked,right,429);
