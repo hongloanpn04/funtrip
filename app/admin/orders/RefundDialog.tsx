@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Modal } from '../_components/ui';
 import { money, dateTime, type Ticket } from '../_lib/data';
 import { useAdmin } from '../_lib/store';
-import { refundBanks } from '@/lib/refund-banks';
+import BankSelect from '@/app/_components/BankSelect';
 import { CHANGE_LOCK_HOURS } from '@/lib/ticket-change-policy';
 import type { Refund, RefundEligibility } from '@/lib/refunds';
 
@@ -130,7 +130,7 @@ export default function RefundDialog({ ticket, onClose }: RefundDialogProps) {
         <p>Chỉ tạo yêu cầu hoàn tiền vé khi còn ít nhất {CHANGE_LOCK_HOURS} tiếng trước giờ khởi hành. Hoàn toàn bộ số tiền thực trả, không thu phí.</p>
         <p>Nhập tài khoản nhận hoàn do khách cung cấp. Tạo QR chưa chuyển tiền và chưa hủy vé.</p>
         <div className="ft-form-grid">
-          <label className="ft-form-field"><span>Ngân hàng nhận</span><select name="bankBin" defaultValue="" required disabled={busy}><option value="">Chọn ngân hàng của khách</option>{refundBanks.map(bank => <option key={bank.bin} value={bank.bin}>{bank.name}</option>)}</select></label>
+          <BankSelect className="ft-form-field" disabled={busy}/>
           <label className="ft-form-field"><span>Số tài khoản nhận</span><input name="accountNumber" autoComplete="off" maxLength={19} pattern="[A-Za-z0-9]{1,19}" required disabled={busy}/></label>
           <label className="ft-form-field"><span>Tên chủ tài khoản nhận</span><input name="accountName" autoComplete="off" maxLength={80} required disabled={busy}/></label>
           <label className="ft-form-field"><span>Lý do hoàn tiền</span><input name="reason" maxLength={1000} required disabled={busy}/></label>

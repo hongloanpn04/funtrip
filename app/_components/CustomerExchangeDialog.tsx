@@ -3,7 +3,7 @@ import {useCallback,useEffect,useRef,useState,type FormEvent,type SyntheticEvent
 import {journeyTime,vietnamDateAt} from '@/lib/round-trip';
 import {todayInVietnam} from '@/lib/dates';
 import {filterExchangeTrips,exchangeRouteKey} from '@/lib/exchange-search';
-import {refundBanks} from '@/lib/refund-banks';
+import BankSelect from './BankSelect';
 import {CHANGE_LOCK_HOURS,type ExchangeSettlement} from '@/lib/ticket-change-policy';
 import AvailableDatePicker from './AvailableDatePicker';
 import {ExchangeBreakdown,vnd} from './TicketChangeBreakdown';
@@ -312,7 +312,7 @@ export default function CustomerExchangeDialog({ticketId,onClose,onSaved}:Custom
         {currentQuote&&<ExchangeBreakdown settlement={currentQuote.settlement} hoursLeft={currentQuote.hoursLeft}/>}
         {currentQuote?.settlement.kind==='refund'&&<>
           <p className={changeStyles.note}>Nhập tài khoản nhận hoàn {vnd(-currentQuote.settlement.difference)}:</p>
-          <label>Ngân hàng nhận<select name="bankBin" required defaultValue=""><option value="">Chọn ngân hàng</option>{refundBanks.map(bank=><option key={bank.bin} value={bank.bin}>{bank.name}</option>)}</select></label>
+          <BankSelect/>
           <label>Số tài khoản nhận<input name="accountNumber" autoComplete="off" maxLength={19} pattern="[A-Za-z0-9]{1,19}" required/></label>
           <label>Tên chủ tài khoản nhận<input name="accountName" maxLength={80} required autoComplete="off"/></label>
         </>}
