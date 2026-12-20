@@ -24,6 +24,7 @@ export interface Ticket {
   // Thông tin thêm (có thể không có)
   checked?: string;                 // thời điểm lên xe
   refunded?: boolean;
+  guest?: boolean;                  // vé do quản trị viên xuất, không thuộc tài khoản khách nào
   note?: string;
   refundStatus?: string | null;
   latePaymentReceived?: boolean;    // đã nhận tiền thanh toán trễ

@@ -25,19 +25,22 @@ export default function CustomerContactFields({ nameLabel = 'Họ tên hành kh�
   const [linked, setLinked] = useState<LinkedContact>();
   const phoneInput = useRef<HTMLInputElement>(null);
 
+  // Chỉ vé do quản trị viên xuất và chưa hủy mới gắn số điện thoại với họ tên (giống quy tắc trên server).
+  const guestTickets = tickets.filter(item => item.guest && item.status !== 'Đã hủy');
+
   // Số điện thoại hiển thị: lấy theo tài khoản/vé đã gắn (nếu có), không thì dùng số đang gõ.
   let linkedPhone: string | undefined = undefined;
   if (linked?.account) {
     linkedPhone = accounts.find(item => item.id === linked.account)?.phone;
   } else if (linked?.ticket) {
-    linkedPhone = tickets.find(item => item.id === linked.ticket)?.phone;
+    linkedPhone = guestTickets.find(item => item.id === linked.ticket)?.phone;
   }
   const phone = linkedPhone ?? inputPhone;
 
   // Chỉ tra cứu khi số điện thoại đủ 10 số, bắt đầu bằng 0.
   let contact: ContactInfo = {};
   if (/^0\d{9}$/.test(phone)) {
-    contact = contactForPhone(phone, accounts, tickets);
+    contact = contactForPhone(phone, accounts, guestTickets);
   }
 
   // Báo lỗi ngay trên ô số điện thoại để trình duyệt chặn gửi form.
@@ -48,7 +51,7 @@ export default function CustomerContactFields({ nameLabel = 'Họ tên hành kh�
     const value = event.target.value;
     setInputPhone(value);
     const account = accounts.find(item => item.phone === value);
-    const ticket = tickets.find(item => item.phone === value);
+    const ticket = guestTickets.find(item => item.phone === value);
     if (account) {
       setLinked({ account: account.id });
     } else if (ticket) {

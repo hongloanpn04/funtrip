@@ -26,6 +26,7 @@
     "test:contact-phone": "node scripts/test-contact-phone.mjs",
     "test:account-management": "node scripts/test-account-management.mjs",
     "test:booking-warning": "node scripts/test-booking-warning.mjs",
+    "test:booking-rules": "node scripts/test-booking-rules.mjs",
     "test:route-delete": "node scripts/test-route-delete.mjs",
     "test:refunds": "node scripts/test-refunds.mjs",
     "test:change-policy": "node scripts/test-change-policy.mjs",

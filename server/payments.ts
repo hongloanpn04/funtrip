@@ -3,6 +3,7 @@ import { db } from './db';
 import { expireUnpaidTickets } from './payment-expiry';
 import { ApiError } from './http';
 import { boardingPasses } from '@/lib/boarding-pass';
+import { CANCELED_RECEIPT_NOTE,DEPARTED_RECEIPT_NOTE } from './late-payment';
 import { queueTicketEmail,ticketEmailStatus } from './ticket-email';
 
 export function paymentConfig() {
@@ -113,12 +114,14 @@ export async function receivePayment(body:Record<string,unknown>) {
  const payment=locked.find(p=>String(p.id)===String(candidate.id))!;
  const total=locked.reduce((sum,p)=>sum+Number(p.so_tien),0);
  const ticketTotal=tickets.reduce((sum,t)=>sum+Number(t.gia_ve),0);
+ const closed=(await client.query("SELECT 1 FROM public.chuyen_xe WHERE ma_chuyen=ANY($1::text[]) AND (gio_xuat_ben<=clock_timestamp() OR trang_thai<>'Đã lên lịch') LIMIT 1",[tickets.map(t=>t.ma_chuyen)])).rowCount;
  let result='Đã thanh toán',note='Đúng mã thanh toán, tài khoản nhận và số tiền.';
  if(amount!==total||amount!==ticketTotal||tickets.length!==locked.length){result='Cần đối soát';note='Số tiền nhận không khớp tổng tiền các vé.';}
- else if(tickets.some(t=>t.trang_thai==='Đã hủy')){result='Cần đối soát';note='Tiền về sau khi có vé đã bị hủy.';}
+ else if(tickets.some(t=>t.trang_thai==='Đã hủy')){result='Cần đối soát';note=CANCELED_RECEIPT_NOTE;}
  else if(locked.some(p=>p.trang_thai==='Đã thanh toán')){result='Cần đối soát';note='Có thêm giao dịch chuyển tiền cho vé đã thanh toán.';}
  else if(locked.some(p=>Date.now()>=new Date(p.tao_luc).getTime()+10*60*1000)){result='Cần đối soát';note='Giao dịch nhận sau thời hạn thanh toán 10 phút.';}
  else if(tickets.some(t=>t.trang_thai!=='Chờ thanh toán')){result='Cần đối soát';note='Trạng thái một hoặc nhiều vé đã thay đổi. Không xác nhận một phần giao dịch.';}
+ else if(closed){result='Cần đối soát';note=DEPARTED_RECEIPT_NOTE;}
  const inserted=await client.query('INSERT INTO public.giao_dich_thanh_toan(sepay_id,thanh_toan_id,ma_tham_chieu,ngan_hang,so_tai_khoan,so_tien,noi_dung,ket_qua,ghi_chu) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT DO NOTHING RETURNING sepay_id',[eventId,payment.id,String(body.referenceCode??'').trim()||null,bank,account,amount,content.slice(0,2000),result,note]);
  if(!inserted.rowCount){await client.query('COMMIT');return {success:true,duplicate:true};}
  if(result==='Đã thanh toán') {

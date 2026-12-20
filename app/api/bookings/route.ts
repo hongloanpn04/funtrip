@@ -2,7 +2,9 @@ import { randomInt } from 'node:crypto';
 import { requireUser } from '@/server/auth';
 import { db } from '@/server/db';
 import { ApiError, errorResponse, text } from '@/server/http';
-import { eligibleBookingVouchers, mutateTicket, quote } from '@/server/tickets';
+import type { PoolClient } from 'pg';
+import { ONLINE_SALES_CLOSE_MINUTES } from '@/lib/booking-cutoff';
+import { createCustomerTickets, eligibleBookingVouchers, quoteSeats, type SeatSelection } from '@/server/tickets';
 import { paymentConfig } from '@/server/payments';
 import { expireUnpaidTickets } from '@/server/payment-expiry';
 import { sameDayBookings } from '@/server/booking-warning';
@@ -16,6 +18,25 @@ function bookingContact(value: unknown) {
   if (!/^0[0-9]{9}$/.test(phone)) throw new ApiError('Số điện thoại phải gồm 10 chữ số và bắt đầu bằng 0.');
   if (!/^\S+@\S+\.\S+$/.test(email)) throw new ApiError('Vui lòng nhập email liên hệ hợp lệ để nhận vé điện tử.');
   return { name, phone, email };
+}
+
+// Checks that the trips and seats can still be booked, then prices them. Reads only.
+async function priceSelection(c: PoolClient, trip: string, returnTrip: string, selections: SeatSelection[], voucher: string) {
+  if (returnTrip) await validateRoundTrip(c, trip, returnTrip);
+  for (const id of returnTrip ? [trip, returnTrip] : [trip]) {
+    const seats = selections.filter(item => item.trip === id).map(item => item.seat);
+    const journey = (await c.query(`SELECT p.so_cho AS capacity,ARRAY(SELECT v.ma_ghe::text FROM public.ve v WHERE v.ma_chuyen=c.ma_chuyen AND v.trang_thai NOT IN ('Đã hủy','Đã đổi')) AS occupied
+      FROM public.chuyen_xe c JOIN public.phuong_tien p ON p.ma_xe=c.ma_xe WHERE c.ma_chuyen=$1`, [id])).rows[0];
+    if (!journey) throw new ApiError('Chuyến không tồn tại.');
+    if (seats.length > journey.capacity - journey.occupied.length) throw new ApiError('Số vé vượt quá số ghế còn trống của chuyến. Vui lòng chọn lại.', 409);
+    if (seats.some(seat => journey.occupied.includes(seat))) throw new ApiError('Ghế vừa được đặt. Vui lòng chọn lại.', 409);
+  }
+  const prices = await quoteSeats(c, selections, voucher, ONLINE_SALES_CLOSE_MINUTES);
+  const total = prices.reduce((sum, q) => sum + q.total, 0);
+  if (prices.some(q => !Number.isSafeInteger(q.total) || q.total < 0) || !Number.isSafeInteger(total)) throw new ApiError('Số tiền vé không hợp lệ.');
+  const vouchers = await eligibleBookingVouchers(c, prices);
+  if (voucher && !vouchers.some(option => option.code.toUpperCase() === voucher.toUpperCase())) throw new ApiError('Mã giảm giá không còn phù hợp với các vé đã chọn. Vui lòng chọn mã khác.', 409);
+  return { prices, total, vouchers };
 }
 
 export async function POST(request: Request) {
@@ -37,34 +58,23 @@ export async function POST(request: Request) {
     // Passenger contact typed on the booking form; it may differ from the signed-in account (booking for someone else).
     // Without one (older clients) the account's own details are used, as before.
     const contact = body.action === 'book' && body.contact !== undefined ? bookingContact(body.contact) : null;
+    if (body.action === 'quote') {
+      // Only shows a price: no table lock, so browsing customers never block bookings or payments.
+      const c = await db.connect();
+      try {
+        const { prices, total, vouchers } = await priceSelection(c, trip, returnTrip, selections, voucher);
+        return Response.json({ total, base: prices.reduce((s,q)=>s+q.base,0), fee: prices.reduce((s,q)=>s+q.fee,0), feeLabel: [...new Set(prices.flatMap(q=>q.fee>0&&q.feeLabel?[q.feeLabel]:[]))].join(' / ')||null, discount: prices.reduce((s,q)=>s+q.discount,0), vouchers });
+      } finally { c.release(); }
+    }
+    if (body.action !== 'book') throw new ApiError('Thao tác không hợp lệ.');
     await expireUnpaidTickets();
     const c = await db.connect();
     try {
       await c.query('BEGIN');
       await c.query('LOCK TABLE public.tuyen_duong,public.tai_xe,public.phuong_tien,public.chuyen_xe,public.ve,public.ma_giam_gia IN SHARE ROW EXCLUSIVE MODE');
-      if(returnTrip)await validateRoundTrip(c,trip,returnTrip);
-      for(const journey of [{id:trip,seats},...(returnTrip?[{id:returnTrip,seats:returnSeats}]:[])]){
-        const capacity=(await c.query(`SELECT p.so_cho-(SELECT count(*) FROM public.ve v WHERE v.ma_chuyen=c.ma_chuyen AND v.trang_thai NOT IN ('Đã hủy','Đã đổi')) AS available FROM public.chuyen_xe c JOIN public.phuong_tien p ON p.ma_xe=c.ma_xe WHERE c.ma_chuyen=$1`,[journey.id])).rows[0];
-        if(!capacity)throw new ApiError('Chuyến không tồn tại.');
-        if(journey.seats.length>Number(capacity.available))throw new ApiError('Số vé vượt quá số ghế còn trống của chuyến. Vui lòng chọn lại.',409);
-      }
-      for(const selection of selections){
-        const occupied=await c.query("SELECT 1 FROM public.ve WHERE ma_chuyen=$1 AND ma_ghe=$2 AND trang_thai NOT IN ('Đã hủy','Đã đổi')",[selection.trip,selection.seat]);
-        if(occupied.rowCount)throw new ApiError('Ghế vừa được đặt. Vui lòng chọn lại.',409);
-      }
-      const prices = [];
-      for (const selection of selections) prices.push(await quote(c, selection.trip, selection.seat, voucher));
-      const total = prices.reduce((sum, q) => sum + q.total, 0);
-      if(prices.some(q=>!Number.isSafeInteger(q.total)||q.total<0)||!Number.isSafeInteger(total))throw new ApiError('Số tiền vé không hợp lệ.');
-      const vouchers = await eligibleBookingVouchers(c, prices);
-      if (voucher && !vouchers.some(option => option.code.toUpperCase()===voucher.toUpperCase())) throw new ApiError('Mã giảm giá không còn phù hợp với các vé đã chọn. Vui lòng chọn mã khác.', 409);
-      if (body.action === 'quote') {
-        await c.query('ROLLBACK');
-        return Response.json({ total, base: prices.reduce((s,q)=>s+q.base,0), fee: prices.reduce((s,q)=>s+q.fee,0), feeLabel: [...new Set(prices.flatMap(q=>q.fee>0&&q.feeLabel?[q.feeLabel]:[]))].join(' / ')||null, discount: prices.reduce((s,q)=>s+q.discount,0), vouchers });
-      }
-      if (body.action !== 'book') throw new ApiError('Thao tác không hợp lệ.');
+      const { prices, total } = await priceSelection(c, trip, returnTrip, selections, voucher);
       if (Number(body.expectedTotal) !== total) throw new ApiError('Giá vé đã thay đổi. Vui lòng kiểm tra lại.', 409);
-      const account=(await c.query('SELECT email FROM public.tai_khoan WHERE ma_tai_khoan=$1 AND NOT da_khoa',[user.id])).rows[0];
+      const account=(await c.query('SELECT ho_ten AS name,so_dien_thoai AS phone,email FROM public.tai_khoan WHERE ma_tai_khoan=$1 AND NOT da_khoa',[user.id])).rows[0];
       if(!account)throw new ApiError('Tài khoản không còn hoạt động. Vui lòng đăng nhập lại.',401);
       const email = contact?.email ?? String(account.email ?? '').trim();
       if(!/^\S+@\S+\.\S+$/.test(email)) throw new ApiError('Vui lòng cập nhật email trong Thông tin cá nhân trước khi đặt vé.');
@@ -77,15 +87,13 @@ export async function POST(request: Request) {
       const freeBooking=total===0;
       const config = freeBooking?{bank:'MIENPHI',account:'0',name:'Funtrip'}:paymentConfig();
       const groupReference = 'FT'+String(randomInt(100000000000,1000000000000));
-      const tickets = [];
-      for (let i=0; i<selections.length; i++) {
-        const ticket = await mutateTicket(user, { action: 'create', voucher, expectedTotal: prices[i].total, ticket: selections[i], ...(contact ? { contact } : {}) }, true, c);
-        await c.query('UPDATE public.ve SET ghi_chu=$2 WHERE ma_ve=$1',[ticket.id,'Email liên hệ: '+email.slice(0,200)]);
-        if (!Number.isSafeInteger(Number(ticket.price))||Number(ticket.price)<0) throw new ApiError('Số tiền vé không hợp lệ.');
-        const passId=returnTrip?(i<seats.length?ticket.id:tickets[i-seats.length].id):null;
-        await c.query('INSERT INTO public.thanh_toan(ma_ve,ma_thanh_toan,so_tien,ngan_hang,so_tai_khoan,ten_chu_tai_khoan,ma_nhom,ma_ve_luot_di) VALUES($1,$2,$3,$4,$5,$6,$7,$8)', [ticket.id,i===0?groupReference:'FT'+String(randomInt(100000000000,1000000000000)),ticket.price,config.bank,config.account,config.name,selections.length>1?groupReference:null,passId]);
-        tickets.push(ticket);
-      }
+      const tickets = await createCustomerTickets(c, user.id, { name: contact?.name ?? account.name, phone: contact?.phone ?? account.phone, email }, selections, prices);
+      // One payment row per seat; the first one carries the shared bank reference of the whole checkout.
+      const references = tickets.map((_, i) => i === 0 ? groupReference : 'FT'+String(randomInt(100000000000,1000000000000)));
+      const passIds = tickets.map((ticket, i) => !returnTrip ? null : i < seats.length ? ticket.id : tickets[i-seats.length].id);
+      await c.query(`INSERT INTO public.thanh_toan(ma_ve,ma_thanh_toan,so_tien,ngan_hang,so_tai_khoan,ten_chu_tai_khoan,ma_nhom,ma_ve_luot_di)
+        SELECT r.id,r.reference,r.amount,$5,$6,$7,$8,r.pass FROM unnest($1::text[],$2::text[],$3::bigint[],$4::text[]) WITH ORDINALITY AS r(id,reference,amount,pass,position) ORDER BY r.position`,
+        [tickets.map(ticket => ticket.id), references, prices.map(q => q.total), passIds, config.bank, config.account, config.name, selections.length>1?groupReference:null]);
       if(freeBooking){
         const ids=tickets.map(ticket=>ticket.id);
         await c.query("UPDATE public.ve SET trang_thai='Đã thanh toán' WHERE ma_ve=ANY($1::text[])",[ids]);
