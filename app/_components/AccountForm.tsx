@@ -26,6 +26,7 @@ export default function AccountForm({mode}:{mode:AccountMode}) {
   const [message,setMessage]=useState('');
   const [busy,setBusy]=useState(false);
   const pending=useRef(false); // đang gửi, chặn bấm 2 lần
+  const formRef=useRef<HTMLFormElement>(null);
   const [registration,setRegistration]=useState<{challengeId:string;email:string;expiresAt:string}|null>(null);
 
   async function resend(){
@@ -62,6 +63,7 @@ export default function AccountForm({mode}:{mode:AccountMode}) {
       }else if(mode==='reset'){
         setMessage(result.message);
       }else{
+        window.sessionStorage.removeItem('funtrip:recovery-login');
         // Về trang được yêu cầu (?next=), không có thì quản trị viên vào /admin, khách hàng về trang chủ.
         let target=safeNextPath(new URLSearchParams(window.location.search).get('next'));
         if(!target){
@@ -109,7 +111,7 @@ export default function AccountForm({mode}:{mode:AccountMode}) {
 
   return <main className="account-screen"><section className="account-card"><Link className="account-brand" href="/" aria-label="Funtrip — Trang chủ"><BrandLogo/></Link><h1>{titles[mode]}</h1>
  {mode==='reset'&&<p>Gửi yêu cầu để quản trị viên hỗ trợ đặt lại mật khẩu.</p>}
- <form method="post" onSubmit={submit}>
+ <form ref={formRef} method="post" onSubmit={submit}>
  <fieldset disabled={busy||!!registration} hidden={!!registration} style={{border:0,padding:0,margin:0,minWidth:0,display:registration?'none':'grid',gap:16}}>
  {mode==='login'&&<label>Số điện thoại hoặc email<input name="username" type="text" autoComplete="username" maxLength={200} placeholder="Nhập số điện thoại hoặc email" required/></label>}
  {mode==='register'&&<><label>Họ và tên<input name="name" autoComplete="name" required/></label><label>Số điện thoại<input name="phone" type="tel" pattern="0[0-9]{9}" autoComplete="tel" required/></label></>}
@@ -127,5 +129,5 @@ export default function AccountForm({mode}:{mode:AccountMode}) {
  <button type="button" disabled={busy} onClick={resend}>Gửi mã mới</button>
  <button type="button" disabled={busy} onClick={()=>{setRegistration(null);setMessage('');}}>Chỉnh sửa thông tin đăng ký</button>
  </>}
- </form><nav aria-label="Tài khoản">{mode==='login'?<><Link href="/forgot-password">Quên mật khẩu?</Link><Link href="/register">Đăng ký</Link></>:<Link href="/login">Quay lại đăng nhập</Link>}</nav></section></main>;
+ </form><nav aria-label="Tài khoản">{mode==='login'?<><Link href="/forgot-password" onClick={()=>{const login=String(new FormData(formRef.current!).get('username')??'').trim();if(login)window.sessionStorage.setItem('funtrip:recovery-login',login);else window.sessionStorage.removeItem('funtrip:recovery-login');}}>Quên mật khẩu?</Link><Link href="/register">Đăng ký</Link></>:<Link href="/login">Quay lại đăng nhập</Link>}</nav></section></main>;
 }

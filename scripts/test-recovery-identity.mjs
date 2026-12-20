@@ -47,26 +47,31 @@ try {
     const data=await response.json();assert.equal(response.status,status,JSON.stringify(data));return data;
   }
   const latestCode=()=>mail.at(-1).textContent.match(/\b\d{8}\b/)[0];
-  const confirm=(a,resetToken)=>({...a,action:'confirm',resetToken,password:newPassword,confirmation:newPassword});
+  const confirm=(a,resetToken)=>({email:a.email,action:'confirm',resetToken,password:newPassword,confirmation:newPassword});
   for(const [index,a] of accounts.entries()){
     const other=accounts[1-index],before=mail.length;
-    await call({action:'send',email:a.email},400);
-    await call({...a,action:'send',phone:'123'},400);
-    await call({...a,action:'send',email:other.email},404);
+    await call({action:'send'},400);
+    await call({action:'send',email:'invalid-email'},400);
     await call({...a,action:'send',email:'unknown@example.test'},404);
-    assert.equal(mail.length,before,'Invalid pairs never send email.');
+    const mismatch=await call({action:'send',email:a.email,loginIdentifier:other.phone},404);
+    assert.equal(mismatch.message,other.role==='Quản trị viên'?'Vui lòng nhập email đã được lưu trong thông tin tài khoản quản trị viên.':'Vui lòng nhập email đã dùng khi đăng ký tài khoản.');
+    await call({action:'send',email:a.email,loginIdentifier:other.email},404);
+    assert.equal(mail.length,before,'Invalid or unknown emails never receive a code.');
     assert.equal((await db.query("SELECT count(*)::int n FROM public.phien_dang_nhap WHERE token_hash LIKE 'reset:%'")).rows[0].n,0);
-    const sent=await call({...a,action:'send',email:a.email.toUpperCase()});
+    const sent=await call({action:'send',email:a.email.toUpperCase(),loginIdentifier:index===0?a.phone:a.email.toUpperCase()});
     const code=latestCode();assert.match(code,/^\d{8}$/);assert.equal(mail.at(-1).to[0].email,a.email);assert.ok(!JSON.stringify(sent).includes(code));
     const ttl=Date.parse(sent.expiresAt)-Date.now();assert.ok(ttl>110000&&ttl<=120000);
-    await call({...a,phone:other.phone,action:'verify',code},400);
-    const verified=await call({...a,action:'verify',code});
-    await call({...confirm(a,verified.resetToken),phone:other.phone},410);
+    await call({email:other.email,action:'verify',code},400);
+    await call({email:a.email,loginIdentifier:other.phone,action:'verify',code},400);
+    const verified=await call({email:a.email,loginIdentifier:a.phone,action:'verify',code});
+    await call({...confirm(a,verified.resetToken),loginIdentifier:other.phone},410);
     await call({...confirm(a,verified.resetToken),email:other.email},410);
     assert.equal((await db.query('SELECT mat_khau_hash FROM public.tai_khoan WHERE ma_tai_khoan=$1',[a.id])).rows[0].mat_khau_hash,hash);
     const sessionHash=createHash('sha256').update(randomBytes(32)).digest('hex');
     await db.query("INSERT INTO public.phien_dang_nhap VALUES($1,$2,now()+interval '10 minutes')",[sessionHash,a.id]);
-    await call(confirm(a,verified.resetToken));
+    const peerHash=(await db.query('SELECT mat_khau_hash FROM public.tai_khoan WHERE ma_tai_khoan=$1',[other.id])).rows[0].mat_khau_hash;
+    await call({...confirm(a,verified.resetToken),id:other.id,phone:other.phone});
+    assert.equal((await db.query('SELECT mat_khau_hash FROM public.tai_khoan WHERE ma_tai_khoan=$1',[other.id])).rows[0].mat_khau_hash,peerHash,'Email owns the reset; an injected target ID/phone cannot change a different account.');
     await call(confirm(a,verified.resetToken),410);
     assert.equal((await db.query('SELECT count(*)::int n FROM public.phien_dang_nhap WHERE ma_tai_khoan=$1',[a.id])).rows[0].n,0);
     await call({username:a.phone,password:originalPassword},401,'login');
@@ -89,10 +94,11 @@ try {
   const before=mail.length;await call({...a,action:'send'},404);assert.equal(mail.length,before);
   await call(confirm(a,proof.resetToken),410);
   await call({phone:b.phone,email:a.email},404,'reset');
-  await call({email:b.email},400,'reset');
-  await call(b,200,'reset');
+  await call({email:b.email,loginIdentifier:a.phone},404,'reset');
+  await call({},400,'reset');
+  await call({email:b.email},200,'reset');
   assert.deepEqual((await db.query('SELECT ma_tai_khoan FROM public.yeu_cau_mat_khau')).rows,[{ma_tai_khoan:b.id}]);
-  console.log('PASS: both roles require matching phone/email at send, verify, confirm and support fallback; no email for mismatches; OTP expiry/resend, proof expiry/replay/contact binding, locked-account rejection, login and session revocation. No real email sent.');
+  console.log('PASS: email-only form for both roles; login identifier checked against recovery email at every step; exact mismatch message; unknown emails rejected; OTP/proof account binding; injected IDs cannot target another account; expiry/resend/replay, contact-change invalidation, locked-account rejection, login and session revocation. No real email sent.');
 }finally{
   globalThis.fetch=originalFetch;
   if(previousKey===undefined)delete process.env.BREVO_API_KEY;else process.env.BREVO_API_KEY=previousKey;

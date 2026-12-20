@@ -6,7 +6,7 @@ import BrandLogo from './BrandLogo';
 import OtpCountdown from './OtpCountdown';
 import styles from './PasswordRecovery.module.css';
 
-// Các bước: nhập số điện thoại và email cùng tài khoản -> OTP -> mật khẩu mới.
+// Các bước: nhập email đã đăng ký -> OTP -> mật khẩu mới.
 type Step = 'email' | 'code' | 'password';
 
 // Việc gửi lên server: send = gửi mã, verify = kiểm tra mã, confirm = lưu mật khẩu mới,
@@ -41,7 +41,7 @@ export default function PasswordRecovery() {
   const [configured, setConfigured] = useState<boolean>(); // server đã cấu hình gửi email chưa (undefined = đang tải)
   const [configurationAttempt, setConfigurationAttempt] = useState(0);
   const [email, setEmail] = useState('');
-  const [phone, setPhone] = useState('');
+  const [loginIdentifier, setLoginIdentifier] = useState('');
   const [step, setStep] = useState<Step>('email');
   const [resetToken, setResetToken] = useState(''); // mã server trả về sau khi xác nhận đúng mã email
   const [codeExpiresAt, setCodeExpiresAt] = useState('');
@@ -57,6 +57,7 @@ export default function PasswordRecovery() {
     fetch('/api/auth/recovery', { cache: 'no-store', signal: controller.signal }).then(async response => {
       if (!response.ok) throw Error('Không thể tải chức năng khôi phục mật khẩu.');
       const data = await response.json();
+      setLoginIdentifier(window.sessionStorage.getItem('funtrip:recovery-login') ?? '');
       setConfigured(data.configured);
     }).catch(e => {
       if (!controller.signal.aborted) setError(e instanceof Error ? e.message : 'Không thể kết nối máy chủ.');
@@ -102,7 +103,7 @@ export default function PasswordRecovery() {
     if (action === 'manual') {
       url = '/api/auth/reset';
     }
-    let body: object = { ...fields, email, phone, action };
+    let body: object = { ...fields, email, action, ...(loginIdentifier ? { loginIdentifier } : {}) };
     if (action === 'confirm') {
       body = { ...body, resetToken };
     }
@@ -125,6 +126,7 @@ export default function PasswordRecovery() {
         setResetToken(result.resetToken);
         setStep('password');
       } else if (action === 'confirm') {
+        window.sessionStorage.removeItem('funtrip:recovery-login');
         setResetToken('');
         router.replace('/login');
         redirected = true;
@@ -169,13 +171,12 @@ export default function PasswordRecovery() {
     <h1>{titles[step]}</h1>
       {step === 'code' && <>
         <p className={styles.description}>Nhập mã gồm 8 chữ số trong email để tiếp tục.</p>
-        <div className={styles.email}><span>{phone}<br/>{email}</span><button type="button" disabled={busy} onClick={changeEmail}>Đổi thông tin</button></div>
+        <div className={styles.email}><span>{email}</span><button type="button" disabled={busy} onClick={changeEmail}>Đổi email</button></div>
       </>}
       <form ref={formRef} key={step} onSubmit={event => void submit(event)}>
         {step === 'email' && <>
-          <p className={styles.description}>Nhập số điện thoại và email đã đăng ký cho cùng một tài khoản.</p>
-          <label>Số điện thoại<input type="tel" autoComplete="tel" inputMode="numeric" pattern="0[0-9]{9}" minLength={10} maxLength={10} title="10 chữ số, bắt đầu bằng 0" required value={phone} disabled={busy} placeholder="Nhập số điện thoại đã đăng ký" onChange={event => { setPhone(event.target.value); setError(''); setMessage(''); }}/></label>
-          <label>Email<input type="email" autoComplete="email" maxLength={200} required value={email} disabled={busy} placeholder="Nhập email của số điện thoại trên" onChange={event => { setEmail(event.target.value); setError(''); setMessage(''); }}/></label>
+          {loginIdentifier && <p className={styles.description}>Tài khoản cần khôi phục: <strong>{loginIdentifier}</strong>. Nhập email đã đăng ký của tài khoản này.</p>}
+          <label>Email<input type="email" autoComplete="email" maxLength={200} required value={email} disabled={busy} placeholder="Nhập email đã đăng ký" onChange={event => { setEmail(event.target.value); setError(''); setMessage(''); }}/></label>
         </>}
         {step === 'code' && <label>Mã xác nhận<input className={styles.code} name="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{8}" minLength={8} maxLength={8} required disabled={busy} placeholder="Nhập mã 8 chữ số" onChange={clearError}/></label>}
         {step === 'code' && codeExpiresAt && <OtpCountdown key={codeExpiresAt} expiresAt={codeExpiresAt}/>}

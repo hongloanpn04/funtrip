@@ -99,7 +99,7 @@ try {
   await resetLimits();const limited=input();let challenge=await start(limited);for(let i=0;i<2;i++){challenge=await start({action:'resend',challengeId:challenge.challengeId});}await api({action:'resend',challengeId:challenge.challengeId},429);
   // Both screens must count down to the server's real OTP expiry, including after resending.
   for(const email of [a.email,a.email]){
-    const response=await fetch(base+'/api/auth/recovery',{method:'POST',headers:{'Content-Type':'application/json','x-forwarded-for':'otp-local-test'},body:JSON.stringify({action:'send',email,phone:a.phone})});
+    const response=await fetch(base+'/api/auth/recovery',{method:'POST',headers:{'Content-Type':'application/json','x-forwarded-for':'otp-local-test'},body:JSON.stringify({action:'send',email})});
     assert.equal(response.status,200);const result=await response.json();
     const remaining=Date.parse(result.expiresAt)-Date.now();assert.ok(remaining>110000&&remaining<=120000);
     if(email===a.email){
@@ -108,11 +108,11 @@ try {
     }
   }
   const beforeUnknown=(await mails()).length;
-  const unknown=await fetch(base+'/api/auth/recovery',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'send',email:'unknown@example.test',phone:a.phone})});
-  assert.equal(unknown.status,404);assert.match((await unknown.json()).message,/Số điện thoại và email không khớp/);
+  const unknown=await fetch(base+'/api/auth/recovery',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'send',email:'unknown@example.test'})});
+  assert.equal(unknown.status,404);assert.match((await unknown.json()).message,/Vui lòng nhập email đã được lưu trong thông tin tài khoản/);
   assert.equal((await mails()).length,beforeUnknown,'Unregistered recovery email must not send mail or continue as success.');
   const recoveryCode=(await mails()).filter(mail=>mail.to[0].email===a.email).at(-1).textContent.match(/\b\d{8}\b/)[0];
-  const wrongEmailVerify=await fetch(base+'/api/auth/recovery',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'verify',email:b.email,phone:b.phone,code:recoveryCode})});
+  const wrongEmailVerify=await fetch(base+'/api/auth/recovery',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'verify',email:b.email,code:recoveryCode})});
   assert.equal(wrongEmailVerify.status,400,'A code sent to one email must not verify another account.');
   console.log('PASS: OTP required before account creation, correct email/password binding, customer-only role, session/login, wrong/expired/reused codes, concurrent confirmation, immediate resend, 2-minute expiry, invalidation/send limits, five-attempt lock, duplicate race and delivery failure. No real email sent.');
 } finally {
