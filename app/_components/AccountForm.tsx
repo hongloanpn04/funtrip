@@ -126,7 +126,7 @@ export default function AccountForm({mode,initialAudience='customer'}:{mode:Acco
  {mode==='reset'&&<p>Gửi yêu cầu để quản trị viên hỗ trợ đặt lại mật khẩu.</p>}
  <form ref={formRef} method="post" onSubmit={submit} id={mode==='login'?'login-panel':undefined} role={mode==='login'?'tabpanel':undefined} aria-labelledby={mode==='login'?'login-tab-'+audience:undefined}>
  <fieldset key={mode==='login'?audience:mode} disabled={busy||!!registration} hidden={!!registration} style={{border:0,padding:0,margin:0,minWidth:0,display:registration?'none':'grid',gap:16}}>
- {mode==='login'&&<label>{adminLogin?'Tên đăng nhập':'Số điện thoại hoặc email'}<input name="username" type="text" autoComplete="username" maxLength={200} placeholder={adminLogin?'Nhập tên đăng nhập được cấp':'Nhập số điện thoại hoặc email'} required/></label>}
+ {mode==='login'&&<label>{adminLogin?'Tên đăng nhập':'Số điện thoại hoặc email'}<input name="username" type="text" autoComplete="username" maxLength={200} placeholder={adminLogin?undefined:'Nhập số điện thoại hoặc email'} required/></label>}
  {mode==='register'&&<><label>Họ và tên<input name="name" autoComplete="name" required/></label><label>Số điện thoại<input name="phone" type="tel" pattern="0[0-9]{9}" autoComplete="tel" required/></label></>}
  {mode!=='login'&&<label>Email<input name="email" type="email" autoComplete="email" required/></label>}
  {passwordField}
