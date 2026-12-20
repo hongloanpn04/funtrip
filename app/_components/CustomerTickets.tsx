@@ -58,13 +58,14 @@ function refundStatusText(status:string){
 
 interface TicketCardProps {
   ticket: CustomerTicket;
+  allTickets: CustomerTicket[];
   returnTicket?: CustomerTicket; // vé lượt về (nếu là vé khứ hồi)
   serverNow: number;
   onChanged: () => void;          // gọi để tải lại danh sách vé
 }
 
 // Thẻ hiển thị một vé (hoặc một cặp vé khứ hồi) cùng các nút thanh toán, đổi, hủy, hoàn tiền.
-function TicketCard({ticket,returnTicket,serverNow,onChanged}:TicketCardProps){
+function TicketCard({ticket,allTickets,returnTicket,serverNow,onChanged}:TicketCardProps){
   const router=useRouter();
   const pending=useRef(false); // đang hủy thanh toán, chặn bấm 2 lần
   const [canceling,setCanceling]=useState(false);
@@ -211,7 +212,14 @@ function TicketCard({ticket,returnTicket,serverNow,onChanged}:TicketCardProps){
   <p className={styles.meta}>{dateTime(ticket.departure)} · {ticket.trip} · Ghế {ticket.seat}</p><p className={styles.booked}>Ngày đặt: {ticket.booked}</p>
   {returnTicket&&<div><strong>Vé khứ hồi</strong><p className={styles.meta}>Lượt đi: {statusLabel(ticket)}</p><p className={styles.meta}>Lượt về: {returnTicket.from} → {returnTicket.to}<br/>{dateTime(returnTicket.departure)} · {returnTicket.trip} · Ghế {returnTicket.seat} · {statusLabel(returnTicket)}</p></div>}
   {ticket.exchangeOrigin&&<p className={styles.booked}>Vé được đổi từ vé {ticket.exchangeOrigin}.</p>}
-  {ticket.exchangedTo&&<p className={styles.booked}>Đã đổi sang vé {ticket.exchangedTo}. Ghế cũ đã được trả.</p>}
+  {legs.filter(item=>item.exchangedTo).map(item=>{
+    const replacement=allTickets.find(candidate=>candidate.id===item.exchangedTo);
+    return <div key={'replacement-'+item.id}>
+      <p className={styles.booked}>{returnTicket?(item.id===ticket.id?'Lượt đi: ':'Lượt về: '):''}Đã đổi sang vé <strong>{item.exchangedTo}</strong>. Ghế cũ đã được trả.</p>
+      {replacement&&<p className={styles.meta}>{replacement.from} → {replacement.to}<br/>{dateTime(replacement.departure)} · {replacement.trip} · Ghế {replacement.seat} · {statusLabel(replacement)}</p>}
+      <div className={styles.actions}><Link className={styles.secondary} href={'/thanh-toan?tickets='+encodeURIComponent(item.exchangedTo!)}>Xem vé mới</Link></div>
+    </div>;
+  })}
   {ticket.refundStatus&&ticket.refundAmount!=null&&<p className={styles.booked}>{refundKindText(ticket.refundKind)}: {money(ticket.refundAmount)}</p>}
   {ticket.refundStatus && <p className={styles.booked}>{refundStatusText(ticket.refundStatus)}</p>}
   {returnTicket?.refundStatus&&<p className={styles.booked}>Hoàn tiền lượt về: {returnTicket.refundStatus==='Chờ chuyển tiền'?'Đang chờ chuyển tiền':returnTicket.refundStatus}</p>}
@@ -325,7 +333,7 @@ export default function CustomerTickets({compact=false}:{compact?:boolean}){
   }else if(!visible.length){
     content=<div className={styles.empty}><p>Bạn chưa có vé nào.</p><Link className={styles.primary} href="/">Tìm chuyến xe</Link></div>;
   }else{
-    content=<div className={styles.list}>{visible.map(ticket=><TicketCard key={ticket.id} ticket={ticket} returnTicket={returnTicketOf(ticket)} serverNow={serverNow} onChanged={refresh}/>)}</div>;
+    content=<div className={styles.list}>{visible.map(ticket=><TicketCard key={ticket.id} ticket={ticket} allTickets={tickets} returnTicket={returnTicketOf(ticket)} serverNow={serverNow} onChanged={refresh}/>)}</div>;
   }
 
   return <section className={compact?styles.compact:styles.section} aria-label={compact?'Vé chờ thanh toán':'Vé của tôi'}>

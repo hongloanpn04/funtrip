@@ -341,6 +341,7 @@ export default function OrdersPage() {
             <dt>Tổng tiền</dt><dd>{money(selected.price)}</dd>
             <dt>Ngày đặt</dt><dd>{bookingDate(selected.booked,selected.bookedAt)}</dd>
             <dt>Thời điểm soát</dt><dd>{selected.checked ? dateTime(selected.checked) : '—'}</dd>
+            {selected.exchangedTo&&<><dt>Đã đổi sang vé</dt><dd>{selected.exchangedTo} {tickets.find(item=>item.id===selected.exchangedTo)&&<button type="button" onClick={()=>openModal('Chi tiết vé',tickets.find(item=>item.id===selected.exchangedTo))}>Xem vé mới</button>}</dd></>}
           </dl></div>}
           {noteField}
         </>;
@@ -395,7 +396,7 @@ export default function OrdersPage() {
     {exchangePaymentId&&<ExchangePaymentDialog exchangeId={exchangePaymentId} onClose={()=>setExchangePaymentId('')} onSaved={handleChangeSaved}/>}
     {cancelPaidTicket&&<PaidCancellationDialog ticket={cancelPaidTicket} onClose={()=>setCancelPaidTicket(undefined)} onSaved={handlePaidCancellationSaved}/>}
     {modal && <Editor title={modal.action} onClose={closeModal}>
-      <form onSubmit={submitModal}>
+      <form key={modal.action+'-'+(modal.ticket?.id??'new')} onSubmit={submitModal}>
         {modalBody}
         {formError && <p className="ft-notice is-error" role="alert">{formError}</p>}
         <div className="ft-modal-actions"><button type="button" className="ft-outline-button" onClick={closeModal}>Đóng</button><button disabled={busy} className="ft-primary-button">{modal.action === 'Chi tiết vé' ? 'Lưu ghi chú' : 'Xác nhận'}</button></div>
@@ -414,6 +415,7 @@ export default function OrdersPage() {
         {/* Mỗi dòng vé viết thẳng trong .map (giữ như bản gốc): React Compiler báo lỗi nếu tách thành hàm riêng, vì openModal có dùng Date.now(). */}
         {rows.map((ticket) => {
           const trip = tripOf(ticket);
+          const replacement = tickets.find(item=>item.id===ticket.exchangedTo);
           const notDeparted=trip?.status==='Đã lên lịch'&&journeyTime(trip.depart)>now;
 
           // Same rules as the API (which re-validates): paid tickets settle fees and price difference.
@@ -460,9 +462,10 @@ export default function OrdersPage() {
             <td className="ft-id">{ticket.id}</td><td>{ticket.name}<small className="ft-secondary">{ticket.phone}</small></td>
             <td>{routeName(operations, trip?.route ?? '—')}<small className="ft-secondary">{ticket.trip}</small></td>
             <td>{bookingDate(ticket.booked,ticket.bookedAt)}</td><td>{trip ? dateTime(trip.depart) : '—'}</td>
-            <td>{ticket.seat}</td><td>{money(ticket.price)}</td><td><Status value={ticketStatusLabel(ticket)} />{ticket.latePaymentReceived&&<small className="ft-secondary">Chuyển tiền sau khi hủy thanh toán{!ticket.refundStatus&&!ticket.refunded?' · Chờ khách gửi thông tin nhận hoàn tiền':''}</small>}{ticket.refundStatus && <small className="ft-secondary">{ticket.refundStatus === 'Chờ chuyển tiền' ? 'Đang chờ hoàn tiền' : ticket.refundStatus}</small>}{ticket.refunded && !ticket.refundStatus && <small className="ft-secondary">Hoàn tiền đã ghi nhận trước đây</small>}</td>
+            <td>{ticket.seat}</td><td>{money(ticket.price)}</td><td><Status value={ticketStatusLabel(ticket)} />{ticket.exchangedTo&&<small className="ft-secondary">Đã đổi sang vé <strong>{ticket.exchangedTo}</strong>{replacement&&<> · {replacement.trip} · Ghế {replacement.seat}</>}</small>}{ticket.latePaymentReceived&&<small className="ft-secondary">Chuyển tiền sau khi hủy thanh toán{!ticket.refundStatus&&!ticket.refunded?' · Chờ khách gửi thông tin nhận hoàn tiền':''}</small>}{ticket.refundStatus && <small className="ft-secondary">{ticket.refundStatus === 'Chờ chuyển tiền' ? 'Đang chờ hoàn tiền' : ticket.refundStatus}</small>}{ticket.refunded && !ticket.refundStatus && <small className="ft-secondary">Hoàn tiền đã ghi nhận trước đây</small>}</td>
             <td><div className="ft-row-actions">
               <button onClick={() => openModal('Chi tiết vé', ticket)}>Chi tiết</button>
+              {replacement&&<button type="button" onClick={()=>openModal('Chi tiết vé',replacement)}>Xem vé mới</button>}
               {paymentButton}
               {ticket.status === 'Chờ thanh toán' && <button onClick={() => openModal('Xác nhận thanh toán', ticket)}>Xác nhận thanh toán</button>}
               {notDeparted&&!ticket.refundStatus && ['Đã thanh toán', 'Chờ thanh toán'].includes(ticket.status) && <button disabled={busy||!changeAllowed} style={!changeAllowed?{opacity:.45,cursor:'default'}:undefined} onClick={() => startChange(ticket)}>Đổi chuyến / ghế</button>}
