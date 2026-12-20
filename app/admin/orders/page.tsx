@@ -25,7 +25,10 @@ const bookingCalendar = new Intl.DateTimeFormat('sv-SE', {
 });
 
 // Đổi 'YYYY-MM-DD' thành 'DD/MM/YYYY'; không có ngày thì hiện '—'.
-function bookingDate(value?: string) {
+function bookingDate(value?: string, bookedAt?: string | null) {
+  if(bookedAt&&Number.isFinite(Date.parse(bookedAt))){
+    return new Intl.DateTimeFormat('vi-VN',{timeZone:'Asia/Ho_Chi_Minh',hour:'2-digit',minute:'2-digit',hourCycle:'h23',day:'2-digit',month:'2-digit',year:'numeric'}).format(new Date(bookedAt));
+  }
   if (!value) {
     return '—';
   }
@@ -336,7 +339,7 @@ export default function OrdersPage() {
             <dt>Chuyến xe</dt><dd>{selected.trip}</dd>
             <dt>Ghế</dt><dd>{selected.seat}</dd>
             <dt>Tổng tiền</dt><dd>{money(selected.price)}</dd>
-            <dt>Ngày đặt</dt><dd>{bookingDate(selected.booked)}</dd>
+            <dt>Ngày đặt</dt><dd>{bookingDate(selected.booked,selected.bookedAt)}</dd>
             <dt>Thời điểm soát</dt><dd>{selected.checked ? dateTime(selected.checked) : '—'}</dd>
           </dl></div>}
           {noteField}
@@ -456,7 +459,7 @@ export default function OrdersPage() {
           return <tr key={ticket.id}>
             <td className="ft-id">{ticket.id}</td><td>{ticket.name}<small className="ft-secondary">{ticket.phone}</small></td>
             <td>{routeName(operations, trip?.route ?? '—')}<small className="ft-secondary">{ticket.trip}</small></td>
-            <td>{bookingDate(ticket.booked)}</td><td>{trip ? dateTime(trip.depart) : '—'}</td>
+            <td>{bookingDate(ticket.booked,ticket.bookedAt)}</td><td>{trip ? dateTime(trip.depart) : '—'}</td>
             <td>{ticket.seat}</td><td>{money(ticket.price)}</td><td><Status value={ticketStatusLabel(ticket)} />{ticket.latePaymentReceived&&<small className="ft-secondary">Chuyển tiền sau khi hủy thanh toán{!ticket.refundStatus&&!ticket.refunded?' · Chờ khách gửi thông tin nhận hoàn tiền':''}</small>}{ticket.refundStatus && <small className="ft-secondary">{ticket.refundStatus === 'Chờ chuyển tiền' ? 'Đang chờ hoàn tiền' : ticket.refundStatus}</small>}{ticket.refunded && !ticket.refundStatus && <small className="ft-secondary">Hoàn tiền đã ghi nhận trước đây</small>}</td>
             <td><div className="ft-row-actions">
               <button onClick={() => openModal('Chi tiết vé', ticket)}>Chi tiết</button>

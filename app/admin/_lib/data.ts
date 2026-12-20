@@ -20,6 +20,7 @@ export interface Ticket {
   price: number;    // tổng tiền (VND)
   status: TicketStatus;
   booked: string;   // thời điểm đặt vé
+  bookedAt?: string | null; // giờ đặt thực tế từ nhật ký tạo vé hoặc thời điểm tạo thanh toán
 
   // Thông tin thêm (có thể không có)
   checked?: string;                 // thời điểm lên xe
