@@ -2,7 +2,7 @@ import { db } from '@/server/db';
 import { hashPassword, verifyPassword, createSession, logout, currentUser, checkOrigin, requireUser } from '@/server/auth';
 import { ApiError, errorResponse, text } from '@/server/http';
 import { createHash } from 'node:crypto';
-import { requestRegistration, confirmRegistration } from '@/server/registration';
+import { requestRegistration, confirmRegistration, RegistrationPhoneUsed } from '@/server/registration';
 export async function GET() {try{const user=await currentUser();return Response.json({user});}catch(e){return errorResponse(e);}}
 export async function POST(request:Request, context:{params:Promise<{action:string}>}) {
  try {
@@ -47,5 +47,8 @@ export async function POST(request:Request, context:{params:Promise<{action:stri
   await db.query('DELETE FROM public.phien_dang_nhap WHERE ma_tai_khoan=$1',[user.id]);await createSession(user.id);return Response.json({message:'Đã đổi mật khẩu.'});
  }
  throw new ApiError('Không tìm thấy chức năng.',404);
- }catch(e){return errorResponse(e);}
+ }catch(e){
+  if(e instanceof RegistrationPhoneUsed)return Response.json({message:e.message,code:'PHONE_REGISTERED'},{status:e.status});
+  return errorResponse(e);
+ }
 }

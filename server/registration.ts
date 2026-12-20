@@ -6,6 +6,9 @@ import { ApiError, text } from './http';
 import { assertAccountPhone, lockContactPhone } from './customer-contact';
 
 const MINUTES = 5;
+export class RegistrationPhoneUsed extends ApiError {
+  constructor() { super('Số điện thoại đã được đăng ký. Vui lòng quay lại đăng nhập.', 409); }
+}
 const digest = (value: string) => createHash('sha256').update(value).digest('hex');
 const codeHash = (id: string, code: string, passwordHash: string) => createHmac('sha256', passwordHash).update(id + '\0' + code).digest('hex');
 const challengeId = (value: unknown) => {
@@ -15,6 +18,7 @@ const challengeId = (value: unknown) => {
 };
 
 async function available(client: PoolClient, username: string, email: string, phone: string, name: string, id: string) {
+  if ((await client.query('SELECT 1 FROM public.tai_khoan WHERE so_dien_thoai=$1', [phone])).rowCount) throw new RegistrationPhoneUsed();
   if ((await client.query('SELECT 1 FROM public.tai_khoan WHERE lower(ten_dang_nhap)=lower($1) OR lower(email)=$2', [username, email])).rowCount) throw new ApiError('Tên đăng nhập hoặc email đã được sử dụng.', 409);
   await assertAccountPhone(client, phone, name, id);
 }

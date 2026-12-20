@@ -67,6 +67,10 @@ try {
   assert.deepEqual(both.map(r=>r.status).sort(),[201,410]);assert.ok(both.find(r=>r.status===201).cookie?.includes('funtrip_session='));
   const account=(await db.query('SELECT * FROM public.tai_khoan')).rows[0];
   assert.equal(account.email,a.email);assert.equal(account.vai_tro,'Khách hàng');assert.equal(account.ten_dang_nhap,a.phone);
+  const mailCount=(await mails()).length;
+  const duplicate=await api({...input(),phone:a.phone},409);
+  assert.equal(duplicate.data.code,'PHONE_REGISTERED');assert.match(duplicate.data.message,/quay lại đăng nhập/);
+  assert.equal((await mails()).length,mailCount,'An existing phone is rejected before sending any OTP.');
   const login=await fetch(base+'/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:a.phone,password:a.password})});assert.equal(login.status,200);
   await start({...input(),email:a.email}).then(()=>assert.fail('Duplicate accepted'),error=>assert.match(error.message,/409/));
   const b=input(), old=await start({...b,username:'ignored-custom-name'}), oldCode=await code(b.email);
