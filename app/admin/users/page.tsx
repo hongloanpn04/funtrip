@@ -11,9 +11,9 @@ interface EditingState {
   account?: Account;
 }
 
-// Trang quản lý tài khoản: tìm kiếm, thêm/sửa, khóa/mở khóa và xử lý yêu cầu đặt lại mật khẩu.
+// Trang quản lý tài khoản: tìm kiếm, thêm/sửa thông tin và khóa/mở khóa.
 export default function UsersPage() {
-  const { accounts: users, saveAccount, busy, resetRequests } = useAdmin();
+  const { accounts: users, saveAccount, busy } = useAdmin();
 
   const [query, setQuery] = useState('');
   const [role, setRole] = useState('');
@@ -94,7 +94,7 @@ export default function UsersPage() {
     try {
       // Chỉ gửi vai trò khi tạo tài khoản mới (không cho đổi vai trò về sau).
       await saveAccount({ id: account?.id, originalPhone: account?.phone, name, phone, ...(!account ? { role: accountRole } : {}), locked: account?.locked ?? false,
-        email: String(fields.get('email')??'').trim(), password: String(fields.get('password')??'') });
+        email: String(fields.get('email')??'').trim(), ...(!account ? {password: String(fields.get('password')??'')} : {}) });
     } catch(e) {
       setFormError((e as Error).message);
       return;
@@ -106,15 +106,6 @@ export default function UsersPage() {
       setNotice('Đã cập nhật tài khoản.');
     } else {
       setNotice('Đã thêm tài khoản.');
-    }
-  }
-
-  // Mở form đặt mật khẩu mới cho tài khoản gửi yêu cầu.
-  function openResetRequest(accountId: string) {
-    const account = users.find(u => u.id === accountId);
-    if (account) {
-      setFormError('');
-      setEditing({ account });
     }
   }
 
@@ -148,7 +139,7 @@ export default function UsersPage() {
           <label className="ft-form-field"><span>Họ và tên</span><input name="name" required defaultValue={editing.account?.name} /></label>
           <label className="ft-form-field"><span>Số điện thoại</span><input name="phone" type="tel" inputMode="numeric" autoComplete="tel" required minLength={10} maxLength={10} pattern="0[0-9]{9}" title="Số điện thoại phải gồm 10 chữ số và bắt đầu bằng 0" defaultValue={editing.account?.phone} /></label>
           <label className="ft-form-field"><span>Email</span><input name="email" type="email" required maxLength={200} defaultValue={editing.account?.email ?? ''} /></label>
-          <label className="ft-form-field"><span>{editing.account ? 'Mật khẩu mới (để trống nếu giữ nguyên)' : 'Mật khẩu'}</span><input name="password" type="password" autoComplete="new-password" minLength={8} maxLength={128} required={!editing.account} /></label>
+          {!editing.account&&<label className="ft-form-field"><span>Mật khẩu</span><input name="password" type="password" autoComplete="new-password" minLength={8} maxLength={128} required /></label>}
           {!editing.account && <label className="ft-form-field"><span>Loại tài khoản</span><select name="role" required defaultValue={customerRole}>
             {roles.map(item => <option key={item}>{item}</option>)}
           </select></label>}
@@ -160,7 +151,6 @@ export default function UsersPage() {
         </div>
       </form>
     </Editor>}
-    {resetRequests.length > 0 && <section className="ft-data-panel"><h2>Yêu cầu đặt lại mật khẩu</h2><p>Chọn tài khoản để đặt mật khẩu mới và chuyển mật khẩu cho chủ tài khoản.</p>{resetRequests.map(request=><p key={request.id}>{request.name} · {request.phone} <button className="ft-outline-button" onClick={()=>openResetRequest(request.accountId)}>Đặt mật khẩu mới</button></p>)}</section>}
     <section className="ft-data-panel">
       <h2>Danh sách tài khoản</h2>
       <div className="ft-controls">
