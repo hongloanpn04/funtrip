@@ -364,7 +364,7 @@ export default function OrdersPage() {
     return accounts.find((account) => account.id === log.actorId)?.name ?? 'Chưa ghi nhận';
   }
 
-  const hasLatePaymentWithoutRefund = tickets.some(ticket=>ticket.latePaymentReceived&&!ticket.refundStatus&&!ticket.refunded);
+  const latePaymentsWithoutRefund = tickets.filter(ticket=>ticket.latePaymentReceived&&!ticket.refundStatus&&!ticket.refunded);
 
   return <>
     <Heading title="Đơn đặt vé" description="Tra cứu vé, xử lý đơn và xem lịch sử thao tác.">
@@ -373,7 +373,17 @@ export default function OrdersPage() {
         <button className="ft-outline-button" aria-expanded={issue} disabled={busy} onClick={openManualIssue}>Xuất vé thủ công</button>
       </div>
     </Heading>
-    {hasLatePaymentWithoutRefund&&<div className="ft-notice" role="status">Có giao dịch nhận tiền sau khi hủy thanh toán. Chờ khách gửi thông tin nhận hoàn tiền.</div>}
+    {latePaymentsWithoutRefund.length>0&&<section className="ft-data-panel" aria-label="Vé nhận tiền sau khi hủy thanh toán">
+      <h2>Nhận tiền sau khi hủy thanh toán ({latePaymentsWithoutRefund.length} vé)</h2>
+      <p className="ft-notice">Các vé dưới đây đang chờ khách gửi thông tin nhận hoàn tiền.</p>
+      <Table paginate pageSize={4} headers={['Mã vé','Hành khách','Số điện thoại','Chuyến xe','Giá trị vé','Thao tác']}>
+        {latePaymentsWithoutRefund.map(ticket=><tr key={ticket.id}>
+          <td className="ft-id">{ticket.id}</td><td>{ticket.name}</td><td>{ticket.phone}</td>
+          <td>{ticket.trip}</td><td>{money(ticket.price)}</td>
+          <td><button type="button" className="ft-outline-button" onClick={()=>openModal('Chi tiết vé',ticket)}>Chi tiết</button></td>
+        </tr>)}
+      </Table>
+    </section>}
     {cancellationRequests.length>0&&<div className="ft-notice" role="status">Có {cancellationRequests.length} yêu cầu hoàn tiền cho vé đã hủy đang chờ xử lý. <button type="button" className="ft-outline-button" onClick={showCancellationRequests}>Xem yêu cầu hoàn tiền</button></div>}
     {bookingOpen && <AdminBookingForm onClose={() => setBookingOpen(false)} onSaved={handleBookingSaved} />}
     {paymentTicket && <PaymentDialog ticket={tickets.find(ticket => ticket.id === paymentTicket.id) ?? paymentTicket} onClose={() => setPaymentTicket(undefined)} />}
