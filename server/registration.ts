@@ -4,8 +4,9 @@ import { db } from './db';
 import { hashPassword } from './auth';
 import { ApiError, text } from './http';
 import { assertAccountPhone, lockContactPhone } from './customer-contact';
+import { PASSWORD_CODE_MINUTES } from '@/lib/password-recovery';
 
-const MINUTES = 5;
+const MINUTES = PASSWORD_CODE_MINUTES;
 export class RegistrationPhoneUsed extends ApiError {
   constructor() { super('Số điện thoại đã được đăng ký. Vui lòng quay lại đăng nhập.', 409); }
 }
@@ -66,17 +67,16 @@ export async function requestRegistration(body: Record<string, unknown>, ip: str
   try {
     await c.query('BEGIN');
     await c.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', ['registration:' + email]);
-    const pending = (await c.query('SELECT *, sent_at>clock_timestamp()-interval \'60 seconds\' AS cooling FROM public.dang_ky_otp WHERE email=$1 FOR UPDATE', [email])).rows[0];
+    const pending = (await c.query('SELECT * FROM public.dang_ky_otp WHERE email=$1 FOR UPDATE', [email])).rows[0];
     if (resend && pending?.id !== previous.id) throw new ApiError('Mã đã được thay thế. Vui lòng nhập lại thông tin.', 410);
-    if (pending?.cooling) throw new ApiError('Vui lòng đợi 60 giây trước khi gửi lại OTP.', 429);
     const id = randomUUID(), code = String(randomInt(0, 1000000)).padStart(6, '0');
     await available(c, username, email, phone, name, id);
     await c.query('DELETE FROM public.dang_ky_otp WHERE email=$1 OR expires_at<clock_timestamp()-interval \'1 day\'', [email]);
     const saved = (await c.query(`INSERT INTO public.dang_ky_otp(id,username,name,phone,email,password_hash,code_hash,expires_at)
-      VALUES($1,$2,$3,$4,$5,$6,$7,clock_timestamp()+interval '5 minutes') RETURNING expires_at`, [id, username, name, phone, email, passwordHash, codeHash(id, code, passwordHash)])).rows[0];
+      VALUES($1,$2,$3,$4,$5,$6,$7,clock_timestamp()+$8::int*interval '1 minute') RETURNING expires_at`, [id, username, name, phone, email, passwordHash, codeHash(id, code, passwordHash), MINUTES])).rows[0];
     await sendCode(email, code);
     await c.query('COMMIT');
-    return { challengeId: id, email, expiresAt: saved.expires_at, resendAfterSeconds: 60, message: `Đã gửi OTP đến ${email}. Mã có hiệu lực ${MINUTES} phút.` };
+    return { challengeId: id, email, expiresAt: saved.expires_at, message: `Đã gửi OTP đến ${email}. Mã có hiệu lực ${MINUTES} phút.` };
   } catch (error) { await c.query('ROLLBACK'); throw error; }
   finally { c.release(); }
 }

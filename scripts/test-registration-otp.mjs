@@ -29,7 +29,6 @@ async function mails() { try { return (await readFile(capture,'utf8')).trim().sp
 async function code(email) { return (await mails()).filter(mail=>mail.to[0].email===email).at(-1).textContent.match(/\b\d{6}\b/)[0]; }
 async function start(body) { return (await api(body,202)).data; }
 async function confirm(challenge, otp, status = 201, extra = {}) { return api({action:'confirm',challengeId:challenge.challengeId,code:otp,...extra},status); }
-async function coolDown() { await db.query("UPDATE public.dang_ky_otp SET sent_at=clock_timestamp()-interval '61 seconds'"); }
 async function resetLimits() { await db.query('DELETE FROM public.thu_dang_nhap'); }
 try {
   await control.connect();await control.query(`CREATE DATABASE ${database}`);created=true;
@@ -39,7 +38,7 @@ try {
   await cp(path.join(process.cwd(),'app/api/auth/[action]/route.ts'),path.join(temp,'app/api/auth/[action]/route.ts'));
   await mkdir(path.join(temp,'server'));await mkdir(path.join(temp,'lib'));
   for(const file of ['registration.ts','auth.ts','db.ts','http.ts','login-name.ts','customer-contact.ts'])await cp(path.join(process.cwd(),'server',file),path.join(temp,'server',file));
-  await cp(path.join(process.cwd(),'lib/customer-contact.ts'),path.join(temp,'lib/customer-contact.ts'));
+  for(const file of ['customer-contact.ts','password-recovery.ts'])await cp(path.join(process.cwd(),'lib',file),path.join(temp,'lib',file));
   await writeFile(path.join(temp,'app/layout.tsx'),'export default function Layout({children}:{children:React.ReactNode}){return <html><body>{children}</body></html>}');
   await writeFile(path.join(temp,'app/page.tsx'),'export default function Page(){return <p>OTP test</p>}');
   await writeFile(path.join(temp,'package.json'),JSON.stringify({private:true,dependencies:{next:require('next/package.json').version,react:require('react/package.json').version,'react-dom':require('react-dom/package.json').version}}));
@@ -61,7 +60,7 @@ try {
   await api({phone:a.phone,password:a.password,action:'confirm'},400);
   const stored=(await db.query('SELECT * FROM public.dang_ky_otp WHERE id=$1',[first.challengeId])).rows[0];
   assert.notEqual(stored.password_hash,a.password);assert.notEqual(stored.code_hash,firstCode);
-  assert.ok(Date.parse(first.expiresAt)>Date.now()+290000);
+  const lifetime=Date.parse(first.expiresAt)-Date.now();assert.ok(lifetime>110000&&lifetime<=120000,'Registration OTP has the same 2-minute lifetime as recovery.');assert.match((await mails())[0].textContent,/2 phút/);
   await confirm(first,firstCode==='000000'?'111111':'000000',400);
   const both=await Promise.all([confirm(first,firstCode,null,{role:'Quản trị viên',email:'forged@example.test'}),confirm(first,firstCode,null)]);
   assert.deepEqual(both.map(r=>r.status).sort(),[201,410]);assert.ok(both.find(r=>r.status===201).cookie?.includes('funtrip_session='));
@@ -74,18 +73,18 @@ try {
   const login=await fetch(base+'/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:a.phone,password:a.password})});assert.equal(login.status,200);
   await start({...input(),email:a.email}).then(()=>assert.fail('Duplicate accepted'),error=>assert.match(error.message,/409/));
   const b=input(), old=await start({...b,username:'ignored-custom-name'}), oldCode=await code(b.email);
-  await api({action:'resend',challengeId:old.challengeId},429);await resetLimits();await coolDown();
+  await resetLimits();
   const replacement=await start({action:'resend',challengeId:old.challengeId});
   await confirm(old,oldCode,410);await confirm(replacement,await code(b.email));
   assert.equal((await db.query('SELECT ten_dang_nhap FROM public.tai_khoan WHERE email=$1',[b.email])).rows[0].ten_dang_nhap,b.phone,'The server ignores a custom username and uses the verified registration phone.');
   const c=input(), expired=await start(c);await db.query("UPDATE public.dang_ky_otp SET expires_at=now()-interval '1 minute' WHERE id=$1",[expired.challengeId]);await confirm(expired,await code(c.email),410);
   const d=input(), locked=await start(d), right=await code(d.email), wrong=right==='000000'?'111111':'000000';
   for(let i=0;i<5;i++)await confirm(locked,wrong,400);await confirm(locked,right,429);
-  await resetLimits();await coolDown();const unlocked=await start({action:'resend',challengeId:locked.challengeId});await confirm(unlocked,await code(d.email));
+  await resetLimits();const unlocked=await start({action:'resend',challengeId:locked.challengeId});await confirm(unlocked,await code(d.email));
   const race=input(), pending=await start(race);await db.query("INSERT INTO public.tai_khoan(ma_tai_khoan,ho_ten,so_dien_thoai,ten_dang_nhap,email) VALUES('conflict','Other','0999999999','conflict',$1)",[race.email]);await confirm(pending,await code(race.email),409);
   await resetLimits();const failed={...input(),email:'fail-provider@example.test'};await api(failed,502);assert.equal((await db.query('SELECT 1 FROM public.dang_ky_otp WHERE email=$1',[failed.email])).rowCount,0);
-  await resetLimits();const limited=input();let challenge=await start(limited);for(let i=0;i<2;i++){await coolDown();challenge=await start({action:'resend',challengeId:challenge.challengeId});}await coolDown();await api({action:'resend',challengeId:challenge.challengeId},429);
-  console.log('PASS: OTP required before account creation, correct email/password binding, customer-only role, session/login, wrong/expired/reused codes, concurrent confirmation, resend invalidation/cooldown/limits, five-attempt lock, duplicate race and delivery failure. No real email sent.');
+  await resetLimits();const limited=input();let challenge=await start(limited);for(let i=0;i<2;i++){challenge=await start({action:'resend',challengeId:challenge.challengeId});}await api({action:'resend',challengeId:challenge.challengeId},429);
+  console.log('PASS: OTP required before account creation, correct email/password binding, customer-only role, session/login, wrong/expired/reused codes, concurrent confirmation, immediate resend, 2-minute expiry, invalidation/send limits, five-attempt lock, duplicate race and delivery failure. No real email sent.');
 } finally {
   if(server?.pid){if(process.platform==='win32')await new Promise(resolve=>spawn('taskkill',['/PID',String(server.pid),'/T','/F'],{windowsHide:true,stdio:'ignore'}).on('exit',resolve));else server.kill('SIGTERM');}
   if(db)await db.end();if(created)await control.query(`DROP DATABASE ${database} WITH (FORCE)`);await control.end();

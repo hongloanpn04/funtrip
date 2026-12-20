@@ -2,7 +2,7 @@
 import BrandLogo from './BrandLogo';
 import Link from 'next/link';
 import {useRouter} from 'next/navigation';
-import {useState,useRef,useEffect,type FormEvent,type ReactNode} from 'react';
+import {useState,useRef,type FormEvent,type ReactNode} from 'react';
 
 // Ba kiểu form tài khoản.
 type AccountMode = 'login' | 'register' | 'reset';
@@ -26,14 +26,6 @@ export default function AccountForm({mode}:{mode:AccountMode}) {
   const [busy,setBusy]=useState(false);
   const pending=useRef(false); // đang gửi, chặn bấm 2 lần
   const [registration,setRegistration]=useState<{challengeId:string;email:string;expiresAt:string}|null>(null);
-  const [resendAt,setResendAt]=useState(0);
-  const [resendSeconds,setResendSeconds]=useState(0);
-  useEffect(()=>{
-    if(!registration)return;
-    const update=()=>setResendSeconds(Math.max(0,Math.ceil((resendAt-Date.now())/1000)));
-    update();const timer=setInterval(update,1000);
-    return ()=>clearInterval(timer);
-  },[registration,resendAt]);
 
   async function resend(){
     if(!registration||pending.current)return;
@@ -41,7 +33,7 @@ export default function AccountForm({mode}:{mode:AccountMode}) {
     try{
       const response=await fetch('/api/auth/register',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'resend',challengeId:registration.challengeId})});
       const result=await response.json();if(!response.ok)throw new Error(result.message);
-      setRegistration(result);setResendAt(Date.now()+result.resendAfterSeconds*1000);
+      setRegistration(result);
     }catch(error){setMessage(error instanceof Error?error.message:'Không thể kết nối máy chủ.');}
     finally{pending.current=false;setBusy(false);}
   }
@@ -65,7 +57,7 @@ export default function AccountForm({mode}:{mode:AccountMode}) {
       const result=await response.json();
       if(!response.ok)throw new Error(result.message);
       if(mode==='register'&&response.status===202){
-        setRegistration(result);setResendAt(Date.now()+result.resendAfterSeconds*1000);
+        setRegistration(result);
       }else if(mode==='reset'){
         setMessage(result.message);
       }else{
@@ -125,12 +117,12 @@ export default function AccountForm({mode}:{mode:AccountMode}) {
  {mode==='register'&&<label>Nhập lại mật khẩu<input name="confirmation" type="password" autoComplete="new-password" minLength={8} maxLength={128} required/></label>}
  </fieldset>
  {registration&&<>
- <p>Nhập OTP đã gửi đến <strong>{registration.email}</strong> để xác nhận đăng ký. Mã có hiệu lực 5 phút.</p>
+ <p>Nhập OTP đã gửi đến <strong>{registration.email}</strong> để xác nhận đăng ký. Mã có hiệu lực 2 phút.</p>
  <label>Mã OTP<input key={registration.challengeId} name="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" minLength={6} maxLength={6} placeholder="Nhập 6 chữ số" required autoFocus disabled={busy}/></label>
  </>}
  <button className="account-button" disabled={busy}>{buttonText}</button>{message&&<p role={mode==='login'?'alert':'status'} style={mode==='login'?{color:'#dc2626'}:undefined}>{message}</p>}
  {registration&&<>
- <button type="button" disabled={busy||resendSeconds>0} onClick={resend}>{resendSeconds>0?`Gửi lại OTP sau ${resendSeconds}s`:'Gửi lại OTP'}</button>
+ <button type="button" disabled={busy} onClick={resend}>Gửi mã mới</button>
  <button type="button" disabled={busy} onClick={()=>{setRegistration(null);setMessage('');}}>Chỉnh sửa thông tin đăng ký</button>
  </>}
  </form><nav aria-label="Tài khoản">{mode==='login'?<><Link href="/forgot-password">Quên mật khẩu?</Link><Link href="/register">Đăng ký</Link></>:<Link href="/login">Quay lại đăng nhập</Link>}</nav></section></main>;
