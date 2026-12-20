@@ -175,8 +175,8 @@ export default function PasswordRecovery() {
       </>}
       <form ref={formRef} key={step} onSubmit={event => void submit(event)}>
         {step === 'email' && <>
-          {loginIdentifier && <p className={styles.description}>Tài khoản cần khôi phục: <strong>{loginIdentifier}</strong>. Nhập email đã đăng ký của tài khoản này.</p>}
-          <label>Email<input type="email" autoComplete="email" maxLength={200} required value={email} disabled={busy} placeholder="Nhập email đã đăng ký" onChange={event => { setEmail(event.target.value); setError(''); setMessage(''); }}/></label>
+          {loginIdentifier && <p className={styles.description}>Tài khoản cần khôi phục: <strong>{loginIdentifier}</strong>. Nhập email đã lưu trong thông tin tài khoản này.</p>}
+          <label>Email<input type="email" autoComplete="email" maxLength={200} required value={email} disabled={busy} placeholder="Nhập email của tài khoản" onChange={event => { setEmail(event.target.value); setError(''); setMessage(''); }}/></label>
         </>}
         {step === 'code' && <label>Mã xác nhận<input className={styles.code} name="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{8}" minLength={8} maxLength={8} required disabled={busy} placeholder="Nhập mã 8 chữ số" onChange={clearError}/></label>}
         {step === 'code' && codeExpiresAt && <OtpCountdown key={codeExpiresAt} expiresAt={codeExpiresAt}/>}
