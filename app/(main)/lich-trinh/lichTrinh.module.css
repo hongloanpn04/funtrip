@@ -115,8 +115,8 @@
 
 /* 3. LƯỚI CỘT THẲNG HÀNG CHO HEADER BẢNG VÀ CÁC DÒNG TUYẾN */
 .tableHeaderCard {
-  background-color: #ffffff;
-  border: 1px solid #dbeafe;
+  background-color: #214f9f;
+  border: 1px solid #214f9f;
   border-radius: 14px;
   padding: 16px 24px;
   margin-bottom: 16px;
@@ -125,7 +125,7 @@
   align-items: center;
   font-size: 14px;
   font-weight: 700;
-  color: #0f2964;
+  color: #ffffff;
 }
 
 .colAction {
@@ -159,8 +159,12 @@
   border-bottom: none;
 }
 
+.routeRow:nth-child(even) {
+  background-color: #f2f6fd;
+}
+
 .routeRow:hover {
-  background-color: #f8fbff;
+  background-color: #e8f0fc;
 }
 
 .routeNameCell {
