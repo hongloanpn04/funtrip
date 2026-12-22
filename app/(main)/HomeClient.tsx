@@ -7,6 +7,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { matchesRouteSearch, normalizeRouteSearch } from '@/lib/route-search';
+import { availableStationChoices } from '@/lib/available-stations';
 import { journeyArrival, journeyTime, vietnamDateAt, sameRoundTripSeatType } from '@/lib/round-trip';
 import { useCatalogue, today, type Catalogue } from './useCatalogue';
 import type { Row } from '../admin/_lib/operations';
@@ -210,17 +211,6 @@ function HomeContent({ initialFrom, initialTo }: HomeContentProps) {
   const router = useRouter();
   const { data, error: catalogueError, loading } = useCatalogue();
 
-  // Tất cả bến xe (bỏ trùng, sắp xếp).
-  const STATIONS: string[] = [];
-  for (const r of data.routes) {
-    for (const station of [r.from, r.to]) {
-      if (!STATIONS.includes(station)) {
-        STATIONS.push(station);
-      }
-    }
-  }
-  STATIONS.sort();
-
   const liveTrips: BusTrip[] = [];
   for (const t of data.trips) {
     liveTrips.push(toBusTrip(t, data));
@@ -259,11 +249,10 @@ function HomeContent({ initialFrom, initialTo }: HomeContentProps) {
   }
 
   const [tripType, setTripType] = useState<"oneway" | "roundtrip">("oneway");
-  const [fromStation, setFromStation] = useState(initialFrom);
-  const [toStation, setToStation] = useState(initialTo);
-  // Every station connects to every other station in both directions; a station is never offered as its own destination.
-  const ORIGINS=STATIONS.filter(station=>station!==toStation);
-  const DESTINATIONS=STATIONS.filter(station=>station!==fromStation);
+  const [requestedFromStation, setFromStation] = useState(initialFrom);
+  const [requestedToStation, setToStation] = useState(initialTo);
+  const { origins: ORIGINS, destinations: DESTINATIONS, from: fromStation, to: toStation } =
+    availableStationChoices(liveTrips, requestedFromStation, requestedToStation);
   const sameStation=Boolean(fromStation)&&normalizeRouteSearch(fromStation)===normalizeRouteSearch(toStation);
   const [chosenDepartDate, setDepartDate] = useState(today);
   const [returnDate, setReturnDate] = useState(today);
@@ -384,8 +373,9 @@ function HomeContent({ initialFrom, initialTo }: HomeContentProps) {
 
   // Đổi chiều điểm đi/điểm đến.
   function handleSwap() {
-    setFromStation(toStation);
-    setToStation(fromStation);
+    const reversed = availableStationChoices(liveTrips, toStation, fromStation);
+    setFromStation(reversed.from);
+    setToStation(reversed.to);
     setOutboundId('');
     setSearchError('');
   }
@@ -485,6 +475,7 @@ function HomeContent({ initialFrom, initialTo }: HomeContentProps) {
 
   function changeFromStation(value: string) {
     setFromStation(value);
+    setToStation(availableStationChoices(liveTrips, value, toStation).to);
     setOutboundId('');
     setSearchError('');
   }
@@ -705,11 +696,11 @@ function HomeContent({ initialFrom, initialTo }: HomeContentProps) {
                 <span className={styles.inputLabel}>Điểm đi</span>
                 <select
                   value={fromStation}
+                  disabled={loading}
                   onChange={(e) => changeFromStation(e.target.value)}
                   className={styles.selectField}
                 >
                   <option value="">Tất cả bến xe</option>
-                  {fromStation && !ORIGINS.includes(fromStation) && <option value={fromStation}>{fromStation}</option>}
                   {ORIGINS.map((station) => (
                     <option key={station} value={station}>
                       {station}
@@ -731,11 +722,11 @@ function HomeContent({ initialFrom, initialTo }: HomeContentProps) {
                 <span className={styles.inputLabel}>Điểm đến</span>
                 <select
                   value={toStation}
+                  disabled={loading}
                   onChange={(e) => changeToStation(e.target.value)}
                   className={styles.selectField}
                 >
                   <option value="">Tất cả bến xe</option>
-                  {toStation && !DESTINATIONS.includes(toStation) && <option value={toStation}>{toStation}</option>}
                   {DESTINATIONS.map((station) => (
                     <option key={station} value={station}>
                       {station}
