@@ -125,7 +125,6 @@ export default function AvailableDatePicker({label,value,onChange,availableDates
       <div className={styles.header}><button type="button" aria-label="Tháng trước" disabled={month<=minMonth} onClick={()=>setMonth(monthShift(month,-1))}>‹</button><strong>Tháng {number}/{year}</strong><button type="button" aria-label="Tháng sau" disabled={month>=maxMonth} onClick={()=>setMonth(monthShift(month,1))}>›</button></div>
       <div className={styles.weekdays}>{weekdays.map(day=><span key={day}>{day}</span>)}</div>
       <div className={styles.days}>{dayCells}</div>
-      <p>Ngày có chuyến đang mở mới chọn được.</p>
       {!allowed.length&&<p role="status">Không có ngày phù hợp. Vui lòng đổi tuyến hoặc số vé.</p>}
       <button type="button" className={styles.close} onClick={closeCalendar}>Đóng lịch</button>
     </div>}

@@ -550,7 +550,7 @@ export default function TripsAdminPage({ activeTab }: { activeTab: TabKey }) {
   // Nội dung một ô trong bảng: mã in đậm, trạng thái có màu, còn lại theo cách hiển thị của cột.
   function cell(row: Row, col: Column) {
     if (col.key === "id") return <strong className="ft-id">{row.id}</strong>;
-    if (col.key === "status") return <span className={`ft-status ${statusClass(row.status)}`}><span />{row.status}</span>;
+    if (col.key === "status") return <span className={`ft-status ${statusClass(row.status)}`}>{row.status}</span>;
     if (col.render) {
       return col.render(row, data);
     }

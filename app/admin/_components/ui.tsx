@@ -181,7 +181,7 @@ export function Status({ value }: { value: string }) {
   if (warnStatuses.includes(value)) {
     tone = 'warn';
   }
-  return <span className={`ft-status ${tone}`}><span />{value}</span>;
+  return <span className={`ft-status ${tone}`}>{value}</span>;
 }
 
 // ===== Biểu mẫu và hộp thoại =====

@@ -188,7 +188,6 @@
 .ft-id { color: var(--ft-blue); font-weight: 700; }
 
 .ft-status { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 20px; font-size: 12px; font-weight: 600; background: #f1f5f9; color: #475569; }
-.ft-status span { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 .ft-status.active { background: #e8f0ff; color: var(--ft-blue); }
 .ft-status.running { background: #e0f2fe; color: #0284c7; }
 
