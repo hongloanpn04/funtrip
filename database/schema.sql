@@ -186,10 +186,18 @@ CREATE TABLE IF NOT EXISTS public.giao_dich_thanh_toan (
  so_tai_khoan text NOT NULL,
  so_tien bigint NOT NULL CHECK(so_tien>0),
  noi_dung text NOT NULL,
- ket_qua text NOT NULL CHECK(ket_qua IN ('Đã thanh toán','Cần đối soát','Vé đã thanh toán')),
+ ket_qua text NOT NULL CHECK(ket_qua IN ('Đã thanh toán','Cần đối soát')),
  ghi_chu text NOT NULL,
  nhan_luc timestamptz NOT NULL DEFAULT now()
 );
+-- Match the webhook: another receipt for an already-paid ticket requires reconciliation.
+UPDATE public.giao_dich_thanh_toan
+ SET ket_qua='Cần đối soát',
+     ghi_chu=concat_ws(E'\n',nullif(ghi_chu,''),'Chuẩn hóa kết quả cũ "Vé đã thanh toán": cần đối soát giao dịch nhận cho vé đã thanh toán.')
+ WHERE ket_qua='Vé đã thanh toán';
+ALTER TABLE public.giao_dich_thanh_toan DROP CONSTRAINT IF EXISTS giao_dich_thanh_toan_ket_qua_check;
+ALTER TABLE public.giao_dich_thanh_toan ADD CONSTRAINT giao_dich_thanh_toan_ket_qua_check
+ CHECK(ket_qua IN ('Đã thanh toán','Cần đối soát'));
 -- A checkout keeps one ticket/payment allocation per seat and shares one bank reference.
 ALTER TABLE public.thanh_toan ADD COLUMN IF NOT EXISTS ma_nhom varchar(30);
 ALTER TABLE public.thanh_toan ADD COLUMN IF NOT EXISTS ma_ve_luot_di varchar(30) REFERENCES public.ve(ma_ve) ON DELETE SET NULL;
