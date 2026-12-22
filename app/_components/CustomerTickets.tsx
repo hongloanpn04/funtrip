@@ -45,7 +45,7 @@ function roundTripLabel(ticket:CustomerTicket,returnTicket:CustomerTicket,waitin
 // Chữ mô tả khoản tiền hoàn theo loại hoàn.
 function refundKindText(kind?:string|null){
   if(kind==='Hoàn chênh lệch đổi vé')return 'Hoàn chênh lệch đổi vé';
-  if(kind==='Hủy vé')return 'Hoàn tiền hủy vé (đã trừ phí)';
+  if(kind==='Hủy vé')return 'Hoàn tiền hủy vé';
   return 'Số tiền hoàn';
 }
 
