@@ -11,15 +11,6 @@ import { sameDayBookings } from '@/server/booking-warning';
 import { validateRoundTrip } from '@/server/round-trip';
 import { queueTicketEmail } from '@/server/ticket-email';
 
-function bookingContact(value: unknown) {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new ApiError('Vui lòng nhập thông tin người đi.');
-  const input = value as Record<string, unknown>;
-  const name = text(input.name, 200).replace(/\s+/g, ' '), phone = text(input.phone, 10), email = text(input.email, 200).toLowerCase();
-  if (!/^0[0-9]{9}$/.test(phone)) throw new ApiError('Số điện thoại phải gồm 10 chữ số và bắt đầu bằng 0.');
-  if (!/^\S+@\S+\.\S+$/.test(email)) throw new ApiError('Vui lòng nhập email liên hệ hợp lệ để nhận vé điện tử.');
-  return { name, phone, email };
-}
-
 // Checks that the trips and seats can still be booked, then prices them. Reads only.
 async function priceSelection(c: PoolClient, trip: string, returnTrip: string, selections: SeatSelection[], voucher: string) {
   if (returnTrip) await validateRoundTrip(c, trip, returnTrip);
@@ -42,6 +33,7 @@ async function priceSelection(c: PoolClient, trip: string, returnTrip: string, s
 export async function POST(request: Request) {
   try {
     const user = await requireUser(request);
+    if (user.role !== 'Khách hàng') throw new ApiError('Vui lòng dùng chức năng đặt vé trong trang quản trị.', 403);
     const body = await request.json();
     const trip = text(body.trip, 20);
     if (!Array.isArray(body.seats) || body.seats.length < 1) throw new ApiError('Vui lòng chọn ghế.');
@@ -55,9 +47,6 @@ export async function POST(request: Request) {
     if(returnTrip&&returnSeats.length!==seats.length)throw new ApiError('Vui lòng chọn cùng số ghế cho lượt đi và lượt về.');
     const selections=[...seats.map((seat:string)=>({trip,seat})),...returnSeats.map((seat:string)=>({trip:returnTrip,seat}))];
     const voucher = String(body.voucher ?? '').trim();
-    // Passenger contact typed on the booking form; it may differ from the signed-in account (booking for someone else).
-    // Without one (older clients) the account's own details are used, as before.
-    const contact = body.action === 'book' && body.contact !== undefined ? bookingContact(body.contact) : null;
     if (body.action === 'quote') {
       // Only shows a price: no table lock, so browsing customers never block bookings or payments.
       const c = await db.connect();
@@ -74,9 +63,9 @@ export async function POST(request: Request) {
       await c.query('LOCK TABLE public.tuyen_duong,public.tai_xe,public.phuong_tien,public.chuyen_xe,public.ve,public.ma_giam_gia IN SHARE ROW EXCLUSIVE MODE');
       const { prices, total } = await priceSelection(c, trip, returnTrip, selections, voucher);
       if (Number(body.expectedTotal) !== total) throw new ApiError('Giá vé đã thay đổi. Vui lòng kiểm tra lại.', 409);
-      const account=(await c.query('SELECT ho_ten AS name,so_dien_thoai AS phone,email FROM public.tai_khoan WHERE ma_tai_khoan=$1 AND NOT da_khoa',[user.id])).rows[0];
+      const account=(await c.query("SELECT ho_ten AS name,so_dien_thoai AS phone,email FROM public.tai_khoan WHERE ma_tai_khoan=$1 AND vai_tro='Khách hàng' AND NOT da_khoa FOR SHARE",[user.id])).rows[0];
       if(!account)throw new ApiError('Tài khoản không còn hoạt động. Vui lòng đăng nhập lại.',401);
-      const email = contact?.email ?? String(account.email ?? '').trim();
+      const email = String(account.email ?? '').trim();
       if(!/^\S+@\S+\.\S+$/.test(email)) throw new ApiError('Vui lòng cập nhật email trong Thông tin cá nhân trước khi đặt vé.');
       const conflicts = [...await sameDayBookings(c, user.id, trip),...(returnTrip?await sameDayBookings(c,user.id,returnTrip):[])].filter((conflict,index,all)=>all.findIndex(item=>item.trip===conflict.trip)===index);
       const acknowledged = new Set(Array.isArray(body.acknowledgedTickets) ? body.acknowledgedTickets.filter((id: unknown) => typeof id === 'string') : []);
@@ -87,7 +76,7 @@ export async function POST(request: Request) {
       const freeBooking=total===0;
       const config = freeBooking?{bank:'MIENPHI',account:'0',name:'Funtrip'}:paymentConfig();
       const groupReference = 'FT'+String(randomInt(100000000000,1000000000000));
-      const tickets = await createCustomerTickets(c, user.id, { name: contact?.name ?? account.name, phone: contact?.phone ?? account.phone, email }, selections, prices);
+      const tickets = await createCustomerTickets(c, user.id, selections, prices);
       // One payment row per seat; the first one carries the shared bank reference of the whole checkout.
       const references = tickets.map((_, i) => i === 0 ? groupReference : 'FT'+String(randomInt(100000000000,1000000000000)));
       const passIds = tickets.map((ticket, i) => !returnTrip ? null : i < seats.length ? ticket.id : tickets[i-seats.length].id);

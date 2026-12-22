@@ -17,7 +17,7 @@ export async function PUT(request: Request) {
       await lockContactPhone(client, phone);
       const account = (await client.query("SELECT ma_tai_khoan FROM public.tai_khoan WHERE ma_tai_khoan=$1 AND vai_tro='Quản trị viên' AND NOT da_khoa FOR UPDATE", [user.id])).rows[0];
       if (!account) throw new ApiError('Tài khoản không còn hoạt động. Vui lòng đăng nhập lại.', 401);
-      await assertAccountPhone(client, phone, name, user.id);
+      await assertAccountPhone(client, phone, user.id);
       // Always identify the owner from the session; never accept a target ID, role or password from the form.
       const { rows } = await client.query(
         `UPDATE public.tai_khoan SET ho_ten=$2,so_dien_thoai=$3,email=$4

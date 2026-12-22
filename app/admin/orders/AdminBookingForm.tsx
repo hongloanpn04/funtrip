@@ -133,7 +133,7 @@ export default function AdminBookingForm({ onClose, onSaved }: AdminBookingFormP
       const response = await fetch('/api/admin/tickets', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'book', expectedTotal: price.total, voucher: appliedVoucher,
-          ticket: { name: String(form.get('name') ?? '').trim(), phone: String(form.get('phone') ?? '').trim(), trip: tripId, seat } }),
+          ticket: { phone: String(form.get('phone') ?? '').trim(), trip: tripId, seat } }),
       });
       const result = await response.json();
       if (!response.ok) {

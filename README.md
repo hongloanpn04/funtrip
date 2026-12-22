@@ -67,3 +67,13 @@ Chạy schema/setup database online bằng npm run db:setup sau khi đã đặt 
 Khách nhập họ tên, số điện thoại, email và mật khẩu, nhận OTP qua Brevo, rồi nhập 6 chữ số để xác nhận. Số điện thoại tự động được dùng làm tên đăng nhập; không cần nhập tên đăng nhập riêng. Chỉ sau khi xác nhận đúng, hệ thống mới tạo tài khoản khách hàng và đăng nhập. OTP dùng một lần, có hiệu lực 2 phút giống mã quên mật khẩu, tối đa 5 lần nhập sai; có thể gửi mã mới ngay, không có đếm chờ 60 giây (tối đa 3 lần gửi/email trong 15 phút). Mã mới thay thế mã cũ. Thông tin chờ xác nhận được lưu ở bảng `dang_ky_otp`, tách khỏi tài khoản; mật khẩu và OTP không lưu dạng rõ.
 
 Cấu hình `BREVO_API_KEY`, `BREVO_SENDER_EMAIL` (người gửi đã xác minh) và tùy chọn `BREVO_SENDER_NAME`. Chạy `npm run db:migrate` trước khi thử trên localhost; Render tự chạy migration qua `npm start`. Nếu chưa cấu hình/gửi email thất bại, hệ thống không tạo tài khoản. Kiểm thử độc lập bằng `npm run test:registration-otp` (database tạm trên PostgreSQL local, không gửi email thật).
+
+
+### Thông tin hành khách trên vé
+
+- Khách phải có tài khoản để đặt vé. Máy chủ lấy họ tên, số điện thoại và email từ tài khoản đang đăng nhập, không nhận thông tin người đi khác từ biểu mẫu đặt vé.
+- Quản trị viên chọn số điện thoại của tài khoản khách hàng đang hoạt động trước khi xuất vé hoặc đặt vé thay. Không xuất vé mới cho tài khoản quản trị viên, tài khoản bị khóa hoặc khách chưa có tài khoản.
+- `ve.ma_khach_hang` liên kết tài khoản đặt vé. Hai cột `ve.ten_hanh_khach` và `ve.so_dien_thoai` đã được bỏ; cập nhật thông tin cá nhân sẽ hiển thị trên danh sách vé, soát vé, email và PDF. Các khoản giá chốt trên vé không thay đổi.
+- Migration lưu và kiểm tra đầy đủ thông tin cũ trong bảng kỹ thuật `lien_he_ve_cu` trước khi bỏ cột. View `lien_he_ve` ưu tiên tài khoản, chỉ dùng kho lưu cho vé lịch sử chưa gắn tài khoản. Không tự chuyển quyền sở hữu vé cũ dựa trên số điện thoại trùng nhau.
+- Vé lịch sử không có tài khoản vẫn xem và xử lý hủy/hoàn theo điều kiện; việc tạo vé đổi mới yêu cầu tài khoản. Trigger `ve_kiem_tra_chu` bắt buộc tài khoản khách hàng hoạt động cho vé mới và ngăn xóa liên kết tài khoản.
+- Chạy `npm run db:migrate` trước khi khởi động bản code này. Chạy `npm run test:ticket-account`, `npm run test:schema-migration` và `npm run test:change-settlement` để kiểm tra bằng database local tạm, tự dọn sau khi chạy; không gửi email hoặc chuyển khoản thật.

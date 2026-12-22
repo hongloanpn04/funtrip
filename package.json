@@ -37,7 +37,8 @@
     "test:recovery-identity": "node scripts/test-recovery-identity.mjs",
     "test:bank-lookup": "node scripts/test-bank-lookup.mjs",
     "test:login-tabs": "node scripts/test-login-tabs.mjs",
-    "test:available-stations": "node scripts/test-available-stations.mjs"
+    "test:available-stations": "node scripts/test-available-stations.mjs",
+    "test:ticket-account": "node scripts/test-ticket-account.mjs"
   },
   "dependencies": {
     "@pdf-lib/fontkit": "^1.1.1",

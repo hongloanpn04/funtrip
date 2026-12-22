@@ -6,7 +6,7 @@ import type { User } from './auth';
 import { ticketSelect } from './state';
 import { voucherDiscount, type BookingVoucher } from '@/lib/booking-vouchers';
 import { surchargeAppliesSql } from './surcharges';
-import { ticketContactName } from './customer-contact';
+import { ticketCustomer } from './customer-contact';
 import { validateRoundTrip } from './round-trip';
 import { queueTicketEmail } from './ticket-email';
 import { cancellationEligibility } from '@/lib/ticket-change-policy';
@@ -70,14 +70,14 @@ export async function quote(c:PoolClient,tripId:string,seat:string,code='',close
 }
 // Inserts all tickets of one customer checkout at once, in selection order.
 // The caller's transaction holds the booking table locks and has already priced and checked every seat.
-export async function createCustomerTickets(c:PoolClient,customerId:string,contact:{name:string;phone:string;email:string},selections:SeatSelection[],prices:SeatQuote[]) {
+export async function createCustomerTickets(c:PoolClient,customerId:string,selections:SeatSelection[],prices:SeatQuote[]) {
  const next=Number((await c.query("SELECT coalesce(max(substring(ma_ve from '^VE([0-9]+)$')::numeric),0)+1 AS next FROM public.ve")).rows[0].next);
  const rows=selections.map((item,i)=>({...item,...prices[i],id:'VE'+String(next+i).padStart(3,'0')})),ids=rows.map(row=>row.id);
  try {
-  await c.query(`INSERT INTO public.ve(ma_ve,ma_chuyen,ma_ghe,gia_co_so_chot,ma_phu_thu,tien_phu_thu_chot,ma_khuyen_mai,tien_giam_chot,ten_hanh_khach,so_dien_thoai,ma_khach_hang,ghi_chu,trang_thai,ngay_dat)
-   SELECT r.id,r.trip,r.seat,r.base,r."feeId",r.fee,r."voucherId",r.discount,$2,$3,$4,$5,'Chờ thanh toán',(now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date
+  await c.query(`INSERT INTO public.ve(ma_ve,ma_chuyen,ma_ghe,gia_co_so_chot,ma_phu_thu,tien_phu_thu_chot,ma_khuyen_mai,tien_giam_chot,ma_khach_hang,trang_thai,ngay_dat)
+   SELECT r.id,r.trip,r.seat,r.base,r."feeId",r.fee,r."voucherId",r.discount,$2,'Chờ thanh toán',(now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date
    FROM jsonb_to_recordset($1::jsonb) AS r(id text,trip text,seat text,base bigint,"feeId" text,fee bigint,"voucherId" text,discount bigint)`,
-   [JSON.stringify(rows),contact.name,contact.phone,customerId,'Email liên hệ: '+contact.email]);
+   [JSON.stringify(rows),customerId]);
  }catch(e){if((e as {code?:string}).code==='23505')throw new ApiError('Mã vé hoặc ghế đã được đặt. Vui lòng tải lại danh sách.',409);throw e;}
  await c.query("INSERT INTO public.nhat_ky_ve(ma_ve,hanh_dong,ma_nguoi_thao_tac) SELECT unnest($1::text[]),'Khách hàng đặt vé',$2",[ids,customerId]);
  return (await c.query('SELECT '+ticketSelect+' FROM public.ve WHERE ma_ve=ANY($1::text[]) ORDER BY array_position($1::text[],ma_ve::text)',[ids])).rows;
@@ -99,14 +99,14 @@ export async function mutateTicket(user:User,body:Record<string,unknown>,custome
    const next=(await c.query("SELECT coalesce(max(substring(ma_ve from '^VE([0-9]+)$')::numeric),0)+1 AS next FROM public.ve")).rows[0].next;
    id='VE'+String(next).padStart(3,'0');
   } else id=text(v.id,30).toUpperCase();
-  const submittedName=text(v.name),phone=text(v.phone,10),trip=text(v.trip,20),seat=text(v.seat,10);
+  const phone=text(v.phone,10),trip=text(v.trip,20),seat=text(v.seat,10);
   if(!/^0[0-9]{9}$/.test(phone))throw new ApiError('Số điện thoại không hợp lệ.');
-  const name=await ticketContactName(c,phone,submittedName);
+  const account=await ticketCustomer(c,phone);
   // Manual issuance and administrator booking both validate the actual trip and seat.
   const q=await quote(c,trip,seat,automatic?String(body.voucher??'').trim():'');
   if(automatic && body.expectedTotal!==undefined && Number(body.expectedTotal)!==q.total)throw new ApiError('Giá đã thay đổi. Vui lòng tính lại giá trước khi đặt vé.',409);
   const price=automatic?q.total:amount(v.price);
-  await c.query("INSERT INTO public.ve(ma_ve,ma_chuyen,ten_hanh_khach,so_dien_thoai,ma_ghe,gia_co_so_chot,ma_phu_thu,tien_phu_thu_chot,ma_khuyen_mai,tien_giam_chot,trang_thai,ngay_dat,ma_khach_hang) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,(now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date,$12)",[id,trip,name,phone,seat,automatic?q.base:price,automatic?q.feeId:null,automatic?q.fee:0,automatic?q.voucherId:null,automatic?q.discount:0,automatic?'Chờ thanh toán':'Đã thanh toán',null]);
+  await c.query("INSERT INTO public.ve(ma_ve,ma_chuyen,ma_ghe,gia_co_so_chot,ma_phu_thu,tien_phu_thu_chot,ma_khuyen_mai,tien_giam_chot,trang_thai,ngay_dat,ma_khach_hang) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,(now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date,$10)",[id,trip,seat,automatic?q.base:price,automatic?q.feeId:null,automatic?q.fee:0,automatic?q.voucherId:null,automatic?q.discount:0,automatic?'Chờ thanh toán':'Đã thanh toán',account.id]);
   log=automatic?'Quản trị viên đặt vé':'Xuất vé thủ công';
  } else {
   id=text(v.id,30);const old=(await c.query('SELECT * FROM public.ve WHERE ma_ve=$1 FOR UPDATE',[id])).rows[0];

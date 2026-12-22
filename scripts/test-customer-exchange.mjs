@@ -7,11 +7,12 @@ assert.ok(local(new URL(base).hostname)&&!process.env.DATABASE_URL&&local(proces
 const db=new(require('pg').Pool)(),tag='EX'+randomBytes(4).toString('hex'),ids=[],tokens=[],tripIds=[];let customer,admin;
 async function session(role){const user=(await db.query('SELECT ma_tai_khoan FROM public.tai_khoan WHERE vai_tro=$1 AND NOT da_khoa LIMIT 1',[role])).rows[0];assert.ok(user);const token=randomBytes(32).toString('hex'),hash=createHash('sha256').update(token).digest('hex');tokens.push(hash);await db.query("INSERT INTO public.phien_dang_nhap VALUES($1,$2,now()+interval '10 minutes')",[hash,user.ma_tai_khoan]);return {id:user.ma_tai_khoan,cookie:'funtrip_session='+token};}
 async function api(id,body,status=200,cookie=customer.cookie){const r=await fetch(base+'/api/tickets/'+id+'/exchange',{method:body?'POST':'GET',headers:{'Content-Type':'application/json',...(cookie?{cookie}:{})},...(body?{body:JSON.stringify(body)}:{})});const data=await r.json();assert.equal(r.status,status,JSON.stringify(data));return data;}
-async function ticket(suffix,trip='A',seat='01',status='Đã thanh toán',owner=customer.id){const id='VE-'+tag+suffix;ids.push(id);await db.query('INSERT INTO public.ve(ma_ve,ma_chuyen,ma_ghe,ten_hanh_khach,so_dien_thoai,gia_co_so_chot,trang_thai,ma_khach_hang) VALUES($1,$2,$3,$4,$5,3000,$6,$7)',[id,tag+trip,seat,'Khách thử đổi vé','0901234567',status,owner]);return id;}
+async function ticket(suffix,trip='A',seat='01',status='Đã thanh toán',owner=customer.id){const id='VE-'+tag+suffix;ids.push(id);await db.query('INSERT INTO public.ve(ma_ve,ma_chuyen,ma_ghe,gia_co_so_chot,trang_thai,ma_khach_hang) VALUES($1,$2,$3,3000,$4,$5)',[id,tag+trip,seat,status,owner]);return id;}
 const read=async id=>(await db.query('SELECT ma_chuyen,ma_ghe,gia_ve::int AS price,trang_thai FROM public.ve WHERE ma_ve=$1',[id])).rows[0];
 const qr=async id=>{const r=await fetch(base+'/api/tickets/'+id+'/qr',{headers:{cookie:customer.cookie}});assert.equal(r.status,200);return Buffer.from(await r.arrayBuffer());};
 try{
  customer=await session('Khách hàng');admin=await session('Quản trị viên');
+ await db.query("INSERT INTO public.tai_khoan(ma_tai_khoan,ho_ten,so_dien_thoai,vai_tro) VALUES($1,'Other customer',$2,'Khách hàng')",[tag+'U','08'+String(randomInt(0,100000000)).padStart(8,'0')]);
  for(const reverse of [false,true])await db.query('INSERT INTO public.tuyen_duong(ma_tuyen,ten_tuyen,diem_di,diem_den,quang_duong_km,thoi_gian_phut) VALUES($1::text,$1::text,$2,$3,100,120)',[tag+(reverse?'R':''),reverse?'Bến đến '+tag:'Bến đi '+tag,reverse?'Bến đi '+tag:'Bến đến '+tag]);
  await db.query('INSERT INTO public.tuyen_duong(ma_tuyen,ten_tuyen,diem_di,diem_den,quang_duong_km,thoi_gian_phut) VALUES($1::text,$1::text,$2,$3,200,180)',[tag+'X','Bến đi '+tag,'Bến khác '+tag]);
  await db.query("INSERT INTO public.tai_xe(ma_tai_xe,ho_ten,so_dien_thoai,hang_bang_lai) VALUES($1,'Tài xế thử','0901234567','E')",[tag]);
@@ -21,7 +22,7 @@ try{
  await db.query("INSERT INTO public.gia_co_so(ma_gia,ma_tuyen,loai_xe,pham_vi_ghe,so_tien) VALUES($1,$2,'Giường nằm','Tất cả',9000)",[tag+'G',tag]);
  await db.query("INSERT INTO public.gia_co_so(ma_gia,ma_tuyen,loai_xe,pham_vi_ghe,so_tien) VALUES($1,$1,'Ghế ngồi','Tất cả',12000)",[tag+'X']);
  tripIds.push(tag+'X');await db.query("INSERT INTO public.chuyen_xe(ma_chuyen,ma_tuyen,ma_xe,ma_tai_xe,gio_xuat_ben,gio_den_du_kien) VALUES($1,$2,$3,$3,clock_timestamp()+interval '90 hours',clock_timestamp()+interval '93 hours')",[tag+'X',tag+'X',tag]);
- const primary=await ticket('P'),other=await ticket('OTHER','A','03','Đã thanh toán',admin.id);await ticket('BUSY','B','02');
+ const primary=await ticket('P'),other=await ticket('OTHER','A','03','Đã thanh toán',tag+'U');await ticket('BUSY','B','02');
  const late=await ticket('LATE','L'),done=await ticket('DONE','DONE'),boarded=await ticket('BOARDED','A','04','Đã lên xe'),canceled=await ticket('CANCELED','A','05','Đã hủy'),pending=await ticket('PENDING','A','06','Chờ thanh toán'),refunded=await ticket('REFUNDED','A','07');await db.query('UPDATE public.ve SET da_hoan_tien=true WHERE ma_ve=$1',[refunded]);
  await api(primary,undefined,401,'');await api(primary,{trip:tag+'B',seat:'01'},401,'');await api(other,undefined,403);await api(other,{trip:tag+'B',seat:'01'},403);
  for(const id of [late,done,boarded,canceled,pending,refunded]){await api(id,undefined,409);await api(id,{trip:tag+'B',seat:'01'},409);}
@@ -47,4 +48,5 @@ try{
 }finally{try{
  if(ids.length){await db.query('DELETE FROM public.giao_dich_hoan_tien WHERE hoan_tien_id IN(SELECT id FROM public.hoan_tien WHERE ma_ve=ANY($1::text[]))',[ids]);await db.query('DELETE FROM public.hoan_tien WHERE ma_ve=ANY($1::text[])',[ids]);await db.query('DELETE FROM public.giao_dich_thanh_toan WHERE thanh_toan_id IN(SELECT id FROM public.thanh_toan WHERE ma_ve=ANY($1::text[]))',[ids]);await db.query('DELETE FROM public.thanh_toan WHERE ma_ve=ANY($1::text[])',[ids]);await db.query('DELETE FROM public.nhat_ky_ve WHERE ma_ve=ANY($1::text[])',[ids]);await db.query('DELETE FROM public.ve WHERE ma_ve=ANY($1::text[])',[ids]);}
  await db.query('DELETE FROM public.phien_dang_nhap WHERE token_hash=ANY($1::text[])',[tokens]);await db.query('DELETE FROM public.gia_co_so WHERE ma_gia=ANY($1::text[])',[[tag,tag+'G',tag+'X']]);await db.query('DELETE FROM public.chuyen_xe WHERE ma_chuyen=ANY($1::text[])',[tripIds]);await db.query('DELETE FROM public.phuong_tien WHERE ma_xe=ANY($1::text[])',[[tag,tag+'G']]);await db.query('DELETE FROM public.tai_xe WHERE ma_tai_xe=$1',[tag]);await db.query('DELETE FROM public.tuyen_duong WHERE ma_tuyen=ANY($1::text[])',[[tag,tag+'R',tag+'X']]);
+ await db.query('DELETE FROM public.tai_khoan WHERE ma_tai_khoan=$1',[tag+'U']);
 }finally{await db.end();}}

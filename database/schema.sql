@@ -92,9 +92,6 @@ CREATE TABLE IF NOT EXISTS public.ma_giam_gia (
 CREATE TABLE IF NOT EXISTS public.ve (
     ma_ve varchar(30) PRIMARY KEY,
     ma_chuyen varchar(20) NOT NULL REFERENCES public.chuyen_xe (ma_chuyen),
-    ten_hanh_khach text NOT NULL,
-    so_dien_thoai varchar(10) NOT NULL
-        CHECK (so_dien_thoai ~ '^0[0-9]{9}$'),
     ma_ghe varchar(10) NOT NULL,
     gia_co_so_chot bigint NOT NULL CHECK (gia_co_so_chot >= 0),
     ma_phu_thu varchar(30) REFERENCES public.phu_thu (ma_phu_thu),
@@ -281,5 +278,50 @@ CREATE TABLE IF NOT EXISTS public.giao_dich_doi_ve (
  nhan_luc timestamptz NOT NULL DEFAULT clock_timestamp()
 );
 -- END TICKET EXCHANGES
+
+-- Ticket contacts now come from the registered customer, not editable copies on VE.
+-- Preserve pre-migration data, including guest sales, without assigning private tickets by phone.
+CREATE TABLE IF NOT EXISTS public.lien_he_ve_cu (
+ ma_ve varchar(30) PRIMARY KEY REFERENCES public.ve(ma_ve) ON DELETE CASCADE,
+ ten_hanh_khach text NOT NULL,
+ so_dien_thoai varchar(10) NOT NULL,
+ luu_luc timestamptz NOT NULL DEFAULT clock_timestamp()
+);
+COMMENT ON TABLE public.lien_he_ve_cu IS 'Read-only application fallback for historical ticket contacts; new bookings use TAI_KHOAN.';
+DO $$
+BEGIN
+ IF EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='ve' AND column_name='ten_hanh_khach') THEN
+  INSERT INTO public.lien_he_ve_cu(ma_ve,ten_hanh_khach,so_dien_thoai)
+   SELECT ma_ve,ten_hanh_khach,so_dien_thoai FROM public.ve ON CONFLICT(ma_ve) DO NOTHING;
+  IF EXISTS(SELECT 1 FROM public.ve v LEFT JOIN public.lien_he_ve_cu l USING(ma_ve)
+    WHERE l.ma_ve IS NULL OR l.ten_hanh_khach IS DISTINCT FROM v.ten_hanh_khach OR l.so_dien_thoai IS DISTINCT FROM v.so_dien_thoai) THEN
+   RAISE EXCEPTION 'Ticket contact archive could not be verified; original columns were not removed.';
+  END IF;
+  ALTER TABLE public.ve DROP COLUMN ten_hanh_khach, DROP COLUMN so_dien_thoai;
+ END IF;
+END $$;
+CREATE OR REPLACE VIEW public.lien_he_ve AS
+ SELECT v.ma_ve,
+  CASE WHEN v.ma_khach_hang IS NOT NULL THEN a.ho_ten ELSE l.ten_hanh_khach END AS ten_hanh_khach,
+  CASE WHEN v.ma_khach_hang IS NOT NULL THEN a.so_dien_thoai ELSE l.so_dien_thoai END AS so_dien_thoai
+ FROM public.ve v LEFT JOIN public.tai_khoan a ON a.ma_tai_khoan=v.ma_khach_hang
+ LEFT JOIN public.lien_he_ve_cu l ON l.ma_ve=v.ma_ve;
+
+-- Nullable ownership is retained only for historical guest tickets. All NEW tickets need an active customer.
+CREATE OR REPLACE FUNCTION public.kiem_tra_chu_ve() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+ IF TG_OP='UPDATE' AND NEW.ma_khach_hang IS NOT DISTINCT FROM OLD.ma_khach_hang THEN RETURN NEW; END IF;
+ IF NEW.ma_khach_hang IS NULL THEN
+  RAISE EXCEPTION 'A ticket requires a customer account' USING ERRCODE='23514',CONSTRAINT='ve_can_tai_khoan';
+ END IF;
+ PERFORM 1 FROM public.tai_khoan WHERE ma_tai_khoan=NEW.ma_khach_hang AND vai_tro='Khách hàng' AND NOT da_khoa FOR SHARE;
+ IF NOT FOUND THEN
+  RAISE EXCEPTION 'Ticket owner must be an active customer' USING ERRCODE='23514',CONSTRAINT='ve_can_tai_khoan';
+ END IF;
+ RETURN NEW;
+END $$;
+DROP TRIGGER IF EXISTS ve_kiem_tra_chu ON public.ve;
+CREATE TRIGGER ve_kiem_tra_chu BEFORE INSERT OR UPDATE OF ma_khach_hang ON public.ve
+ FOR EACH ROW EXECUTE FUNCTION public.kiem_tra_chu_ve();
 
 COMMIT;

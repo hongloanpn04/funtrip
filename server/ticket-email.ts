@@ -1,3 +1,4 @@
+import { ticketContactSql } from './ticket-contact-sql';
 import QRCode from 'qrcode';
 import {createHash} from 'node:crypto';
 import type {PoolClient} from 'pg';
@@ -20,14 +21,14 @@ export async function queueTicketEmail(c:PoolClient,ticketId:string) {
 type MailLeg=PassLeg&{name:string;email:string;note:string|null;trip:string;seat:string;from:string;to:string;depart:string;arrive:string;price:number;status:string};
 async function message(c:PoolClient,ticketId:string,jobId:string) {
  const {rows}=await c.query(`SELECT v.ma_ve AS id,p.ma_nhom AS "group",p.ma_ve_luot_di AS pair,p.id::float8 AS "order",
- v.ten_hanh_khach AS name,a.email,v.ghi_chu AS note,v.ma_chuyen AS trip,v.ma_ghe AS seat,v.gia_ve::float8 AS price,v.trang_thai AS status,
+ ${ticketContactSql('v','ten_hanh_khach')} AS name,a.email,v.ghi_chu AS note,v.ma_chuyen AS trip,v.ma_ghe AS seat,v.gia_ve::float8 AS price,v.trang_thai AS status,
  r.diem_di AS "from",r.diem_den AS "to",t.gio_xuat_ben AS depart,t.gio_den_du_kien AS arrive
  FROM public.thanh_toan p JOIN public.ve v ON v.ma_ve=p.ma_ve LEFT JOIN public.tai_khoan a ON a.ma_tai_khoan=v.ma_khach_hang
  JOIN public.chuyen_xe t ON t.ma_chuyen=v.ma_chuyen JOIN public.tuyen_duong r ON r.ma_tuyen=t.ma_tuyen
  WHERE p.ma_ve=$1 OR p.ma_nhom=(SELECT ma_nhom FROM public.thanh_toan WHERE ma_ve=$1) ORDER BY p.id`,[ticketId]);
  const legs=rows as MailLeg[],recipient=legs.find(leg=>leg.id===ticketId)??legs[0];
  if(!recipient)return null;
- const email=recipient.note?.match(/(?:^|\n)Email liên hệ: ([^\r\n]+)/)?.[1]?.trim()||recipient.email;
+ const email=recipient.email||recipient.note?.match(/(?:^|\n)Email liên hệ: ([^\r\n]+)/)?.[1]?.trim();
  if(!/^\S+@\S+\.\S+$/.test(email??''))return null;
  const passes=boardingPasses(legs),roundTrip=passes.some(pass=>pass.length===2),attachments:{name:string;content:string}[]=[];
  const sections:string[]=[],text:string[]=[];

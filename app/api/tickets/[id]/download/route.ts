@@ -1,3 +1,4 @@
+import { ticketContactSql } from '@/server/ticket-contact-sql';
 import {requireUser} from '@/server/auth';
 import {db} from '@/server/db';
 import {ApiError,errorResponse} from '@/server/http';
@@ -11,7 +12,7 @@ export async function GET(request:Request,{params}:{params:Promise<{id:string}>}
     if(!anchor)throw new ApiError('Không tìm thấy vé.',404);
     if(user.role!=='Quản trị viên'&&anchor.ma_khach_hang!==user.id)throw new ApiError('Không có quyền tải vé.',403);
     const passes=await paymentPasses(id),ids=passes.find(pass=>pass.includes(id))??[id];
-    const {rows}=await db.query(`SELECT v.ma_ve AS id,v.ma_khach_hang AS owner,v.ten_hanh_khach AS name,v.so_dien_thoai AS phone,
+    const {rows}=await db.query(`SELECT v.ma_ve AS id,v.ma_khach_hang AS owner,${ticketContactSql('v','ten_hanh_khach')} AS name,${ticketContactSql('v','so_dien_thoai')} AS phone,
       v.ma_chuyen AS trip,v.ma_ghe AS seat,v.gia_ve::float8 AS price,v.trang_thai AS status,
       r.diem_di AS "from",r.diem_den AS "to",c.gio_xuat_ben AS departure,c.gio_den_du_kien AS arrival,x.loai_xe AS vehicle,x.bien_so AS plate
       FROM public.ve v JOIN public.chuyen_xe c ON c.ma_chuyen=v.ma_chuyen

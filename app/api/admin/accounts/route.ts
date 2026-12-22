@@ -17,7 +17,7 @@ async function createAccount(request: Request) {
   await c.query('BEGIN');
   await lockContactPhone(c,phone);
   await c.query('LOCK TABLE public.tai_khoan IN SHARE ROW EXCLUSIVE MODE');
-  await assertAccountPhone(c,phone,name,id);
+  await assertAccountPhone(c,phone,id);
   await c.query("INSERT INTO public.tai_khoan(ma_tai_khoan,ho_ten,so_dien_thoai,vai_tro,da_khoa,ten_dang_nhap,email,mat_khau_hash) VALUES($1,$2,$3::text,'Khách hàng',false,$3::text,$4,$5)",[id,name,phone,email,password]);
   await c.query('COMMIT');
   return Response.json({id},{status:201});

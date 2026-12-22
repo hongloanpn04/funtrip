@@ -23,6 +23,7 @@ INSERT INTO public.tai_khoan
     (ma_tai_khoan, ho_ten, so_dien_thoai, vai_tro)
 VALUES
     ('TK001', 'Nguyễn Minh Anh', '0901234560', 'Khách hàng'),
+    ('TK002', 'Trần Gia Huy', '0912345670', 'Khách hàng'),
     ('TK004', 'Trần Thanh Duy', '0987654321', 'Quản trị viên')
 ON CONFLICT (ma_tai_khoan) DO NOTHING;
 
@@ -53,15 +54,9 @@ VALUES
      100, '2026-12-01', '2026-12-31', 'Đơn từ 250.000 đồng', 250000)
 ON CONFLICT (ma_khuyen_mai) DO NOTHING;
 
-INSERT INTO public.ve
-    (ma_ve, ma_chuyen, ten_hanh_khach, so_dien_thoai, ma_ghe,
-     gia_co_so_chot, ma_phu_thu, tien_phu_thu_chot,
-     ma_khuyen_mai, tien_giam_chot, trang_thai, ngay_dat)
-VALUES
-    ('VE001', 'CX001', 'Nguyễn Minh Anh', '0901234560', '01',
-     280000, 'PT001', 40000, NULL, 0, 'Đã thanh toán', '2026-12-20'),
-    ('VE002', 'CX001', 'Trần Gia Huy', '0912345670', '02',
-     280000, 'PT001', 40000, 'KM001', 32000, 'Đã thanh toán', '2026-12-20')
+INSERT INTO public.ve (ma_ve,ma_chuyen,ma_khach_hang,ma_ghe,gia_co_so_chot,ma_phu_thu,tien_phu_thu_chot,ma_khuyen_mai,tien_giam_chot,trang_thai,ngay_dat) VALUES
+  ('VE001', 'CX001', (SELECT ma_tai_khoan FROM public.tai_khoan WHERE so_dien_thoai='0901234560' AND vai_tro='Khách hàng'), '01', 280000, 'PT001', 40000, NULL, 0, 'Đã thanh toán', '2026-12-20'),
+  ('VE002', 'CX001', (SELECT ma_tai_khoan FROM public.tai_khoan WHERE so_dien_thoai='0912345670' AND vai_tro='Khách hàng'), '02', 280000, 'PT001', 40000, 'KM001', 32000, 'Đã thanh toán', '2026-12-20')
 ON CONFLICT (ma_ve) DO NOTHING;
 
 INSERT INTO public.nhat_ky_ve
@@ -152,55 +147,55 @@ INSERT INTO public.chuyen_xe (ma_chuyen,ma_tuyen,ma_xe,ma_tai_xe,gio_xuat_ben,gi
   ('CX013', 'T007', 'X007', 'TX007', '2026-12-07 08:00:00+07', '2026-12-07T03:30:00.000Z', 'Đã lên lịch')
 ON CONFLICT DO NOTHING;
 
-INSERT INTO public.ve (ma_ve,ma_chuyen,ten_hanh_khach,so_dien_thoai,ma_ghe,gia_co_so_chot,ma_phu_thu,tien_phu_thu_chot,ma_khuyen_mai,tien_giam_chot,trang_thai,ngay_dat,ghi_chu) VALUES
-  ('VE003', 'CX002', 'Nguyễn Ngọc Mai', '0881000001', '01', 320000, NULL, 0, NULL, 0, 'Chờ thanh toán', '2026-11-18', 'Vé minh họa'),
-  ('VE004', 'CX002', 'Trần Minh Khang', '0881000002', '02', 320000, 'PT002', 20000, 'KM002', 34000, 'Đã thanh toán', '2026-11-18', 'Vé minh họa'),
-  ('VE005', 'CX002', 'Lê Thu Hà', '0881000003', '03', 320000, 'PT002', 20000, 'KM003', 20000, 'Đã thanh toán', '2026-11-18', 'Vé minh họa'),
-  ('VE006', 'CX002', 'Phạm Quốc Huy', '0881000004', '04', 320000, NULL, 0, NULL, 0, 'Đã hủy', '2026-11-18', 'Vé minh họa'),
-  ('VE007', 'CX003', 'Võ Bảo Ngọc', '0881000005', 'A01', 160000, NULL, 0, NULL, 0, 'Chờ thanh toán', '2026-11-18', 'Vé minh họa'),
-  ('VE008', 'CX003', 'Đặng Thanh Tâm', '0881000006', 'A02', 160000, 'PT002', 20000, 'KM002', 18000, 'Đã thanh toán', '2026-11-18', 'Vé minh họa'),
-  ('VE009', 'CX003', 'Bùi Anh Thư', '0881000007', 'A03', 160000, 'PT002', 20000, 'KM003', 20000, 'Đã thanh toán', '2026-11-18', 'Vé minh họa'),
-  ('VE010', 'CX003', 'Đỗ Gia Bảo', '0881000008', 'A04', 160000, NULL, 0, NULL, 0, 'Đã hủy', '2026-11-18', 'Vé minh họa'),
-  ('VE011', 'CX004', 'Nguyễn Ngọc Mai', '0881000001', '01', 140000, NULL, 0, NULL, 0, 'Chờ thanh toán', '2026-11-18', 'Vé minh họa'),
-  ('VE012', 'CX004', 'Trần Minh Khang', '0881000002', '02', 140000, 'PT002', 20000, 'KM002', 16000, 'Đã thanh toán', '2026-11-18', 'Vé minh họa'),
-  ('VE013', 'CX004', 'Lê Thu Hà', '0881000003', '03', 140000, 'PT002', 20000, 'KM003', 20000, 'Đã thanh toán', '2026-11-18', 'Vé minh họa'),
-  ('VE014', 'CX004', 'Phạm Quốc Huy', '0881000004', '04', 140000, NULL, 0, NULL, 0, 'Đã hủy', '2026-11-18', 'Vé minh họa'),
-  ('VE015', 'CX005', 'Võ Bảo Ngọc', '0881000005', '01', 120000, NULL, 0, NULL, 0, 'Chờ thanh toán', '2026-11-18', 'Vé minh họa'),
-  ('VE016', 'CX005', 'Đặng Thanh Tâm', '0881000006', '02', 120000, 'PT002', 20000, 'KM002', 14000, 'Đã thanh toán', '2026-11-18', 'Vé minh họa'),
-  ('VE017', 'CX005', 'Bùi Anh Thư', '0881000007', '03', 120000, 'PT002', 20000, 'KM003', 20000, 'Đã thanh toán', '2026-11-18', 'Vé minh họa'),
-  ('VE018', 'CX005', 'Đỗ Gia Bảo', '0881000008', '04', 120000, NULL, 0, NULL, 0, 'Đã hủy', '2026-11-18', 'Vé minh họa'),
-  ('VE019', 'CX006', 'Nguyễn Ngọc Mai', '0881000001', 'A01', 300000, NULL, 0, NULL, 0, 'Chờ thanh toán', '2026-11-18', 'Vé minh họa'),
-  ('VE020', 'CX006', 'Trần Minh Khang', '0881000002', 'A02', 300000, 'PT002', 20000, 'KM002', 32000, 'Đã thanh toán', '2026-11-18', 'Vé minh họa'),
-  ('VE021', 'CX006', 'Lê Thu Hà', '0881000003', 'A03', 300000, 'PT002', 20000, 'KM003', 20000, 'Đã thanh toán', '2026-11-18', 'Vé minh họa'),
-  ('VE022', 'CX006', 'Phạm Quốc Huy', '0881000004', 'A04', 300000, NULL, 0, NULL, 0, 'Đã hủy', '2026-11-18', 'Vé minh họa'),
-  ('VE023', 'CX007', 'Võ Bảo Ngọc', '0881000005', '01', 130000, NULL, 0, NULL, 0, 'Chờ thanh toán', '2026-11-18', 'Vé minh họa'),
-  ('VE024', 'CX007', 'Đặng Thanh Tâm', '0881000006', '02', 130000, 'PT002', 20000, 'KM002', 15000, 'Đã thanh toán', '2026-11-18', 'Vé minh họa'),
-  ('VE025', 'CX007', 'Bùi Anh Thư', '0881000007', '03', 130000, 'PT002', 20000, 'KM003', 20000, 'Đã thanh toán', '2026-11-18', 'Vé minh họa'),
-  ('VE026', 'CX007', 'Đỗ Gia Bảo', '0881000008', '04', 130000, NULL, 0, NULL, 0, 'Đã hủy', '2026-11-18', 'Vé minh họa'),
-  ('VE027', 'CX008', 'Nguyễn Ngọc Mai', '0881000001', '01', 320000, NULL, 0, NULL, 0, 'Chờ thanh toán', '2026-11-18', 'Vé minh họa'),
-  ('VE028', 'CX008', 'Trần Minh Khang', '0881000002', '02', 320000, 'PT002', 20000, 'KM002', 34000, 'Đã thanh toán', '2026-11-18', 'Vé minh họa'),
-  ('VE029', 'CX008', 'Lê Thu Hà', '0881000003', '03', 320000, 'PT002', 20000, 'KM003', 20000, 'Đã thanh toán', '2026-11-18', 'Vé minh họa'),
-  ('VE030', 'CX008', 'Phạm Quốc Huy', '0881000004', '04', 320000, NULL, 0, NULL, 0, 'Đã hủy', '2026-11-18', 'Vé minh họa'),
-  ('VE031', 'CX009', 'Võ Bảo Ngọc', '0881000005', 'A01', 160000, NULL, 0, NULL, 0, 'Chờ thanh toán', '2026-11-18', 'Vé minh họa'),
-  ('VE032', 'CX009', 'Đặng Thanh Tâm', '0881000006', 'A02', 160000, 'PT002', 20000, 'KM002', 18000, 'Đã thanh toán', '2026-11-18', 'Vé minh họa'),
-  ('VE033', 'CX009', 'Bùi Anh Thư', '0881000007', 'A03', 160000, 'PT002', 20000, 'KM003', 20000, 'Đã thanh toán', '2026-11-18', 'Vé minh họa'),
-  ('VE034', 'CX009', 'Đỗ Gia Bảo', '0881000008', 'A04', 160000, NULL, 0, NULL, 0, 'Đã hủy', '2026-11-18', 'Vé minh họa'),
-  ('VE035', 'CX010', 'Nguyễn Ngọc Mai', '0881000001', '01', 140000, NULL, 0, NULL, 0, 'Chờ thanh toán', '2026-11-18', 'Vé minh họa'),
-  ('VE036', 'CX010', 'Trần Minh Khang', '0881000002', '02', 140000, 'PT002', 20000, 'KM002', 16000, 'Đã thanh toán', '2026-11-18', 'Vé minh họa'),
-  ('VE037', 'CX010', 'Lê Thu Hà', '0881000003', '03', 140000, 'PT002', 20000, 'KM003', 20000, 'Đã thanh toán', '2026-11-18', 'Vé minh họa'),
-  ('VE038', 'CX010', 'Phạm Quốc Huy', '0881000004', '04', 140000, NULL, 0, NULL, 0, 'Đã hủy', '2026-11-18', 'Vé minh họa'),
-  ('VE039', 'CX011', 'Võ Bảo Ngọc', '0881000005', '01', 120000, NULL, 0, NULL, 0, 'Chờ thanh toán', '2026-11-18', 'Vé minh họa'),
-  ('VE040', 'CX011', 'Đặng Thanh Tâm', '0881000006', '02', 120000, 'PT002', 20000, 'KM002', 14000, 'Đã thanh toán', '2026-11-18', 'Vé minh họa'),
-  ('VE041', 'CX011', 'Bùi Anh Thư', '0881000007', '03', 120000, 'PT002', 20000, 'KM003', 20000, 'Đã thanh toán', '2026-11-18', 'Vé minh họa'),
-  ('VE042', 'CX011', 'Đỗ Gia Bảo', '0881000008', '04', 120000, NULL, 0, NULL, 0, 'Đã hủy', '2026-11-18', 'Vé minh họa'),
-  ('VE043', 'CX012', 'Nguyễn Ngọc Mai', '0881000001', 'A01', 300000, NULL, 0, NULL, 0, 'Chờ thanh toán', '2026-11-18', 'Vé minh họa'),
-  ('VE044', 'CX012', 'Trần Minh Khang', '0881000002', 'A02', 300000, 'PT002', 20000, 'KM002', 32000, 'Đã thanh toán', '2026-11-18', 'Vé minh họa'),
-  ('VE045', 'CX012', 'Lê Thu Hà', '0881000003', 'A03', 300000, 'PT002', 20000, 'KM003', 20000, 'Đã thanh toán', '2026-11-18', 'Vé minh họa'),
-  ('VE046', 'CX012', 'Phạm Quốc Huy', '0881000004', 'A04', 300000, NULL, 0, NULL, 0, 'Đã hủy', '2026-11-18', 'Vé minh họa'),
-  ('VE047', 'CX013', 'Võ Bảo Ngọc', '0881000005', '01', 130000, NULL, 0, NULL, 0, 'Chờ thanh toán', '2026-11-18', 'Vé minh họa'),
-  ('VE048', 'CX013', 'Đặng Thanh Tâm', '0881000006', '02', 130000, 'PT002', 20000, 'KM002', 15000, 'Đã thanh toán', '2026-11-18', 'Vé minh họa'),
-  ('VE049', 'CX013', 'Bùi Anh Thư', '0881000007', '03', 130000, 'PT002', 20000, 'KM003', 20000, 'Đã thanh toán', '2026-11-18', 'Vé minh họa'),
-  ('VE050', 'CX013', 'Đỗ Gia Bảo', '0881000008', '04', 130000, NULL, 0, NULL, 0, 'Đã hủy', '2026-11-18', 'Vé minh họa')
+INSERT INTO public.ve (ma_ve,ma_chuyen,ma_khach_hang,ma_ghe,gia_co_so_chot,ma_phu_thu,tien_phu_thu_chot,ma_khuyen_mai,tien_giam_chot,trang_thai,ngay_dat,ghi_chu) VALUES
+  ('VE003', 'CX002', (SELECT ma_tai_khoan FROM public.tai_khoan WHERE so_dien_thoai='0881000001' AND vai_tro='Khách hàng'), '01', 320000, NULL, 0, NULL, 0, 'Chờ thanh toán', '2026-11-18', 'Vé minh họa'),
+  ('VE004', 'CX002', (SELECT ma_tai_khoan FROM public.tai_khoan WHERE so_dien_thoai='0881000002' AND vai_tro='Khách hàng'), '02', 320000, 'PT002', 20000, 'KM002', 34000, 'Đã thanh toán', '2026-11-18', 'Vé minh họa'),
+  ('VE005', 'CX002', (SELECT ma_tai_khoan FROM public.tai_khoan WHERE so_dien_thoai='0881000003' AND vai_tro='Khách hàng'), '03', 320000, 'PT002', 20000, 'KM003', 20000, 'Đã thanh toán', '2026-11-18', 'Vé minh họa'),
+  ('VE006', 'CX002', (SELECT ma_tai_khoan FROM public.tai_khoan WHERE so_dien_thoai='0881000004' AND vai_tro='Khách hàng'), '04', 320000, NULL, 0, NULL, 0, 'Đã hủy', '2026-11-18', 'Vé minh họa'),
+  ('VE007', 'CX003', (SELECT ma_tai_khoan FROM public.tai_khoan WHERE so_dien_thoai='0881000005' AND vai_tro='Khách hàng'), 'A01', 160000, NULL, 0, NULL, 0, 'Chờ thanh toán', '2026-11-18', 'Vé minh họa'),
+  ('VE008', 'CX003', (SELECT ma_tai_khoan FROM public.tai_khoan WHERE so_dien_thoai='0881000006' AND vai_tro='Khách hàng'), 'A02', 160000, 'PT002', 20000, 'KM002', 18000, 'Đã thanh toán', '2026-11-18', 'Vé minh họa'),
+  ('VE009', 'CX003', (SELECT ma_tai_khoan FROM public.tai_khoan WHERE so_dien_thoai='0881000007' AND vai_tro='Khách hàng'), 'A03', 160000, 'PT002', 20000, 'KM003', 20000, 'Đã thanh toán', '2026-11-18', 'Vé minh họa'),
+  ('VE010', 'CX003', (SELECT ma_tai_khoan FROM public.tai_khoan WHERE so_dien_thoai='0881000008' AND vai_tro='Khách hàng'), 'A04', 160000, NULL, 0, NULL, 0, 'Đã hủy', '2026-11-18', 'Vé minh họa'),
+  ('VE011', 'CX004', (SELECT ma_tai_khoan FROM public.tai_khoan WHERE so_dien_thoai='0881000001' AND vai_tro='Khách hàng'), '01', 140000, NULL, 0, NULL, 0, 'Chờ thanh toán', '2026-11-18', 'Vé minh họa'),
+  ('VE012', 'CX004', (SELECT ma_tai_khoan FROM public.tai_khoan WHERE so_dien_thoai='0881000002' AND vai_tro='Khách hàng'), '02', 140000, 'PT002', 20000, 'KM002', 16000, 'Đã thanh toán', '2026-11-18', 'Vé minh họa'),
+  ('VE013', 'CX004', (SELECT ma_tai_khoan FROM public.tai_khoan WHERE so_dien_thoai='0881000003' AND vai_tro='Khách hàng'), '03', 140000, 'PT002', 20000, 'KM003', 20000, 'Đã thanh toán', '2026-11-18', 'Vé minh họa'),
+  ('VE014', 'CX004', (SELECT ma_tai_khoan FROM public.tai_khoan WHERE so_dien_thoai='0881000004' AND vai_tro='Khách hàng'), '04', 140000, NULL, 0, NULL, 0, 'Đã hủy', '2026-11-18', 'Vé minh họa'),
+  ('VE015', 'CX005', (SELECT ma_tai_khoan FROM public.tai_khoan WHERE so_dien_thoai='0881000005' AND vai_tro='Khách hàng'), '01', 120000, NULL, 0, NULL, 0, 'Chờ thanh toán', '2026-11-18', 'Vé minh họa'),
+  ('VE016', 'CX005', (SELECT ma_tai_khoan FROM public.tai_khoan WHERE so_dien_thoai='0881000006' AND vai_tro='Khách hàng'), '02', 120000, 'PT002', 20000, 'KM002', 14000, 'Đã thanh toán', '2026-11-18', 'Vé minh họa'),
+  ('VE017', 'CX005', (SELECT ma_tai_khoan FROM public.tai_khoan WHERE so_dien_thoai='0881000007' AND vai_tro='Khách hàng'), '03', 120000, 'PT002', 20000, 'KM003', 20000, 'Đã thanh toán', '2026-11-18', 'Vé minh họa'),
+  ('VE018', 'CX005', (SELECT ma_tai_khoan FROM public.tai_khoan WHERE so_dien_thoai='0881000008' AND vai_tro='Khách hàng'), '04', 120000, NULL, 0, NULL, 0, 'Đã hủy', '2026-11-18', 'Vé minh họa'),
+  ('VE019', 'CX006', (SELECT ma_tai_khoan FROM public.tai_khoan WHERE so_dien_thoai='0881000001' AND vai_tro='Khách hàng'), 'A01', 300000, NULL, 0, NULL, 0, 'Chờ thanh toán', '2026-11-18', 'Vé minh họa'),
+  ('VE020', 'CX006', (SELECT ma_tai_khoan FROM public.tai_khoan WHERE so_dien_thoai='0881000002' AND vai_tro='Khách hàng'), 'A02', 300000, 'PT002', 20000, 'KM002', 32000, 'Đã thanh toán', '2026-11-18', 'Vé minh họa'),
+  ('VE021', 'CX006', (SELECT ma_tai_khoan FROM public.tai_khoan WHERE so_dien_thoai='0881000003' AND vai_tro='Khách hàng'), 'A03', 300000, 'PT002', 20000, 'KM003', 20000, 'Đã thanh toán', '2026-11-18', 'Vé minh họa'),
+  ('VE022', 'CX006', (SELECT ma_tai_khoan FROM public.tai_khoan WHERE so_dien_thoai='0881000004' AND vai_tro='Khách hàng'), 'A04', 300000, NULL, 0, NULL, 0, 'Đã hủy', '2026-11-18', 'Vé minh họa'),
+  ('VE023', 'CX007', (SELECT ma_tai_khoan FROM public.tai_khoan WHERE so_dien_thoai='0881000005' AND vai_tro='Khách hàng'), '01', 130000, NULL, 0, NULL, 0, 'Chờ thanh toán', '2026-11-18', 'Vé minh họa'),
+  ('VE024', 'CX007', (SELECT ma_tai_khoan FROM public.tai_khoan WHERE so_dien_thoai='0881000006' AND vai_tro='Khách hàng'), '02', 130000, 'PT002', 20000, 'KM002', 15000, 'Đã thanh toán', '2026-11-18', 'Vé minh họa'),
+  ('VE025', 'CX007', (SELECT ma_tai_khoan FROM public.tai_khoan WHERE so_dien_thoai='0881000007' AND vai_tro='Khách hàng'), '03', 130000, 'PT002', 20000, 'KM003', 20000, 'Đã thanh toán', '2026-11-18', 'Vé minh họa'),
+  ('VE026', 'CX007', (SELECT ma_tai_khoan FROM public.tai_khoan WHERE so_dien_thoai='0881000008' AND vai_tro='Khách hàng'), '04', 130000, NULL, 0, NULL, 0, 'Đã hủy', '2026-11-18', 'Vé minh họa'),
+  ('VE027', 'CX008', (SELECT ma_tai_khoan FROM public.tai_khoan WHERE so_dien_thoai='0881000001' AND vai_tro='Khách hàng'), '01', 320000, NULL, 0, NULL, 0, 'Chờ thanh toán', '2026-11-18', 'Vé minh họa'),
+  ('VE028', 'CX008', (SELECT ma_tai_khoan FROM public.tai_khoan WHERE so_dien_thoai='0881000002' AND vai_tro='Khách hàng'), '02', 320000, 'PT002', 20000, 'KM002', 34000, 'Đã thanh toán', '2026-11-18', 'Vé minh họa'),
+  ('VE029', 'CX008', (SELECT ma_tai_khoan FROM public.tai_khoan WHERE so_dien_thoai='0881000003' AND vai_tro='Khách hàng'), '03', 320000, 'PT002', 20000, 'KM003', 20000, 'Đã thanh toán', '2026-11-18', 'Vé minh họa'),
+  ('VE030', 'CX008', (SELECT ma_tai_khoan FROM public.tai_khoan WHERE so_dien_thoai='0881000004' AND vai_tro='Khách hàng'), '04', 320000, NULL, 0, NULL, 0, 'Đã hủy', '2026-11-18', 'Vé minh họa'),
+  ('VE031', 'CX009', (SELECT ma_tai_khoan FROM public.tai_khoan WHERE so_dien_thoai='0881000005' AND vai_tro='Khách hàng'), 'A01', 160000, NULL, 0, NULL, 0, 'Chờ thanh toán', '2026-11-18', 'Vé minh họa'),
+  ('VE032', 'CX009', (SELECT ma_tai_khoan FROM public.tai_khoan WHERE so_dien_thoai='0881000006' AND vai_tro='Khách hàng'), 'A02', 160000, 'PT002', 20000, 'KM002', 18000, 'Đã thanh toán', '2026-11-18', 'Vé minh họa'),
+  ('VE033', 'CX009', (SELECT ma_tai_khoan FROM public.tai_khoan WHERE so_dien_thoai='0881000007' AND vai_tro='Khách hàng'), 'A03', 160000, 'PT002', 20000, 'KM003', 20000, 'Đã thanh toán', '2026-11-18', 'Vé minh họa'),
+  ('VE034', 'CX009', (SELECT ma_tai_khoan FROM public.tai_khoan WHERE so_dien_thoai='0881000008' AND vai_tro='Khách hàng'), 'A04', 160000, NULL, 0, NULL, 0, 'Đã hủy', '2026-11-18', 'Vé minh họa'),
+  ('VE035', 'CX010', (SELECT ma_tai_khoan FROM public.tai_khoan WHERE so_dien_thoai='0881000001' AND vai_tro='Khách hàng'), '01', 140000, NULL, 0, NULL, 0, 'Chờ thanh toán', '2026-11-18', 'Vé minh họa'),
+  ('VE036', 'CX010', (SELECT ma_tai_khoan FROM public.tai_khoan WHERE so_dien_thoai='0881000002' AND vai_tro='Khách hàng'), '02', 140000, 'PT002', 20000, 'KM002', 16000, 'Đã thanh toán', '2026-11-18', 'Vé minh họa'),
+  ('VE037', 'CX010', (SELECT ma_tai_khoan FROM public.tai_khoan WHERE so_dien_thoai='0881000003' AND vai_tro='Khách hàng'), '03', 140000, 'PT002', 20000, 'KM003', 20000, 'Đã thanh toán', '2026-11-18', 'Vé minh họa'),
+  ('VE038', 'CX010', (SELECT ma_tai_khoan FROM public.tai_khoan WHERE so_dien_thoai='0881000004' AND vai_tro='Khách hàng'), '04', 140000, NULL, 0, NULL, 0, 'Đã hủy', '2026-11-18', 'Vé minh họa'),
+  ('VE039', 'CX011', (SELECT ma_tai_khoan FROM public.tai_khoan WHERE so_dien_thoai='0881000005' AND vai_tro='Khách hàng'), '01', 120000, NULL, 0, NULL, 0, 'Chờ thanh toán', '2026-11-18', 'Vé minh họa'),
+  ('VE040', 'CX011', (SELECT ma_tai_khoan FROM public.tai_khoan WHERE so_dien_thoai='0881000006' AND vai_tro='Khách hàng'), '02', 120000, 'PT002', 20000, 'KM002', 14000, 'Đã thanh toán', '2026-11-18', 'Vé minh họa'),
+  ('VE041', 'CX011', (SELECT ma_tai_khoan FROM public.tai_khoan WHERE so_dien_thoai='0881000007' AND vai_tro='Khách hàng'), '03', 120000, 'PT002', 20000, 'KM003', 20000, 'Đã thanh toán', '2026-11-18', 'Vé minh họa'),
+  ('VE042', 'CX011', (SELECT ma_tai_khoan FROM public.tai_khoan WHERE so_dien_thoai='0881000008' AND vai_tro='Khách hàng'), '04', 120000, NULL, 0, NULL, 0, 'Đã hủy', '2026-11-18', 'Vé minh họa'),
+  ('VE043', 'CX012', (SELECT ma_tai_khoan FROM public.tai_khoan WHERE so_dien_thoai='0881000001' AND vai_tro='Khách hàng'), 'A01', 300000, NULL, 0, NULL, 0, 'Chờ thanh toán', '2026-11-18', 'Vé minh họa'),
+  ('VE044', 'CX012', (SELECT ma_tai_khoan FROM public.tai_khoan WHERE so_dien_thoai='0881000002' AND vai_tro='Khách hàng'), 'A02', 300000, 'PT002', 20000, 'KM002', 32000, 'Đã thanh toán', '2026-11-18', 'Vé minh họa'),
+  ('VE045', 'CX012', (SELECT ma_tai_khoan FROM public.tai_khoan WHERE so_dien_thoai='0881000003' AND vai_tro='Khách hàng'), 'A03', 300000, 'PT002', 20000, 'KM003', 20000, 'Đã thanh toán', '2026-11-18', 'Vé minh họa'),
+  ('VE046', 'CX012', (SELECT ma_tai_khoan FROM public.tai_khoan WHERE so_dien_thoai='0881000004' AND vai_tro='Khách hàng'), 'A04', 300000, NULL, 0, NULL, 0, 'Đã hủy', '2026-11-18', 'Vé minh họa'),
+  ('VE047', 'CX013', (SELECT ma_tai_khoan FROM public.tai_khoan WHERE so_dien_thoai='0881000005' AND vai_tro='Khách hàng'), '01', 130000, NULL, 0, NULL, 0, 'Chờ thanh toán', '2026-11-18', 'Vé minh họa'),
+  ('VE048', 'CX013', (SELECT ma_tai_khoan FROM public.tai_khoan WHERE so_dien_thoai='0881000006' AND vai_tro='Khách hàng'), '02', 130000, 'PT002', 20000, 'KM002', 15000, 'Đã thanh toán', '2026-11-18', 'Vé minh họa'),
+  ('VE049', 'CX013', (SELECT ma_tai_khoan FROM public.tai_khoan WHERE so_dien_thoai='0881000007' AND vai_tro='Khách hàng'), '03', 130000, 'PT002', 20000, 'KM003', 20000, 'Đã thanh toán', '2026-11-18', 'Vé minh họa'),
+  ('VE050', 'CX013', (SELECT ma_tai_khoan FROM public.tai_khoan WHERE so_dien_thoai='0881000008' AND vai_tro='Khách hàng'), '04', 130000, NULL, 0, NULL, 0, 'Đã hủy', '2026-11-18', 'Vé minh họa')
 ON CONFLICT DO NOTHING;
 
 INSERT INTO public.nhat_ky_ve (ma_ve,thoi_diem,hanh_dong,ma_nguoi_thao_tac)

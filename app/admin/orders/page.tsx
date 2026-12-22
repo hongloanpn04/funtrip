@@ -268,11 +268,12 @@ export default function OrdersPage() {
           await saveTicket({ ...selected, trip, seat }, 'exchange');
         } else {
           const id = value('id').toUpperCase();
-          if (!id || !value('name') || tickets.some((ticket) => ticket.id === id)) {
-            setFormError('Vui lòng nhập họ tên và mã vé chưa được sử dụng.');
+          const account = accounts.find(account => account.phone === value('phone') && account.role === 'Khách hàng' && !account.locked);
+          if (!id || !account || tickets.some((ticket) => ticket.id === id)) {
+            setFormError('Vui lòng chọn tài khoản khách hàng và nhập mã vé chưa được sử dụng.');
             return;
           }
-          await saveTicket({ id, name: value('name'), phone: value('phone'), trip, seat, price: Number(value('price')), booked: bookingCalendar.format(new Date()), status: 'Đã thanh toán' }, 'create');
+          await saveTicket({ id, name: account.name, phone: account.phone, trip, seat, price: Number(value('price')), booked: bookingCalendar.format(new Date()), status: 'Đã thanh toán' }, 'create');
           setQuery('');
           setStatus('');
           setDay('');

@@ -99,7 +99,7 @@ try {
     const id='VT'+tag+suffix,code='TEST'+tag+suffix;voucherIds.push(id);voucherCodes[suffix]=code;
     await db.query("INSERT INTO public.ma_giam_gia(ma_khuyen_mai,ma_voucher,loai_giam,gia_tri_giam,gioi_han_luot,tu_ngay,den_ngay,don_toi_thieu) VALUES($1,$2,$3,$4,$5,(now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date+$6::int,(now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date+$7::int,$8)",[id,code,kind,value,quota,start,end,minimum]);
   }
-  await db.query("INSERT INTO public.ve(ma_ve,ma_chuyen,ten_hanh_khach,so_dien_thoai,ma_ghe,gia_co_so_chot,ma_khuyen_mai,tien_giam_chot,trang_thai) VALUES($1,$2,'Kiểm tra mã giảm giá','0901234567','B04',$3,$4,1000,'Đã thanh toán')",[voucherTicketId,tripIds[0],subtotal,'VT'+tag+'USED']);
+  await db.query("INSERT INTO public.ve(ma_ve,ma_chuyen,ma_khach_hang,ma_ghe,gia_co_so_chot,ma_khuyen_mai,tien_giam_chot,trang_thai) VALUES($1,$2,(SELECT ma_tai_khoan FROM public.tai_khoan WHERE vai_tro='Khách hàng' AND NOT da_khoa LIMIT 1),'B04',$3,$4,1000,'Đã thanh toán')",[voucherTicketId,tripIds[0],subtotal,'VT'+tag+'USED']);
   const options=(await quote(tripIds[0])).vouchers;
   for(const suffix of ['PERCENT','FIXED','LIMITED','EXACT','FREE'])assert.ok(options.some(option=>option.code===voucherCodes[suffix]),suffix+' should be available.');
   for(const suffix of ['MINIMUM','EXPIRED','FUTURE','USED'])assert.equal(options.some(option=>option.code===voucherCodes[suffix]),false,suffix+' should not be offered.');

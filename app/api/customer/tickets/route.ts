@@ -1,3 +1,4 @@
+import { ticketContactSql } from '@/server/ticket-contact-sql';
 import {latePaymentSql} from '@/server/late-payment';
 import {requireUser} from '@/server/auth';
 import {db} from '@/server/db';
@@ -10,7 +11,7 @@ export async function GET(request:Request){
   const user=await requireUser(request);
   await expireUnpaidTickets();
   const {rows}=await db.query(`
-   SELECT v.ma_ve AS id,v.ten_hanh_khach AS name,v.ma_chuyen AS trip,v.ma_ghe AS seat,
+   SELECT v.ma_ve AS id,${ticketContactSql('v','ten_hanh_khach')} AS name,v.ma_chuyen AS trip,v.ma_ghe AS seat,
     ${latePaymentSql('v.ma_ve')} AS "latePaymentReceived",
     (SELECT a.so_dien_thoai FROM public.tai_khoan a WHERE a.ma_tai_khoan=v.ma_khach_hang) AS phone,
     v.gia_ve::float8 AS price,v.trang_thai AS status,v.da_hoan_tien AS refunded,

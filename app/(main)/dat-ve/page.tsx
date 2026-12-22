@@ -29,13 +29,6 @@ interface SeatItem {
 
 type Leg = 'outbound' | 'return'; // lượt đi / lượt về
 
-// Thông tin liên hệ của người đi.
-interface BookingContact {
-  name: string;
-  phone: string;
-  email: string;
-}
-
 // Dữ liệu gửi lên khi đặt vé.
 interface BookingRequest {
   action: 'book';
@@ -46,7 +39,6 @@ interface BookingRequest {
   returnSeats?: string[];
   voucher: string;
   expectedTotal: number; // tổng tiền đang hiển thị, để server kiểm tra lại
-  contact: BookingContact;
 }
 
 // Giá vé server tính cho các ghế đã chọn.
@@ -210,16 +202,9 @@ function SeatBookingContent() {
   // Thông tin hành khách
   const [account, setAccount] = useState<User | null>(null);
   const [accountError, setAccountError] = useState('');
-  // Editable passenger contact, pre-filled once from the signed-in account; later account reloads keep user edits.
-  const [contact, setContact] = useState<BookingContact | null>(null);
-  const fullName = contact?.name ?? '';
-  const phone = contact?.phone ?? '';
-  const email = contact?.email ?? '';
-
-  // Sửa một ô thông tin liên hệ.
-  function updateContact(field: 'name' | 'phone' | 'email', value: string) {
-    setContact(previous => ({ ...(previous ?? { name: '', phone: '', email: '' }), [field]: value }));
-  }
+  const fullName = account?.name ?? '';
+  const phone = account?.phone ?? '';
+  const email = account?.email ?? '';
 
   // Tải tài khoản đang đăng nhập (chưa đăng nhập thì sang trang đăng nhập); tải lại khi quay lại cửa sổ.
   useEffect(() => {
@@ -236,8 +221,6 @@ function SeatBookingContent() {
         const user = result.user;
         setAccount(user);
         setAccountError('');
-        // Chỉ điền sẵn lần đầu; khách đã sửa thì giữ nguyên.
-        setContact(previous => previous ?? { name: user.name ?? '', phone: user.phone ?? '', email: user.email ?? '' });
       } catch (e) {
         if (!controller.signal.aborted) setAccountError(e instanceof Error ? e.message : 'Không thể tải thông tin tài khoản.');
       }
@@ -438,7 +421,7 @@ function SeatBookingContent() {
       setFormError('Vui lòng đợi tính giá vé.');
       return;
     }
-    await submitBooking({ action: 'book', ...selectionPayload(), voucher: appliedVoucher, expectedTotal: price.total, contact: bookingContact });
+    await submitBooking({ action: 'book', ...selectionPayload(), voucher: appliedVoucher, expectedTotal: price.total });
   }
 
   // Gửi yêu cầu đặt vé. acknowledgedTickets = các vé cùng ngày khách đã xác nhận vẫn muốn đặt thêm.
@@ -703,7 +686,7 @@ function SeatBookingContent() {
                 </button>
               </div>
 
-              <p className={styles.accountNote}>Thông tin được điền sẵn từ tài khoản. Bạn có thể sửa để đặt vé cho người đi khác; vé điện tử sẽ gửi đến email liên hệ.</p>
+              <p className={styles.accountNote}>Thông tin lấy từ tài khoản của bạn. Cần thay đổi, vui lòng cập nhật tại Thông tin cá nhân.</p>
               {(formError || pricingError || accountError) && (
                 <div className={styles.errorAlert} role="alert">{formError || pricingError || accountError}</div>
               )}
@@ -722,7 +705,7 @@ function SeatBookingContent() {
                       autoComplete="name"
                       placeholder={account ? "Nhập họ và tên người đi" : "Đang tải thông tin…"}
                       value={fullName}
-                      onChange={event => updateContact('name', event.target.value)}
+                      disabled
                       className={styles.textInput}
                     />
                   </div>
@@ -742,7 +725,7 @@ function SeatBookingContent() {
                       autoComplete="tel"
                       placeholder={account ? "VD: 0901234567" : "Đang tải thông tin…"}
                       value={phone}
-                      onChange={event => updateContact('phone', event.target.value.replace(/\D/g, '').slice(0, 10))}
+                      disabled
                       className={styles.textInput}
                     />
                   </div>
@@ -761,7 +744,7 @@ function SeatBookingContent() {
                       autoComplete="email"
                       placeholder={account ? "Nhập email nhận vé" : "Đang tải thông tin…"}
                       value={email}
-                      onChange={event => updateContact('email', event.target.value)}
+                      disabled
                       className={styles.textInput}
                     />
                   </div>

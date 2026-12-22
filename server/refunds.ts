@@ -1,3 +1,4 @@
+import { ticketContactSql } from './ticket-contact-sql';
 import { randomInt, randomUUID } from 'node:crypto';
 import { db } from './db';
 import { ApiError, text } from './http';
@@ -19,7 +20,7 @@ const selectRefund = `r.id,r.ma_ve AS "ticketId",r.ma_hoan AS reference,r.so_tie
  (SELECT g.ghi_chu FROM public.giao_dich_hoan_tien g WHERE g.hoan_tien_id=r.id AND g.ket_qua='Cần đối soát' ORDER BY g.nhan_luc DESC,g.sepay_id DESC LIMIT 1) AS issue`;
 
 export async function readRefund(ticketId: string) {
-  const ticket = (await db.query(`SELECT v.ma_ve AS id,v.ten_hanh_khach AS name,v.gia_ve::float8 AS amount,v.trang_thai AS status,v.da_hoan_tien AS refunded,
+  const ticket = (await db.query(`SELECT v.ma_ve AS id,${ticketContactSql('v','ten_hanh_khach')} AS name,v.gia_ve::float8 AS amount,v.trang_thai AS status,v.da_hoan_tien AS refunded,
     c.gio_xuat_ben AS departure,c.trang_thai AS trip_status,clock_timestamp() AS server_now,
     EXISTS(SELECT 1 FROM public.doi_ve d WHERE d.ma_ve_cu=v.ma_ve AND d.trang_thai='Chờ thanh toán') AS exchange_pending
     FROM public.ve v JOIN public.chuyen_xe c ON c.ma_chuyen=v.ma_chuyen WHERE v.ma_ve=$1`, [ticketId])).rows[0];

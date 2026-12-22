@@ -49,7 +49,7 @@ try {
   const used = await route('C'); await price(used);
   const scheduled = (await api('/api/chuyen_xe', 'POST', trip(used), 201)).value.id;
   const ticket = tag + 'VE';
-  await db.query("INSERT INTO public.ve(ma_ve,ma_chuyen,ten_hanh_khach,so_dien_thoai,ma_ghe,gia_co_so_chot,trang_thai) VALUES($1,$2,'Khách thử','0901234567','01',10000,'Đã hủy')", [ticket, scheduled]);
+  await db.query("INSERT INTO public.ve(ma_ve,ma_chuyen,ma_khach_hang,ma_ghe,gia_co_so_chot,trang_thai) VALUES($1,$2,(SELECT ma_tai_khoan FROM public.tai_khoan WHERE vai_tro='Khách hàng' AND NOT da_khoa LIMIT 1),'01',10000,'Đã hủy')", [ticket, scheduled]);
   const blocked = await remove(used, 409);
   assert.ok(blocked.value.message.includes(scheduled));
   assert.equal(await count('gia_co_so', 'ma_tuyen', used), 1);

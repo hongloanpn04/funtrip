@@ -21,7 +21,7 @@ const challengeId = (value: unknown) => {
 async function available(client: PoolClient, username: string, email: string, phone: string, name: string, id: string) {
   if ((await client.query('SELECT 1 FROM public.tai_khoan WHERE so_dien_thoai=$1', [phone])).rowCount) throw new RegistrationPhoneUsed();
   if ((await client.query('SELECT 1 FROM public.tai_khoan WHERE lower(ten_dang_nhap)=lower($1) OR lower(email)=$2', [username, email])).rowCount) throw new ApiError('Số điện thoại hoặc email đã được sử dụng.', 409);
-  await assertAccountPhone(client, phone, name, id);
+  await assertAccountPhone(client, phone, id);
 }
 
 // These counters commit independently of delivery so failed sends cannot bypass the limits.

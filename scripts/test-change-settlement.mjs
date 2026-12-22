@@ -44,7 +44,7 @@ try{
   for(const [id,route,hours,status] of [['A','AB',48,'Đã lên lịch'],['B','AB',72,'Đã lên lịch'],['C','CD',60,'Đã lên lịch'],['E','EF',60,'Đã lên lịch'],['R','BA',96,'Đã lên lịch'],['RLATE','BA',120,'Đã lên lịch'],['TOOLATE','AB',130,'Đã lên lịch'],['EARLY','BA',49,'Đã lên lịch'],['LOCKED','AB',11,'Đã lên lịch'],['CLOSED','AB',60,'Đã hủy']]){
     await db.query("INSERT INTO public.chuyen_xe(ma_chuyen,ma_tuyen,ma_xe,ma_tai_xe,gio_xuat_ben,gio_den_du_kien,trang_thai) VALUES($1,$2,'BUS','D',clock_timestamp()+$3::int*interval '1 hour',clock_timestamp()+($3::int+2)*interval '1 hour',$4)",[id,route,hours,status]);
   }
-  async function ticket(id,trip,seat,price=100000){await db.query("INSERT INTO public.ve(ma_ve,ma_chuyen,ma_ghe,ten_hanh_khach,so_dien_thoai,gia_co_so_chot,trang_thai,ma_khach_hang) VALUES($1,$2,$3,'Khách thử','0900000001',$4,'Đã thanh toán',$5)",[id,trip,seat,price,owner.id]);return id;}
+  async function ticket(id,trip,seat,price=100000){await db.query("INSERT INTO public.ve(ma_ve,ma_chuyen,ma_ghe,gia_co_so_chot,trang_thai,ma_khach_hang) VALUES($1,$2,$3,$4,'Đã thanh toán',$5)",[id,trip,seat,price,owner.id]);return id;}
   const change=load('server/ticket-changes.ts');
   const read=async id=>(await db.query('SELECT * FROM public.ve WHERE ma_ve=$1',[id])).rows[0];
   const confirm=async(user,id,trip,seat)=>{const quote=await change.exchangeQuote(user,id,{trip,seat});return change.confirmExchange(user,id,{trip,seat,expectedDifference:quote.settlement.difference,...bank});};

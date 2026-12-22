@@ -10,7 +10,7 @@ let serial=0;
 async function booking(owner,index,ageMinutes,status,seats){
  const createdAt=new Date(Date.now()-ageMinutes*60000).toISOString();
  for(const seat of seats){const id='FQ'+tag+(++serial);ticketIds.push(id);
-  await db.query('INSERT INTO public.ve(ma_ve,ma_chuyen,ten_hanh_khach,so_dien_thoai,ma_ghe,gia_co_so_chot,trang_thai,ma_khach_hang) VALUES($1,$2,$3,$4,$5,1000,$6,$7)',[id,tripIds[index],owner.name,owner.phone,seat,status,owner.id]);
+  await db.query('INSERT INTO public.ve(ma_ve,ma_chuyen,ma_ghe,gia_co_so_chot,trang_thai,ma_khach_hang) VALUES($1,$2,$3,1000,$4,$5)',[id,tripIds[index],seat,status,owner.id]);
   await db.query("INSERT INTO public.thanh_toan(ma_ve,ma_thanh_toan,so_tien,ngan_hang,so_tai_khoan,ten_chu_tai_khoan,tao_luc) VALUES($1,$2,1000,'TEST','0000001','TEST',$3)",[id,'FQP'+tag+serial,createdAt]);
  }
 }

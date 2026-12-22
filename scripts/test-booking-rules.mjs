@@ -1,5 +1,7 @@
 // Kiểm tra 3 quy tắc đặt vé phía server: số điện thoại trên vé, ngừng bán trước giờ chạy, xem giá không bị khóa.
 import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {setTimeout as delay} from 'node:timers/promises';
 import { createRequire } from 'node:module';
 import { createHash, createHmac, randomBytes, randomInt } from 'node:crypto';
 
@@ -20,9 +22,12 @@ async function api(path, body, cookie = '', expected = 200, method = body ? 'POS
   if (expected !== null) assert.equal(response.status, expected, path + ': ' + JSON.stringify(data));
   return { data, status: response.status, cookie: response.headers.get('set-cookie')?.split(';')[0] };
 }
-async function register(suffix, name, number, expected = 201) {
-  const result = await api('/api/auth/register', { username: tag + suffix, name, phone: number, email: tag + suffix + '@example.test', password: 'RulesTest123!' }, '', expected);
-  return { ...result, name, phone: number, email: (tag + suffix + '@example.test').toLowerCase() };
+async function register(suffix, name, number) {
+  const id=tag+suffix, email=(id+'@example.test').toLowerCase();
+  await db.query("INSERT INTO public.tai_khoan(ma_tai_khoan,ho_ten,so_dien_thoai,email,ten_dang_nhap,vai_tro) VALUES($1::text,$2,$3,$4,$1::text,'Khách hàng')",[id,name,number,email]);
+  const session=randomBytes(32).toString('hex');
+  await db.query("INSERT INTO public.phien_dang_nhap VALUES($1,$2,now()+interval '15 minutes')",[createHash('sha256').update(session).digest('hex'),id]);
+  return {id,name,phone:number,email,cookie:'funtrip_session='+session};
 }
 async function book(customer, selection, contact, expected = 201) {
   const { total } = (await api('/api/bookings', { action: 'quote', ...selection }, customer.cookie)).data;
@@ -49,26 +54,23 @@ try {
   for (const [id, route, wait] of [[trips.far, tag, '30 days'], [trips.back, tag + 'R', '32 days'], [trips.soon, tag, '20 minutes'], [trips.open, tag, '40 minutes']]) await db.query("INSERT INTO public.chuyen_xe(ma_chuyen,ma_tuyen,ma_xe,ma_tai_xe,gio_xuat_ben,gio_den_du_kien) VALUES($1,$2,$3,$3,now()+$4::interval,now()+$4::interval+interval '1 hour')", [id, route, tag, wait]);
   const a = await register('a', 'Khách A', phone()), b = await register('b', 'Khách B', phone());
 
-  // 1. Số điện thoại: khách đặt với tên nào cũng không chiếm số của người khác.
-  const shared = phone();
-  const typo = (await book(a, { trip: trips.far, seats: ['01'] }, { name: 'Tên gõ sai', phone: shared })).tickets[0];
-  await api('/api/customer', { action: 'cancel', ticket: { id: typo.id } }, a.cookie);
-  await book(a, { trip: trips.far, seats: ['01'] }, { name: 'Tên đúng', phone: shared });
-  const relative = (await book(a, { trip: trips.far, seats: ['03'] }, { name: 'Người nhà', phone: a.phone })).tickets[0];
-  assert.equal((await ticket(relative.id)).ten_hanh_khach, 'Người nhà');
-  await register('c', 'Chủ số thật', shared);
-  const byFriend = (await book(b, { trip: trips.far, seats: ['04'] }, { name: 'Khách A', phone: a.phone })).tickets[0];
+  // 1. Tickets always use their owner's contact, including administrator sales.
+  const own = (await book(a, { trip: trips.far, seats: ['01'] }, { name: 'Tên giả', phone: b.phone })).tickets[0];
+  assert.equal(own.name,a.name);assert.equal(own.phone,a.phone);
+  const friend = (await book(b, { trip: trips.far, seats: ['04'] }, { name: a.name, phone: a.phone })).tickets[0];
+  assert.equal(friend.name,b.name);assert.equal(friend.phone,b.phone);
   const moved = phone();
   await api('/api/customer/profile', { name: a.name, phone: moved, email: a.email }, a.cookie, 200, 'PUT');
-  assert.equal((await ticket(relative.id)).so_dien_thoai, moved);
-  assert.equal((await ticket(byFriend.id)).so_dien_thoai, a.phone, 'Changing a profile phone never rewrites another customer\'s ticket.');
-  const guest = phone(), adminBook = (name, seat) => api('/api/admin/tickets', { action: 'book', ticket: { name, phone: guest, trip: trips.far, seat } }, admin, null);
-  const guestTicket = await adminBook('Khách lẻ', '05');
-  assert.equal(guestTicket.status, 200, JSON.stringify(guestTicket.data));
-  assert.equal((await adminBook('Tên khác', '06')).status, 409, 'Administrator tickets keep one name per phone.');
-  await register('d', 'Tên khác', guest, 409);
-  await api('/api/admin/tickets', { action: 'cancel', ticket: { id: guestTicket.data.id, note: 'Nhập sai tên' } }, admin);
-  assert.equal((await adminBook('Tên khác', '06')).status, 200, 'A canceled ticket releases its phone.');
+  const contacts=(await db.query('SELECT * FROM public.lien_he_ve WHERE ma_ve=ANY($1::text[])',[[own.id,friend.id]])).rows;
+  assert.equal(contacts.find(t=>t.ma_ve===own.id).so_dien_thoai,moved);
+  assert.equal(contacts.find(t=>t.ma_ve===friend.id).so_dien_thoai,b.phone);
+  const number=phone(),adminBook=(seat)=>api('/api/admin/tickets',{action:'book',ticket:{name:'Tên giả',phone:number,trip:trips.far,seat}},admin,null);
+  assert.equal((await adminBook('05')).status,409,'Guest sales require an account first.');
+  const d=await register('d','Khách đã đăng ký',number);
+  const sold=await adminBook('05');assert.equal(sold.status,200);assert.equal(sold.data.name,d.name);
+  assert.equal((await ticket(sold.data.id)).ma_khach_hang,d.id);
+  await db.query('UPDATE public.tai_khoan SET da_khoa=true WHERE ma_tai_khoan=$1',[d.id]);
+  assert.equal((await adminBook('06')).status,409,'Locked accounts cannot buy tickets.');
 
   // 2. Ngừng bán trực tuyến 30 phút trước giờ chạy; tiền về sau giờ chạy không xác nhận vé.
   for (const path of ['/api/bookings', '/api/customer']) await api(path, { action: 'quote', trip: trips.soon, seats: ['01'], seat: '01' }, b.cookie, 400);
@@ -105,6 +107,18 @@ try {
   assert.deepEqual(payment.passes, [0, 1, 2].map(i => [tickets[i].id, tickets[i + 3].id]));
   await pay(payment);
   for (const item of tickets) assert.equal((await ticket(item.id)).trang_thai, 'Đã thanh toán');
+  if(process.env.EMAIL_CAPTURE_PATH){
+    let mail;
+    for(let attempt=0;attempt<60&&!mail;attempt++){
+      const contents=await readFile(process.env.EMAIL_CAPTURE_PATH,'utf8').catch(()=>'');
+      mail=contents.split('\n').filter(Boolean).map(line=>JSON.parse(line)).find(item=>item.body.subject.includes(tickets[0].id));
+      if(!mail)await delay(250);
+    }
+    assert.ok(mail,'Paid round-trip tickets must queue an email.');
+    assert.equal(mail.body.to[0].email,b.email);assert.equal(mail.body.to[0].name,b.name);
+    assert.equal(mail.body.attachment.length,3);
+  }
+
   await db.query("INSERT INTO public.ma_giam_gia(ma_khuyen_mai,ma_voucher,loai_giam,gia_tri_giam,don_toi_thieu,tu_ngay,den_ngay,gioi_han_luot) VALUES($1::text,upper($1::text),'Phần trăm',10,0,CURRENT_DATE-1,CURRENT_DATE+1,2)", [tag]);
   await api('/api/bookings', { action: 'quote', trip: trips.far, seats: ['10', '11', '12'], voucher: tag }, b.cookie, 409);
   await book(b, { trip: trips.far, seats: ['10', '11'], voucher: tag });
@@ -112,7 +126,7 @@ try {
   const rush = { action: 'book', trip: trips.far, seats: ['13', '14'], expectedTotal: prices[1] * 2 }, known = (await db.query('SELECT ma_ve FROM public.ve WHERE ma_chuyen=$1', [trips.far])).rows.map(row => row.ma_ve);
   const race = await Promise.all([a, b].map(customer => api('/api/bookings', { ...rush, acknowledgedTickets: known }, customer.cookie, null)));
   assert.deepEqual(race.map(item => item.status).sort(), [201, 409], 'Two customers can never hold the same seats.');
-  console.log('PASS: passenger phones never reserved by other customers; administrator phone rule kept; canceled tickets release phones; online sales close before departure; late receipts stay refundable; prices without table locks; multi-seat round trips, vouchers and concurrent bookings.');
+  console.log('PASS: account-derived ticket contacts; admin sales require active customer accounts; online sales close before departure; late receipts stay refundable; prices without table locks; multi-seat round trips, vouchers and concurrent bookings.');
 } finally {
   const ids = (await db.query('SELECT ma_ve FROM public.ve WHERE ma_chuyen=ANY($1::text[])', [Object.values(trips)])).rows.map(row => row.ma_ve);
   await db.query('DELETE FROM public.giao_dich_thanh_toan WHERE thanh_toan_id IN(SELECT id FROM public.thanh_toan WHERE ma_ve=ANY($1::text[]))', [ids]);

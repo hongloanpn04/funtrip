@@ -29,7 +29,7 @@ const outgoing = (reference, extra = {}) => ({ id: String(8000000000000 + Date.n
 const input = ticketId => ({ ticketId, bankBin: '970436', accountNumber: '00987654321', accountName: 'NGUYEN VAN TEST', reason: 'Khách yêu cầu hoàn vé thử', amount: 1 });
 async function ticket(suffix, status = 'Đã thanh toán', trip = tag) {
   const id = tag + suffix; ticketIds.push(id);
-  await db.query('INSERT INTO public.ve(ma_ve,ma_chuyen,ten_hanh_khach,so_dien_thoai,ma_ghe,gia_co_so_chot,trang_thai,ma_khach_hang) VALUES($1,$2,$3,$4,$5,3000,$6,$7)', [id, trip, 'Khách thử hoàn tiền', '0901234567', String(ticketIds.length).padStart(2, '0'), status, customerId]);
+  await db.query('INSERT INTO public.ve(ma_ve,ma_chuyen,ma_ghe,gia_co_so_chot,trang_thai,ma_khach_hang) VALUES($1,$2,$3,3000,$4,$5)', [id, trip, String(ticketIds.length).padStart(2, '0'), status, customerId]);
   return id;
 }
 const state = async id => (await db.query('SELECT trang_thai,da_hoan_tien FROM public.ve WHERE ma_ve=$1', [id])).rows[0];

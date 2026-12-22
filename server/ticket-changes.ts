@@ -21,12 +21,12 @@ const ADMIN = 'Quản trị viên';
 const LOCK_TABLES = 'LOCK TABLE public.tuyen_duong,public.tai_xe,public.phuong_tien,public.chuyen_xe,public.ve,public.ma_giam_gia IN SHARE ROW EXCLUSIVE MODE';
 
 type TicketRow = {
-  ma_ve: string; ma_chuyen: string; ma_ghe: string; ten_hanh_khach: string; so_dien_thoai: string; gia_ve: string; trang_thai: string;
+  ma_ve: string; ma_chuyen: string; ma_ghe: string; gia_ve: string; trang_thai: string;
   da_hoan_tien: boolean; ma_khach_hang: string | null; ghi_chu: string | null; departure: Date; trip_status: string; from: string; to: string;
   type: string; server_now: Date; refund_pending: boolean; exchange_origin: string | null; exchange_pending: boolean;
 };
 async function loadTicket(c: PoolClient, id: string, lock: boolean): Promise<TicketRow> {
-  const row = (await c.query(`SELECT v.ma_ve,v.ma_chuyen,v.ma_ghe,v.ten_hanh_khach,v.so_dien_thoai,v.gia_ve,v.trang_thai,v.da_hoan_tien,v.ma_khach_hang,v.ghi_chu,
+  const row = (await c.query(`SELECT v.ma_ve,v.ma_chuyen,v.ma_ghe,v.gia_ve,v.trang_thai,v.da_hoan_tien,v.ma_khach_hang,v.ghi_chu,
       t.gio_xuat_ben AS departure,t.trang_thai AS trip_status,r.diem_di AS "from",r.diem_den AS "to",x.loai_xe AS type,clock_timestamp() AS server_now,
       EXISTS(SELECT 1 FROM public.hoan_tien h WHERE h.ma_ve=v.ma_ve) AS refund_pending,
       (SELECT d.ma_ve_cu FROM public.doi_ve d WHERE d.ma_ve_moi=v.ma_ve) AS exchange_origin,
@@ -159,9 +159,10 @@ export async function confirmExchange(user: User, id: string, body: Record<strin
     const collect = settlement.kind === 'pay' ? paymentConfig() : null;
     const newId = await nextTicketId(c), exchangeId = randomUUID(), reference = 'DV' + String(randomInt(100000000000, 1000000000000));
     const note = [contactEmailNote(ticket.ghi_chu), `Đổi từ vé ${ticket.ma_ve} (${ticket.ma_chuyen} · ghế ${ticket.ma_ghe})`].filter(Boolean).join('\n');
-    await c.query(`INSERT INTO public.ve(ma_ve,ma_chuyen,ten_hanh_khach,so_dien_thoai,ma_ghe,gia_co_so_chot,ma_phu_thu,tien_phu_thu_chot,trang_thai,ngay_dat,ma_khach_hang,ghi_chu)
-      VALUES($1,$2,$3,$4,$5,$6,$7,$8,'Chờ thanh toán',(now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date,$9,$10)`,
-      [newId, trip, ticket.ten_hanh_khach, ticket.so_dien_thoai, seat, fare.base, fare.feeId, fare.fee, ticket.ma_khach_hang, note]);
+    if (!ticket.ma_khach_hang) throw new ApiError('Vé cũ chưa gắn tài khoản khách hàng nên chưa thể tạo vé đổi. Vui lòng kiểm tra thông tin khách hàng.', 409);
+    await c.query(`INSERT INTO public.ve(ma_ve,ma_chuyen,ma_ghe,gia_co_so_chot,ma_phu_thu,tien_phu_thu_chot,trang_thai,ngay_dat,ma_khach_hang,ghi_chu)
+      VALUES($1,$2,$3,$4,$5,$6,'Chờ thanh toán',(now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date,$7,$8)`,
+      [newId, trip, seat, fare.base, fare.feeId, fare.fee, ticket.ma_khach_hang, note]);
     await c.query(`INSERT INTO public.doi_ve(id,ma_doi,ma_ve_cu,ma_ve_moi,tien_da_tra,gia_ve_moi,ty_le_phi,phi_doi,chenh_lech,trang_thai,ngan_hang,so_tai_khoan,ten_chu_tai_khoan,ma_nguoi_tao)
       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,'Chờ thanh toán',$10,$11,$12,$13)`,
       [exchangeId, reference, ticket.ma_ve, newId, settlement.paid, settlement.newPrice, settlement.feePercent, settlement.fee, settlement.difference, collect?.bank ?? null, collect?.account ?? null, collect?.name ?? null, user.id]);
