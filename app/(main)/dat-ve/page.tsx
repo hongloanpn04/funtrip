@@ -531,7 +531,7 @@ function SeatBookingContent() {
         disabled={saving||seatRefreshing||seatLoadFailed||(item.leg==='return'&&outboundSeats.length!==quantity)||(isSold&&!isSelected)}
         onClick={() => handleToggleSeat(seat,item.leg)}
         style={{ gridRow: seat.gridRow, gridColumn: seat.gridColumn }}
-        className={`${styles.seatItem} ${stateClass} ${item.bus?.type==='Limousine'||item.bus?.type==='Giường nằm'?styles.sleeperSeat:''}`}
+        className={`${styles.seatItem} ${stateClass}`}
         title={title}
       >
         <span className={styles.seatArmLeft} />
@@ -559,7 +559,7 @@ function SeatBookingContent() {
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v17M3.5 21h17M14.5 12v1.5" /></svg>
           </span>
         </div>
-        <div className={`${styles.seatMatrix} ${item.bus?.type==='Limousine'||item.bus?.type==='Giường nằm'?styles.sleeperMatrix:''}`}>
+        <div className={styles.seatMatrix}>
           {seats.map(seat=>renderSeatButton(seat,item))}
         </div>
       </div>

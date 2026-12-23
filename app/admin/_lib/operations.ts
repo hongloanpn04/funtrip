@@ -55,6 +55,12 @@ export function seatCodesByFloor(capacity: number, floors: number): string[][] {
 
 // Keep the middle berth occupied and the final row full; put any short row at the front.
 export function seatPosition(index: number, count: number): {row:number;col:1|2|3} {
+  // Chia phần dư một ghế thành hai hàng hai ghế, tránh một hàng đứng lẻ.
+  if (count > 1 && count % 3 === 1) {
+    if (index < 4) return {row:Math.floor(index/2)+1,col:(index%2+1) as 1|2};
+    const remaining = index-4;
+    return {row:Math.floor(remaining/3)+3,col:(remaining%3+1) as 1|2|3};
+  }
   const front = count % 3;
   if (index < front) return {row:1,col:front===1?2:(index+1) as 1|2};
   const remaining = index-front;
