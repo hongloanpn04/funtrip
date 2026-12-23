@@ -6,7 +6,7 @@ import BrandLogo from './BrandLogo';
 import OtpCountdown from './OtpCountdown';
 import styles from './PasswordRecovery.module.css';
 
-// Các bước: nhập email đã đăng ký -> OTP -> mật khẩu mới.
+// Các bước: nhập thông tin tài khoản -> OTP -> mật khẩu mới.
 type Step = 'email' | 'code' | 'password';
 
 // Việc gửi lên server: send = gửi mã, verify = kiểm tra mã, confirm = lưu mật khẩu mới,
@@ -58,13 +58,14 @@ export default function PasswordRecovery({ admin = false }: { admin?: boolean })
     fetch('/api/auth/recovery', { cache: 'no-store', signal: controller.signal }).then(async response => {
       if (!response.ok) throw Error('Không thể tải chức năng khôi phục mật khẩu.');
       const data = await response.json();
-      setLoginIdentifier(window.sessionStorage.getItem('funtrip:recovery-login:' + audience) ?? '');
+      const saved = window.sessionStorage.getItem('funtrip:recovery-login:' + audience) ?? '';
+      setLoginIdentifier(admin || /^0[0-9]{9}$/.test(saved) ? saved : '');
       setConfigured(data.configured);
     }).catch(e => {
       if (!controller.signal.aborted) setError(e instanceof Error ? e.message : 'Không thể kết nối máy chủ.');
     });
     return () => controller.abort();
-  }, [configurationAttempt, audience]);
+  }, [configurationAttempt, audience, admin]);
 
   // Sang bước mới thì đưa con trỏ vào ô nhập đầu tiên.
   useEffect(() => {
@@ -176,9 +177,9 @@ export default function PasswordRecovery({ admin = false }: { admin?: boolean })
       </>}
       <form ref={formRef} key={step} onSubmit={event => void submit(event)}>
         {step === 'email' && <>
-          {loginIdentifier && <p className={styles.description}>Tài khoản cần khôi phục: <strong>{loginIdentifier}</strong>. Nhập email đã đăng ký trong hệ thống.</p>}
-          {!admin && !loginIdentifier && configured !== undefined && <p className={styles.description}>Vui lòng quay lại màn hình đăng nhập và nhập tài khoản cần khôi phục trước khi nhận OTP.</p>}
-          <label><input aria-label="Email đã đăng ký trong hệ thống" type="email" autoComplete="email" maxLength={200} required value={email} disabled={busy} placeholder="Nhập email đã đăng ký trong hệ thống" onChange={event => { setEmail(event.target.value); setError(''); setMessage(''); }}/></label>
+          {admin && loginIdentifier && <p className={styles.description}>Tài khoản cần khôi phục: <strong>{loginIdentifier}</strong>. Nhập email đã đăng ký trong hệ thống.</p>}
+          {!admin && <label>Số điện thoại<input name="phone" type="tel" inputMode="numeric" autoComplete="tel" pattern="0[0-9]{9}" maxLength={10} required value={loginIdentifier} disabled={busy} placeholder="Nhập số điện thoại đã đăng ký" onChange={event => { setLoginIdentifier(event.target.value); setError(''); setMessage(''); }}/></label>}
+          <label>{!admin && 'Email'}<input aria-label="Email đã đăng ký trong hệ thống" type="email" autoComplete="email" maxLength={200} required value={email} disabled={busy} placeholder="Nhập email đã đăng ký trong hệ thống" onChange={event => { setEmail(event.target.value); setError(''); setMessage(''); }}/></label>
         </>}
         {step === 'code' && <label>Mã xác nhận<input className={styles.code} name="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{8}" minLength={8} maxLength={8} required disabled={busy} placeholder="Nhập mã 8 chữ số" onChange={clearError}/></label>}
         {step === 'code' && codeExpiresAt && <OtpCountdown key={codeExpiresAt} expiresAt={codeExpiresAt}/>}

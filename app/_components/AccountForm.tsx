@@ -53,8 +53,8 @@ export default function AccountForm({mode,initialAudience='customer'}:{mode:Acco
   function prepareRecovery(event:MouseEvent<HTMLAnchorElement>){
     const input=formRef.current?.querySelector<HTMLInputElement>('input[name="username"]');
     const login=input?.value.trim()??'';
-    if(!login){event.preventDefault();setMessage(adminLogin?'Vui lòng nhập tên đăng nhập được cấp trước khi chọn Quên mật khẩu.':'Vui lòng nhập số điện thoại hoặc email trước khi chọn Quên mật khẩu.');input?.focus();return;}
-    window.sessionStorage.setItem('funtrip:recovery-login:'+audience,login);
+    if(adminLogin&&!login){event.preventDefault();setMessage('Vui lòng nhập tên đăng nhập được cấp trước khi chọn Quên mật khẩu.');input?.focus();return;}
+    window.sessionStorage.setItem('funtrip:recovery-login:'+audience,adminLogin||/^0[0-9]{9}$/.test(login)?login:'');
   }
 
   async function resend(){

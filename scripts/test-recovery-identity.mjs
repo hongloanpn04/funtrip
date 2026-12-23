@@ -19,7 +19,7 @@ globalThis.fetch=async(input,options)=>{
 function load(relative){
   const file=path.resolve(root,relative);
   if(cache.has(file))return cache.get(file).exports;
-  const module={exports:{}};cache.set(file,module);
+  const loadedModule={exports:{}};cache.set(file,loadedModule);
   function dependency(id){
     if(id==='next/headers')return {cookies:async()=>({get:()=>undefined,set:()=>{}})};
     if(id.startsWith('.')||id.startsWith('@/')){
@@ -29,8 +29,8 @@ function load(relative){
     }
     return require(id);
   }
-  new Function('require','module','exports',ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020,esModuleInterop:true}}).outputText)(dependency,module,module.exports);
-  return module.exports;
+  new Function('require','module','exports',ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020,esModuleInterop:true}}).outputText)(dependency,loadedModule,loadedModule.exports);
+  return loadedModule.exports;
 }
 try {
   await control.connect();await control.query(`CREATE DATABASE ${database}`);created=true;
@@ -54,17 +54,20 @@ try {
   const confirm=(a,resetToken)=>({email:a.email,action:'confirm',resetToken,password:newPassword,confirmation:newPassword});
   for(const [index,a] of accounts.entries()){
     const other=accounts[1-index],before=mail.length;
-    if(a.role==='Khách hàng'){const missing=await call({action:'send',email:a.email,omitContext:true},400);assert.match(missing.message,/quay lại màn hình đăng nhập/);}
+    if(a.role==='Khách hàng'){
+      const missing=await call({action:'send',email:a.email,omitContext:true},400);assert.match(missing.message,/số điện thoại/);
+      for(const invalid of [a.email,'123','+84900022222','abcdefghij'])await call({action:'send',email:a.email,loginIdentifier:invalid},400);
+    }
     await call({action:'send'},400);
     await call({action:'send',email:'invalid-email'},400);
     await call({action:'send',email:a.email,audience:a.role==='Quản trị viên'?'customer':'admin'},404);
     await call({...a,action:'send',email:'unknown@example.test'},404);
     const mismatch=await call({action:'send',email:a.email,loginIdentifier:other.phone},404);
     assert.equal(mismatch.message,a.role==='Quản trị viên'?'Vui lòng nhập email đã được lưu trong thông tin tài khoản quản trị viên.':'Vui lòng nhập email đã dùng khi đăng ký tài khoản.');
-    await call({action:'send',email:a.email,loginIdentifier:other.email},404);
+    await call({action:'send',email:a.email,loginIdentifier:other.email},a.role==='Khách hàng'?400:404);
     assert.equal(mail.length,before,'Invalid or unknown emails never receive a code.');
     assert.equal((await db.query("SELECT count(*)::int n FROM public.phien_dang_nhap WHERE token_hash LIKE 'reset:%'")).rows[0].n,0);
-    const sent=await call({action:'send',email:a.email.toUpperCase(),loginIdentifier:index===0?a.phone:a.email.toUpperCase()});
+    const sent=await call({action:'send',email:a.email.toUpperCase(),loginIdentifier:a.phone});
     const code=latestCode();assert.match(code,/^\d{8}$/);assert.equal(mail.at(-1).to[0].email,a.email);assert.ok(!JSON.stringify(sent).includes(code));
     const ttl=Date.parse(sent.expiresAt)-Date.now();assert.ok(ttl>110000&&ttl<=120000);
     await call({email:other.email,action:'verify',code},400);
@@ -107,7 +110,7 @@ try {
   await call({},400,'reset');
   await call({email:b.email},200,'reset');
   assert.deepEqual((await db.query('SELECT ma_tai_khoan FROM public.yeu_cau_mat_khau')).rows,[{ma_tai_khoan:b.id}]);
-  console.log('PASS: email-only form for both roles; login identifier checked against recovery email at every step; exact mismatch message; unknown emails rejected; OTP/proof account binding; injected IDs cannot target another account; expiry/resend/replay, contact-change invalidation, locked-account rejection, login and session revocation. No real email sent.');
+  console.log('PASS: customer phone/email pair required at every recovery step; email alone and invalid phones rejected; admin recovery preserved; exact mismatch message; unknown emails rejected; OTP/proof account binding; injected IDs cannot target another account; expiry/resend/replay, contact-change invalidation, locked-account rejection, login and session revocation. No real email sent.');
 }finally{
   globalThis.fetch=originalFetch;
   if(previousKey===undefined)delete process.env.BREVO_API_KEY;else process.env.BREVO_API_KEY=previousKey;

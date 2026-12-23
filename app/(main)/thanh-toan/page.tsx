@@ -462,7 +462,6 @@ function PaymentContent() {
                   {qrFailed&&<div role="alert" className={styles.errorAlert}>Không tải được QR. Vui lòng bấm &quot;Tải lại QR&quot;.</div>}
                   <button type="button" className={styles.qrReloadButton} onClick={reloadQr}>Tải lại QR</button>
                   <div className={styles.qrPaymentCountdown}><span>Thời gian còn lại</span><strong>{minutesStr}:{secondsStr}</strong></div>
-                  <p className={styles.qrPaymentNote}>Nếu chuyển sai số tiền, vui lòng liên hệ nhà xe để đối soát hoặc chuyển lại đúng toàn bộ số tiền (không chuyển bù phần thiếu).</p>
                 </>}
                 {paymentError&&<div role="alert" className={styles.errorAlert}>{paymentError}</div>}
                 <div className={styles.qrPaymentActions}>{expired?<Link className={styles.qrCloseButton} href="/ve-cua-toi">Về lịch sử đặt vé</Link>:<button type="button" className={styles.qrCancelButton} disabled={canceling} onClick={()=>void cancelPayment()}>{canceling?'Đang hủy thanh toán...':'Hủy thanh toán'}</button>}</div>
