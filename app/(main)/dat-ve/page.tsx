@@ -1,5 +1,5 @@
 "use client";
-import { bookingQuantity } from '@/lib/booking-quantity';
+import { bookingQuantity, MAX_SEATS_PER_BOOKING } from '@/lib/booking-quantity';
 import { CHANGE_LOCK_HOURS } from '@/lib/ticket-change-policy';
 import {CustomerTopbar} from "../../_components/CustomerHeader";
 
@@ -8,7 +8,7 @@ import React, { useState, useEffect, useRef, Suspense } from "react";
 import Link from "next/link";
 import { useSearchParams, useRouter } from "next/navigation";
 import { useCatalogue, today } from '../useCatalogue';
-import { seatCodesByFloor, seatPosition, type Row } from '../../admin/_lib/operations';
+import { seatCodesByFloor, seatPosition as positionForSeat, type Row } from '../../admin/_lib/operations';
 import styles from "./datVe.module.css";
 import type { User } from '@/server/auth';
 import type { SameDayBooking } from '@/lib/booking-warning';
@@ -22,8 +22,8 @@ import { readJson } from '@/lib/read-json';
 interface SeatItem {
   code: string;
   deck: "lower" | "upper";
-  row: number;
-  col: 1 | 2 | 3; // 1: dãy trái, 2: dãy giữa, 3: dãy phải
+  gridRow: number;
+  gridColumn: string; // vị trí trong lưới 5 cột (xem seatPosition)
   status: "sold" | "available";
 }
 
@@ -127,14 +127,20 @@ function countFreeSeats(occupied: OccupiedSeat[], tripId: string, vehicle: Row |
   return free;
 }
 
-// Tạo các ô ghế của một tầng: xếp 3 ghế mỗi hàng, đánh dấu ghế đã bán.
+// Ba dãy ghế có hai lối đi; hàng cuối luôn đủ ba ghế.
+function seatPosition(index: number, count: number): { gridRow: number; gridColumn: string } {
+  const {row,col}=positionForSeat(index,count);
+  return {gridRow:row,gridColumn:String((col-1)*2+1)};
+}
+
+// Tạo các ô ghế của một tầng, đánh dấu ghế đã bán.
 function makeSeats(codes: string[], deck: 'lower' | 'upper', tripId: string, occupied: OccupiedSeat[]): SeatItem[] {
   const seats: SeatItem[] = [];
   codes.forEach((code, i) => {
     seats.push({
       code,
       deck,
-      ...seatPosition(i,codes.length),
+      ...seatPosition(i, codes.length),
       status: isSeatTaken(occupied, tripId, code) ? 'sold' : 'available',
     });
   });
@@ -362,6 +368,10 @@ function SeatBookingContent() {
       return;
     }
     const limit=quantity;
+    if(selectedSeats.length>=MAX_SEATS_PER_BOOKING){
+      setSeatWarning(`Mỗi lần đặt tối đa ${MAX_SEATS_PER_BOOKING} ghế${returnTripId?' cho mỗi chiều':''}.`);
+      return;
+    }
     if(selectedSeats.length>=limit){
       setSeatWarning(`Bạn đã chọn ${quantity} vé. Vui lòng chọn đúng ${quantity} ghế${returnTripId?' cho mỗi chiều':''}.`);
       return;
@@ -520,7 +530,7 @@ function SeatBookingContent() {
         type="button"
         disabled={saving||seatRefreshing||seatLoadFailed||(item.leg==='return'&&outboundSeats.length!==quantity)||(isSold&&!isSelected)}
         onClick={() => handleToggleSeat(seat,item.leg)}
-        style={{ gridRow: seat.row, gridColumn: seat.col }}
+        style={{ gridRow: seat.gridRow, gridColumn: seat.gridColumn }}
         className={`${styles.seatItem} ${stateClass} ${item.bus?.type==='Limousine'||item.bus?.type==='Giường nằm'?styles.sleeperSeat:''}`}
         title={title}
       >
@@ -531,6 +541,28 @@ function SeatBookingContent() {
         </span>
         <span className={styles.seatArmRight} />
       </button>
+    );
+  }
+
+  // Một tầng xe: tên tầng, đầu xe (vô-lăng bên trái, cửa bên phải) và lưới ghế.
+  function renderDeck(title: string, seats: SeatItem[], item: SeatLeg) {
+    return (
+      <div className={styles.deckColumn} role="group" aria-label={title}>
+        <div className={styles.deckTitle}>{title}</div>
+        <div className={styles.deckFront}>
+          <span className={styles.deckMarker}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="2.5" /><path d="M3.5 10.5 9.6 11.4M20.5 10.5l-6.1.9M12 14.5V21" /></svg>
+            Vô-lăng
+          </span>
+          <span className={styles.deckMarker}>
+            Cửa
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v17M3.5 21h17M14.5 12v1.5" /></svg>
+          </span>
+        </div>
+        <div className={`${styles.seatMatrix} ${item.bus?.type==='Limousine'||item.bus?.type==='Giường nằm'?styles.sleeperMatrix:''}`}>
+          {seats.map(seat=>renderSeatButton(seat,item))}
+        </div>
+      </div>
     );
   }
 
@@ -553,9 +585,9 @@ function SeatBookingContent() {
     voucherContent = <p role="status">{price || pricingError ? 'Chưa có mã giảm giá phù hợp với các ghế đã chọn.' : 'Đang tìm mã giảm giá phù hợp…'}</p>;
   }
 
-  // Các lựa chọn số vé: 1..số ghế còn trống.
+  // Các lựa chọn số vé: 1..số ghế còn trống, không quá giới hạn một lần đặt.
   const quantityOptions: number[] = [];
-  for (let count = 1; count <= availableQuantity; count++) {
+  for (let count = 1; count <= Math.min(availableQuantity, MAX_SEATS_PER_BOOKING); count++) {
     quantityOptions.push(count);
   }
 
@@ -577,23 +609,8 @@ function SeatBookingContent() {
               <p>Đã chọn {item.seats.length}/{quantity} ghế{returnTripId?` ${item.label.toLowerCase()}`:''}</p>
               {item.leg==='return'&&outboundSeats.length!==quantity&&<p>Chọn đủ ghế lượt đi trước khi chọn ghế lượt về.</p>}
               <div className={`${styles.decksAndLegendGrid} ${item.upper.length?'':styles.singleDeck}`}>
-                {/* Tầng dưới */}
-                <div className={styles.deckColumn}>
-                  <div className={styles.deckTitle}>Tầng dưới</div>
-                  <div className={styles.deckFront}><span>◉ Vô-lăng</span><span>Cửa ▯</span></div>
-                  <div className={`${styles.seatMatrix} ${item.bus?.type==='Limousine'||item.bus?.type==='Giường nằm'?styles.sleeperMatrix:''}`}>
-                    {item.lower.map(seat=>renderSeatButton(seat,item))}
-                  </div>
-                </div>
-
-                {/* Tầng trên */}
-                {item.upper.length>0&&<div className={styles.deckColumn}>
-                  <div className={styles.deckTitle}>Tầng trên</div>
-                  <div className={styles.deckFront}><span>Đầu xe</span></div>
-                  <div className={`${styles.seatMatrix} ${item.bus?.type==='Limousine'||item.bus?.type==='Giường nằm'?styles.sleeperMatrix:''}`}>
-                    {item.upper.map(seat=>renderSeatButton(seat,item))}
-                  </div>
-                </div>}
+                {renderDeck(item.upper.length?'Tầng dưới (A)':'Sơ đồ ghế',item.lower,item)}
+                {item.upper.length>0&&renderDeck('Tầng trên (B)',item.upper,item)}
 
                 {/* Chú thích trạng thái ghế */}
                 <div className={styles.legendColumn}>
@@ -662,7 +679,7 @@ function SeatBookingContent() {
             {quantity>availableQuantity&&<option value={0}>{availableQuantity?'Chọn lại số vé':'Hết ghế trống'}</option>}
             {quantityOptions.map(count=><option key={count} value={count}>{count}</option>)}
           </select>
-          <span>Còn {availableQuantity} ghế trống{returnTripId?' cho mỗi chiều':''}</span>
+          <span>Còn {availableQuantity} ghế trống{returnTripId?' cho mỗi chiều':''} · Tối đa {MAX_SEATS_PER_BOOKING} vé mỗi lần đặt</span>
         </div>
               {(seatWarning||selectionUnavailable) && (
                 <div className={styles.warningBanner}>{seatWarning||'Một số ghế vừa được đặt. Vui lòng bỏ chọn ghế đó và chọn ghế còn trống.'}</div>

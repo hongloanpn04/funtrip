@@ -52,13 +52,14 @@ try{
  await db.query("INSERT INTO public.gia_co_so(ma_gia,ma_tuyen,loai_xe,pham_vi_ghe,so_tien) VALUES($1::text,$1::text,'Ghế ngồi','Tất cả',3000)",[tag]);
  for(const quantity of [0,-1,1.5,'2'])await api('/api/bookings',{action:'quote',trip:tag,seats:['01'],quantity},cookies[0],400);
  for(const action of ['quote','book'])await api('/api/bookings',{action,trip:tag,seats:['01'],quantity:2,expectedTotal:3000},cookies[0],400);
- const allSeats=Array.from({length:20},(_,i)=>String(i+1).padStart(2,'0'));
- const fullQuote=(await api('/api/bookings',{action:'quote',trip:tag,seats:allSeats,quantity:20})).data;assert.ok(fullQuote.total>=60000);
- const fullBooking=await book(allSeats);assert.equal(fullBooking.length,20);
- const fullPayment=(await api('/api/payments/group',{tickets:fullBooking.map(t=>t.id)})).data;assert.equal(fullPayment.ticketIds.length,20);assert.equal(fullPayment.amount,fullQuote.total);
+ const allSeats=Array.from({length:5},(_,i)=>String(i+1).padStart(2,'0'));
+ const fullQuote=(await api('/api/bookings',{action:'quote',trip:tag,seats:allSeats,quantity:5})).data;assert.ok(fullQuote.total>=15000);
+ const fullBooking=await book(allSeats);assert.equal(fullBooking.length,5);
+ const fullPayment=(await api('/api/payments/group',{tickets:fullBooking.map(t=>t.id)})).data;assert.equal(fullPayment.ticketIds.length,5);assert.equal(fullPayment.amount,fullQuote.total);
  await api('/api/bookings',{action:'quote',trip:tag,seats:['01'],quantity:1},cookies[0],409);
- await api('/api/customer',{action:'cancel',ticket:{id:fullBooking[0].id}});assert.deepEqual(await states(fullBooking.map(t=>t.id)),Array(20).fill('Đã hủy'));
- await api('/api/bookings',{action:'quote',trip:tag,seats:[...allSeats,'21'],quantity:21},cookies[0],409);
+ await api('/api/customer',{action:'cancel',ticket:{id:fullBooking[0].id}});assert.deepEqual(await states(fullBooking.map(t=>t.id)),Array(5).fill('Đã hủy'));
+ // One booking holds at most 5 seats per direction.
+ for(const action of ['quote','book']){const tooMany=(await api('/api/bookings',{action,trip:tag,seats:[...allSeats,'06'],quantity:6,expectedTotal:18000},cookies[0],400)).data;assert.match(tooMany.message,/tối đa 5 ghế/);}
  const booked=await book(['01','02']),pair=booked.map(t=>t.id),first=pair[0];
  const payment=(await api('/api/payments/'+first)).data;
  assert.deepEqual(payment.ticketIds,pair);assert.equal(payment.amount,booked.reduce((sum,t)=>sum+Number(t.price),0));
@@ -106,11 +107,11 @@ try{
  await db.query("INSERT INTO public.phuong_tien(ma_xe,bien_so,loai_xe,so_cho,so_tang) VALUES($1::text,$1::text,'Ghế ngồi',20,1)",[reverse]);
  await db.query("INSERT INTO public.chuyen_xe(ma_chuyen,ma_tuyen,ma_xe,ma_tai_xe,gio_xuat_ben,gio_den_du_kien) SELECT $1::text,$1::text,$1::text,ma_tai_xe,gio_xuat_ben+interval '2 hours',gio_xuat_ben+interval '3 hours' FROM public.chuyen_xe WHERE ma_chuyen=$2",[reverse,tag]);
  const selection={quantity:2,trip:tag,seats:['12','13'],returnTrip:reverse,returnSeats:['01','02']};
- const sixSelection={...selection,quantity:6,seats:['12','13','14','15','16','17'],returnSeats:['01','02','03','04','05','06']};
- const sixQuote=(await api('/api/bookings',{action:'quote',...sixSelection})).data;
- const sixTickets=(await api('/api/bookings',{action:'book',...sixSelection,expectedTotal:sixQuote.total,acknowledgedTickets:ids},cookies[0],201)).data.tickets;ids.push(...sixTickets.map(t=>t.id));
- const sixPayment=(await api('/api/payments/group',{tickets:sixTickets.map(t=>t.id)})).data;assert.equal(sixPayment.ticketIds.length,12);assert.equal(sixPayment.passes.length,6);assert.equal(sixPayment.amount,sixQuote.total);
- await api('/api/customer',{action:'cancel',ticket:{id:sixTickets[0].id}});assert.deepEqual(await states(sixTickets.map(t=>t.id)),Array(12).fill('Đã hủy'));
+ const fiveSelection={...selection,quantity:5,seats:['12','13','14','15','16'],returnSeats:['01','02','03','04','05']};
+ const fiveQuote=(await api('/api/bookings',{action:'quote',...fiveSelection})).data;
+ const fiveTickets=(await api('/api/bookings',{action:'book',...fiveSelection,expectedTotal:fiveQuote.total,acknowledgedTickets:ids},cookies[0],201)).data.tickets;ids.push(...fiveTickets.map(t=>t.id));
+ const fivePayment=(await api('/api/payments/group',{tickets:fiveTickets.map(t=>t.id)})).data;assert.equal(fivePayment.ticketIds.length,10);assert.equal(fivePayment.passes.length,5);assert.equal(fivePayment.amount,fiveQuote.total);
+ await api('/api/customer',{action:'cancel',ticket:{id:fiveTickets[0].id}});assert.deepEqual(await states(fiveTickets.map(t=>t.id)),Array(10).fill('Đã hủy'));
  await db.query("UPDATE public.phuong_tien SET loai_xe='Limousine' WHERE ma_xe=$1",[reverse]);
  const invalid=(await api('/api/bookings',{action:'quote',...selection},cookies[0],409)).data;assert.match(invalid.message,/cùng loại ghế/);
  const invalidBook=(await api('/api/bookings',{action:'book',...selection,expectedTotal:1,acknowledgedTickets:ids},cookies[0],409)).data;assert.match(invalidBook.message,/cùng loại ghế/);

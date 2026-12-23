@@ -43,7 +43,11 @@ interface Details {
 // Mã vé hợp lệ: 'VE' + số, hoặc 'VE-' + chữ/số.
 const TICKET_ID_PATTERN = /^VE(?:[0-9]+|-[a-zA-Z0-9]+)$/;
 
-const EXPIRED_MESSAGE = 'Vé đã hết thời gian thanh toán hoặc bị hủy. Không tiếp tục chuyển tiền. Nếu đã chuyển tiền, vui lòng liên hệ để đối soát.';
+const STOP_TRANSFER_MESSAGE = 'Không tiếp tục chuyển tiền. Nếu đã chuyển tiền, vui lòng liên hệ nhà xe để đối soát.';
+const EXPIRED_MESSAGE = 'Đơn đã bị hủy do hết 10 phút giữ ghế. ' + STOP_TRANSFER_MESSAGE;
+const CANCELED_MESSAGE = 'Đơn đã bị hủy. ' + STOP_TRANSFER_MESSAGE;
+// Ghi chú server ghi vào vé khi tự hủy vì quá hạn (server/payment-expiry.ts).
+const TIMEOUT_NOTE = 'Tự động hủy: quá 10 phút';
 
 // Đổi 'YYYY-MM-DD' thành 'DD/MM/YYYY' (trống thì '—').
 function formatVietnameseDate(dateStr: string): string {
@@ -71,6 +75,8 @@ function PaymentContent() {
   const [details,setDetails]=useState<Details>();
   const [error,setError]=useState('');
   const [canceling,setCanceling]=useState(false);
+  const [qrVersion,setQrVersion]=useState(0); // tăng mỗi lần bấm "Tải lại QR" để trình duyệt tải ảnh mới
+  const [qrFailed,setQrFailed]=useState(false);
   const cancelPending=useRef(false); // đang hủy thanh toán, chặn bấm 2 lần và bỏ qua dữ liệu tải về
   const [secondsLeft,setSecondsLeft]=useState(600);
   const [clockOffset,setClockOffset]=useState(0); // giờ server - giờ máy
@@ -131,13 +137,16 @@ function PaymentContent() {
   // Email lấy từ ghi chú vé ('Email liên hệ: ...').
   const email=ticket?.note?.match(/Email liên hệ: (.+)/)?.[1]??'—';
   const isPaid=payment&&['Đã thanh toán','Đã lên xe'].includes(payment.ticketStatus);
-  const expired=secondsLeft===0||payment?.ticketStatus==='Đã hủy';
+  const canceled=payment?.ticketStatus==='Đã hủy';
+  const expired=secondsLeft===0||canceled;
+  // Đơn bị hủy trước hạn (khách hoặc nhà xe hủy) thì không báo là hết giờ.
+  const timedOut=!canceled||!!ticket?.note?.includes(TIMEOUT_NOTE);
 
   // Thông báo lỗi trong khung thanh toán.
   let paymentError=error;
   if (!paymentError) {
     if (expired) {
-      paymentError=EXPIRED_MESSAGE;
+      paymentError=timedOut?EXPIRED_MESSAGE:CANCELED_MESSAGE;
     } else if (payment?.status==='Cần đối soát') {
       paymentError='Giao dịch cần đối soát. Vui lòng liên hệ nhà xe.';
     }
@@ -246,6 +255,11 @@ function PaymentContent() {
       cancelPending.current=false;
       setCanceling(false);
     }
+  }
+
+  function reloadQr(){
+    setQrFailed(false);
+    setQrVersion(qrVersion+1);
   }
 
   function goBack(){
@@ -443,9 +457,12 @@ function PaymentContent() {
                 {!expired&&<>
                   <div className={styles.qrPaymentFrame}>
                     <div className={styles.qrPaymentBrands}><span>{payment.bank.toUpperCase()==='SACOMBANK'?'Sacombank':payment.bank}</span><strong><span>Viet</span>QR</strong></div>
-                    <Image unoptimized className={styles.qrPaymentImage} src={'/api/payments/'+encodeURIComponent(bookingCode)+'/qr'} alt={'QR chuyển khoản '+bookingCode} width={260} height={260} onError={()=>setError('Không tải được QR. Vui lòng thử lại.')}/>
+                    <Image key={qrVersion} unoptimized className={styles.qrPaymentImage} src={'/api/payments/'+encodeURIComponent(bookingCode)+'/qr?v='+qrVersion} alt={'QR chuyển khoản '+bookingCode} width={260} height={260} onError={()=>setQrFailed(true)}/>
                   </div>
+                  {qrFailed&&<div role="alert" className={styles.errorAlert}>Không tải được QR. Vui lòng bấm &quot;Tải lại QR&quot;.</div>}
+                  <button type="button" className={styles.qrReloadButton} onClick={reloadQr}>Tải lại QR</button>
                   <div className={styles.qrPaymentCountdown}><span>Thời gian còn lại</span><strong>{minutesStr}:{secondsStr}</strong></div>
+                  <p className={styles.qrPaymentNote}>Nếu chuyển sai số tiền, vui lòng liên hệ nhà xe để đối soát hoặc chuyển lại đúng toàn bộ số tiền (không chuyển bù phần thiếu).</p>
                 </>}
                 {paymentError&&<div role="alert" className={styles.errorAlert}>{paymentError}</div>}
                 <div className={styles.qrPaymentActions}>{expired?<Link className={styles.qrCloseButton} href="/ve-cua-toi">Về lịch sử đặt vé</Link>:<button type="button" className={styles.qrCancelButton} disabled={canceling} onClick={()=>void cancelPayment()}>{canceling?'Đang hủy thanh toán...':'Hủy thanh toán'}</button>}</div>

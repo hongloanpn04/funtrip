@@ -143,24 +143,23 @@
 /* 3. SƠ ĐỒ GHẾ 2 TẦNG & CHÚ THÍCH */
 .decksAndLegendGrid {
   display: grid;
-  grid-template-columns: 1fr 1fr 145px;
-  gap: 28px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+  margin-top: 12px;
   align-items: start;
 }
-.singleDeck { grid-template-columns: minmax(0,1fr) 145px; }
+.singleDeck { grid-template-columns: minmax(0, 1fr); }
 
 .deckColumn {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
+  width: 100%;
   min-width: 0;
-  padding: 14px 10px;
-  border: 1px solid #dbe5f0;
+  max-width: 320px;
+  margin: 0 auto;
+  padding: 14px 12px 16px;
+  border: 1px solid #dbeafe;
   border-radius: 14px;
-  background: #fbfdff;
 }
 
-.deckFront { display: flex; justify-content: space-between; gap: 12px; width: 100%; max-width: 190px; margin-bottom: 14px; padding-bottom: 10px; border-bottom: 1px dashed #cbd5e1; color: #64748b; font-size: 12px; }
 .seatMatrix.sleeperMatrix { grid-auto-rows: 68px; }
 .seatItem.sleeperSeat { height: 66px; }
 .sleeperSeat .seatBody { height: 60px; border-radius: 10px; padding-top: 6px; }
@@ -171,21 +170,52 @@
   font-size: 14px;
   font-weight: 700;
   color: #0f2964;
-  margin-bottom: 14px;
+  margin-bottom: 10px;
+  text-align: center;
 }
 
+/* Đầu xe: vô-lăng bên trái, cửa bên phải */
+.deckFront {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 14px;
+  padding-bottom: 10px;
+  border-bottom: 1px dashed #bfdbfe;
+}
+
+.deckMarker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #475569;
+}
+
+.deckMarker svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Lưới 5 cột: cột 1-3-5 là ghế, cột 2-4 là lối đi; hàng cuối xe 40 chỗ dùng cả 5 cột */
 .seatMatrix {
   display: grid;
-  grid-template-columns: repeat(3, 52px);
+  grid-template-columns: repeat(5, minmax(0, 52px));
   grid-auto-rows: 52px;
-  gap: 10px 14px;
+  gap: 8px 4px;
   justify-content: center;
 }
 
 /* Thiết kế icon ghế ngồi có tay vịn 2 bên và chỗ để chân */
 .seatItem {
   position: relative;
-  width: 52px;
+  width: 100%;
   height: 52px;
   padding: 0;
   background: transparent;
@@ -206,7 +236,8 @@
 }
 
 .seatBody {
-  width: 38px;
+  flex: 1;
+  min-width: 0;
   height: 46px;
   border-radius: 8px;
   border: 1.5px solid;
@@ -228,6 +259,7 @@
 }
 
 .seatArmLeft, .seatArmRight {
+  flex: none;
   width: 4px;
   height: 24px;
   border-radius: 3px;
@@ -264,12 +296,13 @@
   background-color: #fb923c;
 }
 
-/* Cột chú thích trạng thái */
+/* Chú thích trạng thái, nằm ngang dưới sơ đồ */
 .legendColumn {
+  grid-column: 1 / -1;
   display: flex;
-  flex-direction: column;
-  gap: 16px;
-  padding-top: 34px;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 20px;
 }
 
 .legendItem {
@@ -642,16 +675,6 @@
     position: static;
   }
 
-  .decksAndLegendGrid, .singleDeck {
-    grid-template-columns: 1fr;
-    justify-items: center;
-  }
-
-  .legendColumn {
-    flex-direction: row;
-    padding-top: 8px;
-  }
-
   .formRowTwoCols {
     grid-template-columns: 1fr;
   }
@@ -679,17 +702,16 @@
 .roundTripSeatMaps > .cardBox + .cardBox { border-left: 1px solid #dbeafe; }
 .seatMaps { margin-bottom: 0; min-width: 0; }
 .seatMaps > .cardBox, .roundTripSeatMaps > .cardBox { min-width: 0; }
-.roundTripSeatMaps .decksAndLegendGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 18px; }
-.roundTripSeatMaps .singleDeck { grid-template-columns: minmax(0, 1fr); }
-.roundTripSeatMaps .legendColumn { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: center; gap: 16px; }
-.roundTripSeatMaps .legendItem { margin: 0; }
+.roundTripSeatMaps > .cardBox { padding: 22px 16px; }
+.roundTripSeatMaps .decksAndLegendGrid { gap: 16px 10px; }
+.roundTripSeatMaps .deckColumn { padding: 12px 8px 14px; }
 .roundTripSeatMaps .seatCardHeader { flex-wrap: wrap; gap: 10px; }
 @media (max-width: 960px) {
   .roundTripSeatMaps { grid-template-columns: minmax(0, 1fr); }
   .roundTripSeatMaps > .cardBox + .cardBox { border-left: 0; border-top: 1px solid #dbeafe; }
 }
 @media (max-width: 600px) {
-  .roundTripSeatMaps .decksAndLegendGrid { grid-template-columns: minmax(0, 1fr); }
+  .decksAndLegendGrid { grid-template-columns: minmax(0, 1fr); }
 }
 
 .quantityControl { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin-bottom: 20px; color: #0f2964; font-weight: 700; }
