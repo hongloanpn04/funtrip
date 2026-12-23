@@ -8,7 +8,7 @@ import React, { useState, useEffect, useRef, Suspense } from "react";
 import Link from "next/link";
 import { useSearchParams, useRouter } from "next/navigation";
 import { useCatalogue, today } from '../useCatalogue';
-import { seatCodesByFloor, type Row } from '../../admin/_lib/operations';
+import { seatCodesByFloor, seatPosition, type Row } from '../../admin/_lib/operations';
 import styles from "./datVe.module.css";
 import type { User } from '@/server/auth';
 import type { SameDayBooking } from '@/lib/booking-warning';
@@ -134,8 +134,7 @@ function makeSeats(codes: string[], deck: 'lower' | 'upper', tripId: string, occ
     seats.push({
       code,
       deck,
-      row: Math.floor(i / 3) + 1,
-      col: (i % 3 + 1) as 1 | 2 | 3, // i % 3 luôn là 0, 1 hoặc 2
+      ...seatPosition(i,codes.length),
       status: isSeatTaken(occupied, tripId, code) ? 'sold' : 'available',
     });
   });
@@ -522,7 +521,7 @@ function SeatBookingContent() {
         disabled={saving||seatRefreshing||seatLoadFailed||(item.leg==='return'&&outboundSeats.length!==quantity)||(isSold&&!isSelected)}
         onClick={() => handleToggleSeat(seat,item.leg)}
         style={{ gridRow: seat.row, gridColumn: seat.col }}
-        className={`${styles.seatItem} ${stateClass}`}
+        className={`${styles.seatItem} ${stateClass} ${item.bus?.type==='Limousine'||item.bus?.type==='Giường nằm'?styles.sleeperSeat:''}`}
         title={title}
       >
         <span className={styles.seatArmLeft} />
@@ -581,7 +580,8 @@ function SeatBookingContent() {
                 {/* Tầng dưới */}
                 <div className={styles.deckColumn}>
                   <div className={styles.deckTitle}>Tầng dưới</div>
-                  <div className={styles.seatMatrix}>
+                  <div className={styles.deckFront}><span>◉ Vô-lăng</span><span>Cửa ▯</span></div>
+                  <div className={`${styles.seatMatrix} ${item.bus?.type==='Limousine'||item.bus?.type==='Giường nằm'?styles.sleeperMatrix:''}`}>
                     {item.lower.map(seat=>renderSeatButton(seat,item))}
                   </div>
                 </div>
@@ -589,7 +589,8 @@ function SeatBookingContent() {
                 {/* Tầng trên */}
                 {item.upper.length>0&&<div className={styles.deckColumn}>
                   <div className={styles.deckTitle}>Tầng trên</div>
-                  <div className={styles.seatMatrix}>
+                  <div className={styles.deckFront}><span>Đầu xe</span></div>
+                  <div className={`${styles.seatMatrix} ${item.bus?.type==='Limousine'||item.bus?.type==='Giường nằm'?styles.sleeperMatrix:''}`}>
                     {item.upper.map(seat=>renderSeatButton(seat,item))}
                   </div>
                 </div>}

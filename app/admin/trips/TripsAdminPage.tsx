@@ -295,6 +295,7 @@ function validate(tab: TabKey, form: FormValues, editingId: string | null, data:
     const cap = Number(v("capacity"));
     if (v("capacity") && (!Number.isInteger(cap) || cap < 1 || cap > 50)) errs.push("Số ghế phải là số nguyên từ 1 đến 50.");
     if (v("capacity") && cap < Number(v("floors"))) errs.push("Mỗi tầng cần có ít nhất một ghế.");
+    if (v("type")==='Limousine' && cap<Number(v("floors"))*3) errs.push("Limousine cần ít nhất 3 ghế mỗi tầng để hàng cuối đủ 3 ghế.");
     if (editingId && v("status") === "Bảo trì" && hasScheduled("vehicle", editingId)) errs.push("Xe đang được phân công chuyến chưa chạy, không thể chuyển sang bảo trì.");
   }
 

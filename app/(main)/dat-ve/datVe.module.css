@@ -153,7 +153,19 @@
   display: flex;
   flex-direction: column;
   align-items: center;
+  min-width: 0;
+  padding: 14px 10px;
+  border: 1px solid #dbe5f0;
+  border-radius: 14px;
+  background: #fbfdff;
 }
+
+.deckFront { display: flex; justify-content: space-between; gap: 12px; width: 100%; max-width: 190px; margin-bottom: 14px; padding-bottom: 10px; border-bottom: 1px dashed #cbd5e1; color: #64748b; font-size: 12px; }
+.seatMatrix.sleeperMatrix { grid-auto-rows: 68px; }
+.seatItem.sleeperSeat { height: 66px; }
+.sleeperSeat .seatBody { height: 60px; border-radius: 10px; padding-top: 6px; }
+.sleeperSeat .seatBody::before { content: ''; width: 24px; height: 10px; border: 1px solid currentColor; border-radius: 4px; opacity: .5; }
+.sleeperSeat .seatArmLeft, .sleeperSeat .seatArmRight { visibility: hidden; }
 
 .deckTitle {
   font-size: 14px;

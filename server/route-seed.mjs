@@ -17,7 +17,7 @@ const HOURS=[6,7,8,9,13,15,19,20,21];
 const FIRST=['Nguyễn','Trần','Lê','Phạm','Hoàng','Vũ','Đặng','Bùi','Đỗ','Hồ','Ngô','Dương'];
 const MIDDLE=['Văn','Minh','Quốc','Thanh','Hữu','Đức','Gia','Công'];
 const LAST=['Hải','Long','Sơn','Tùng','Phong','Kiên','Thắng','Hiếu','Lâm','Trí','Cường','Dũng','Khôi','Nghĩa','Quân'];
-const VEHICLE={'Ghế ngồi':{seats:45,floors:1,perKm:650},'Limousine':{seats:24,floors:1,perKm:800},'Giường nằm':{seats:40,floors:2,perKm:750}};
+const VEHICLE={'Ghế ngồi':{seats:45,floors:1,perKm:650},'Limousine':{seats:24,floors:2,perKm:800},'Giường nằm':{seats:40,floors:2,perKm:750}};
 const HOUR=3600000,DAY=24*HOUR;
 // Một chiều còn chuyến xa hơn số ngày này thì chưa cần lên lịch thêm.
 const REFILL_DAYS=7;

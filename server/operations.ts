@@ -20,6 +20,7 @@ async function guard(c: PoolClient, kind: Kind, v: Record<string,string>, old?: 
  if (kind === 'vehicles') {
   inList('type',['Limousine','Giường nằm','Ghế ngồi']); inList('status',['Sẵn sàng','Bảo trì']);
   if (!Number.isInteger(Number(v.capacity)) || Number(v.capacity)<1 || Number(v.capacity)>50 || !['1','2'].includes(v.floors) || Number(v.capacity)<Number(v.floors)) throw new InputError('Số ghế phải từ 1 đến 50, số tầng là 1 hoặc 2 và mỗi tầng có ít nhất một ghế.');
+  if (v.type==='Limousine' && Number(v.capacity)<Number(v.floors)*3) throw new InputError('Limousine cần ít nhất 3 ghế mỗi tầng để hàng cuối đủ 3 ghế.');
   if (old && ['type','capacity','floors'].some(k=>String(old[k])!==v[k])) {
    const used=await c.query("SELECT 1 FROM public.ve v JOIN public.chuyen_xe t ON t.ma_chuyen=v.ma_chuyen WHERE t.ma_xe=$1 AND v.trang_thai NOT IN ('Đã hủy','Đã đổi') LIMIT 1",[v.id]);
    if(used.rowCount) throw new InputError('Xe đã có vé đặt; không thể thay đổi loại xe, số ghế hoặc số tầng.',409);

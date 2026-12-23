@@ -11,6 +11,24 @@ type AccountMode = 'login' | 'register' | 'reset';
 
 const titles={login:'Đăng nhập',register:'Đăng ký',reset:'Quên mật khẩu'};
 
+function PasswordField({label,name}:{label:string;name:'password'|'confirmation'}) {
+  const [visible,setVisible]=useState(false);
+  const id='register-'+name;
+  return <div style={{display:'grid',gap:8}}>
+    <label htmlFor={id}>{label}</label>
+    <div style={{position:'relative',width:'100%'}}>
+      <input id={id} name={name} type={visible?'text':'password'} autoComplete="new-password" minLength={8} maxLength={128} required style={{paddingRight:52}}/>
+      <button type="button" style={{position:'absolute',right:3,top:2,bottom:2,width:42,minHeight:0,padding:0,border:0,borderRadius:6,display:'grid',placeItems:'center',background:'transparent',color:'#637695',cursor:'pointer'}} aria-controls={id} aria-label={(visible?'Ẩn ':'Hiện ')+label.toLowerCase()} aria-pressed={visible} onClick={()=>setVisible(value=>!value)}>
+        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/>
+          <circle cx="12" cy="12" r="3"/>
+          {visible&&<path d="m3 3 18 18"/>}
+        </svg>
+      </button>
+    </div>
+  </div>;
+}
+
 // Trang cần quay lại sau khi đăng nhập (?next=...). Chỉ nhận đường dẫn trong trang web này
 // (bắt đầu bằng '/', không phải '//' và không có '\') để tránh bị chuyển sang trang lạ.
 function safeNextPath(next: string | null) {
@@ -92,7 +110,7 @@ export default function AccountForm({mode,initialAudience='customer'}:{mode:Acco
     }
   }
 
-  // Ô mật khẩu: đăng nhập có nút hiện/ẩn mật khẩu; đăng ký là ô thường; quên mật khẩu không có.
+  // Đăng nhập và đăng ký có nút hiện/ẩn mật khẩu; quên mật khẩu không có.
   let passwordField: ReactNode = false;
   if(mode==='login'){
     passwordField=<div style={{display:'grid',gap:8}}>
@@ -109,7 +127,7 @@ export default function AccountForm({mode,initialAudience='customer'}:{mode:Acco
    </div>
  </div>;
   }else if(mode==='register'){
-    passwordField=<label>Mật khẩu<input name="password" type="password" autoComplete="new-password" minLength={8} maxLength={128} required/></label>;
+    passwordField=<PasswordField label="Mật khẩu" name="password"/>;
   }
 
   let buttonText=titles[mode];
@@ -118,7 +136,7 @@ export default function AccountForm({mode,initialAudience='customer'}:{mode:Acco
   }else if(mode==='reset'){
     buttonText='Gửi yêu cầu';
   }else if(mode==='register'){
-    buttonText=registration?'Xác nhận và tạo tài khoản':'Gửi mã OTP';
+    buttonText=registration?'Xác nhận và tạo tài khoản':'Đăng ký';
   }
 
   return <main className="account-screen"><section className="account-card"><Link className="account-brand" href="/" aria-label="Funtrip — Trang chủ"><BrandLogo/></Link><h1>{titles[mode]}</h1>
@@ -130,7 +148,7 @@ export default function AccountForm({mode,initialAudience='customer'}:{mode:Acco
  {mode==='register'&&<><label>Họ và tên<input name="name" autoComplete="name" required/></label><label>Số điện thoại<input name="phone" type="tel" pattern="0[0-9]{9}" autoComplete="tel" required/></label></>}
  {mode!=='login'&&<label>Email<input name="email" type="email" autoComplete="email" required/></label>}
  {passwordField}
- {mode==='register'&&<label>Nhập lại mật khẩu<input name="confirmation" type="password" autoComplete="new-password" minLength={8} maxLength={128} required/></label>}
+ {mode==='register'&&<PasswordField label="Nhập lại mật khẩu" name="confirmation"/>}
  </fieldset>
  {registration&&<>
  <p>Nhập OTP đã gửi đến <strong>{registration.email}</strong> để xác nhận đăng ký. Mã có hiệu lực 2 phút.</p>

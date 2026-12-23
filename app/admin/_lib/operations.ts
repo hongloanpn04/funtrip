@@ -53,6 +53,14 @@ export function seatCodesByFloor(capacity: number, floors: number): string[][] {
   return result;
 }
 
+// Keep the middle berth occupied and the final row full; put any short row at the front.
+export function seatPosition(index: number, count: number): {row:number;col:1|2|3} {
+  const front = count % 3;
+  if (index < front) return {row:1,col:front===1?2:(index+1) as 1|2};
+  const remaining = index-front;
+  return {row:Math.floor(remaining/3)+1+(front?1:0),col:(remaining%3+1) as 1|2|3};
+}
+
 // Danh sách mã ghế (gộp tất cả các tầng) của một chuyến.
 // Trả về mảng rỗng nếu không tìm thấy chuyến hoặc xe của chuyến.
 export function seatsForTrip(data: Data, tripId: string): string[] {
