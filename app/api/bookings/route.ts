@@ -4,6 +4,7 @@ import { db } from '@/server/db';
 import { ApiError, errorResponse, text } from '@/server/http';
 import type { PoolClient } from 'pg';
 import { ONLINE_SALES_CLOSE_MINUTES } from '@/lib/booking-cutoff';
+import { MAX_SEATS_PER_BOOKING } from '@/lib/booking-quantity';
 import { createCustomerTickets, eligibleBookingVouchers, quoteSeats, type SeatSelection } from '@/server/tickets';
 import { paymentConfig } from '@/server/payments';
 import { expireUnpaidTickets } from '@/server/payment-expiry';
@@ -37,6 +38,8 @@ export async function POST(request: Request) {
     const body = await request.json();
     const trip = text(body.trip, 20);
     if (!Array.isArray(body.seats) || body.seats.length < 1) throw new ApiError('Vui lòng chọn ghế.');
+    // The return leg must have as many seats as the outbound leg (checked below), so this caps both.
+    if (body.seats.length > MAX_SEATS_PER_BOOKING) throw new ApiError(`Mỗi lần đặt tối đa ${MAX_SEATS_PER_BOOKING} ghế${body.returnTrip ? ' cho mỗi chiều' : ''}.`);
     const seats = body.seats.map((s: unknown) => text(s, 10));
     if (new Set(seats).size !== seats.length) throw new ApiError('Ghế bị trùng.');
     if(body.quantity!==undefined&&(!Number.isSafeInteger(body.quantity)||body.quantity<1))throw new ApiError('Số vé phải là số nguyên dương.');
